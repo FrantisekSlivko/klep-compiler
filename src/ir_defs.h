@@ -50,10 +50,6 @@ typedef enum {
     TC_Primitive__Float64 = 10,
     TC_Primitive__Char = 11,
     TC_Primitive__Bool = 12,
-
-    // these two can never be specified as, only appear from CONST_INT/CONST_FLOAT
-    // TC_Primitive__Number = 13,
-    // TC_Primitive__FloatNumber = 14,
 } TC_Primitive_TY;
 
 
@@ -148,8 +144,9 @@ typedef enum {
 typedef struct {
     IR_import_kind kind;
     SpannedIdentifier_LIST module_path;
-    SpannedIdentifier alias;
+    // SpannedIdentifier alias;
     SpannedIdentifier_LIST items;
+    TokenSpan span;
 } IR_import;
 
 init_prefixed_list_type(IR_import)

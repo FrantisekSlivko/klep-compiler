@@ -1,6 +1,7 @@
 #include "compiler.h"
 
 #include "args.h"
+#include "error.h"
 #include "ir.h"
 #include "khash.h"
 #include "backend.h"
@@ -12,6 +13,152 @@
 #include "passes/mir_process.h"
 #include "passes/parser/parser.h"
 #include "passes/qbe/mir_to_qbe.h"
+#include "utils/path_canonicalization.h"
+
+
+static SV canonicalize_path_or_die(const char* raw_path) {
+    const char* resolved = path_canonicalize(raw_path);
+    if (resolved == NULL) {
+        fprintf(stderr, "Failed to canonicalize path: '%s'\n", raw_path);
+        perror("path_canonicalize");
+        exit(1);
+    }
+    return SV_from_str(resolved);
+}
+static SV get_parent_dir(const SV file_path) {
+    for (size_t i = file_path.len; i > 0; i--) {
+        const char c = file_path.start[i - 1];
+        if (c == '/' || c == '\\') {
+            if (i == 1) {
+                return (SV){ .start = file_path.start, .len = 1 };
+            }
+            return (SV){ .start = file_path.start, .len = i - 1 };
+        }
+    }
+    return SV_from_str_len(".", 1);
+}
+static SV resolve_and_canonicalize_import_path(const SourceInfo* restrict importing_source_info, const IR_import* restrict import_stmt) {
+    const SV parent_dir = get_parent_dir(importing_source_info->source_filename);
+    const SpannedIdentifier_LIST segs = import_stmt->module_path;
+    if (segs.len == 0) {
+        fprintf(stderr, "Invalid empty import module_path\n");
+        exit(1);
+    }
+    // "<parent_dir>/<seg_0>/<seg_1>...<seg_n>.klep\0"
+    size_t total_len = parent_dir.len;
+    for (size_t i = 0; i < segs.len; i++) {
+        total_len += 1 + segs.array[i].span.sv.len; // '/' + segment
+    }
+    const size_t ext_len = sizeof(".klep") - 1;
+    total_len += ext_len;
+    char* raw_path = malloc(total_len + 1);
+    if (raw_path == NULL) {
+        perror("malloc");
+        exit(1);
+    }
+    size_t pos = 0;
+    memcpy(raw_path + pos, parent_dir.start, parent_dir.len);
+    pos += parent_dir.len;
+    for (size_t i = 0; i < segs.len; i++) {
+        if (pos == 0 || (raw_path[pos - 1] != '/' && raw_path[pos - 1] != '\\')) {
+            raw_path[pos++] = '/';
+        }
+        const SV seg_sv = segs.array[i].span.sv;
+        memcpy(raw_path + pos, seg_sv.start, seg_sv.len);
+        pos += seg_sv.len;
+    }
+    memcpy(raw_path + pos, ".klep", ext_len);
+    pos += ext_len;
+    raw_path[pos] = '\0';
+    const char* resolved = path_canonicalize(raw_path);
+    if (resolved == NULL) {
+        const size_t msg_cap = total_len + 64;
+        char* msg_buf = malloc(msg_cap);
+        if (msg_buf == NULL) {
+            perror("malloc");
+            free(raw_path);
+            exit(1);
+        }
+        const int msg_len = snprintf(msg_buf, msg_cap, "failed to resolve import path '%s'", raw_path);
+        const SV msg_sv = SV_from_str_len(msg_buf, msg_len > 0 ? (size_t)msg_len : 0);
+        syntax_error(&importing_source_info->source, &importing_source_info->source_filename, &import_stmt->span.sv, &msg_sv);
+        free(msg_buf);
+        free(raw_path);
+        exit(1);
+    }
+    free(raw_path);
+    return SV_from_str(resolved);
+}
+static SV load_file_contents(const char* canonical_cstr) {
+    FILE* source_file = fopen(canonical_cstr, "rb");
+    if (source_file == NULL) {
+        fprintf(stderr, "Failed to open imported file: '%s'\n", canonical_cstr);
+        perror("fopen");
+        exit(1);
+    }
+    if (fseek(source_file, 0, SEEK_END) != 0) {
+        fclose(source_file);
+        fprintf(stderr, "Failed file seek: '%s'\n", canonical_cstr);
+        exit(1);
+    }
+    const long source_size = ftell(source_file);
+    if (source_size < 0) {
+        fclose(source_file);
+        fprintf(stderr, "Failed ftell: '%s'\n", canonical_cstr);
+        exit(1);
+    }
+    if (fseek(source_file, 0, SEEK_SET) != 0) {
+        fclose(source_file);
+        fprintf(stderr, "Failed file seek: '%s'\n", canonical_cstr);
+        exit(1);
+    }
+    char* raw_source = malloc((size_t)source_size + 1);
+    if (raw_source == NULL) {
+        fclose(source_file);
+        perror("malloc");
+        exit(1);
+    }
+    const size_t read_bytes = fread(raw_source, 1, (size_t)source_size, source_file);
+    raw_source[read_bytes] = '\0';
+    fclose(source_file);
+    return SV_from_str_len(raw_source, read_bytes);
+}
+static ModulePathId register_module_path(
+    khash_t(sv_u64_map)* path_map,
+    CompilationModule_LIST* modules,
+    const SV canonical_path
+) {
+    const khiter_t existing = kh_get(sv_u64_map, path_map, canonical_path);
+    if (existing != kh_end(path_map)) {
+        // Already in path_map; free the duplicate buffer allocated by path_canonicalize()
+        free((void*)canonical_path.start);
+        return kh_value(path_map, existing);
+    }
+    const ModulePathId new_id = modules->len;
+    int absent = 0;
+    const khiter_t k = kh_put(sv_u64_map, path_map, canonical_path, &absent);
+    if (absent < 0) {
+        fprintf(stderr, "Failed to insert canonical path into path_map\n");
+        exit(1);
+    }
+    kh_value(path_map, k) = new_id;
+    CompilationModule_LIST_push(modules, (CompilationModule){
+        .id = new_id,
+        .canonical_path = canonical_path,
+        .source_info = {0},
+        .parser = {0},
+        .parsed = false,
+        .source_loaded = false
+    });
+    printf("[info] registered '"SV_format"' as module path\n", SV_v_args(canonical_path));
+    return new_id;
+}
+
+
+
+
+
+
 
 Parser initial_parsing(const SourceInfo source_info, GlobalCompilerState* restrict global_compiler_state) {
     SVList tokens = p_tokenize(source_info.source);
@@ -51,7 +198,60 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         .absolute_file_path_map = path_map
     };
 
-    Parser main_p = initial_parsing(source_info, &global_compiler_state);
+    // Parser main_p = initial_parsing(source_info, &global_compiler_state);
+
+    CompilationModule_LIST modules = CompilationModule_LIST_new();
+    // 1. Add the main input file's canonicalized path to path_map (id = 0)
+    const SV main_canon_path = canonicalize_path_or_die(compiler_args->raw_input_filename);
+    const ModulePathId main_id = register_module_path(path_map, &modules, main_canon_path);
+    modules.array[main_id].source_info = (SourceInfo) {
+        .source = source_info.source,
+        .source_filename = main_canon_path,
+        .module_path_id = main_id
+    };
+    modules.array[main_id].source_loaded = true;
+    // Steps 2-4 iterative parsing loop
+    while (1) {
+        // 4. Go through path_map / sequential modules list, find first unparsed path; if all parsed, stop
+        size_t unparsed_idx = modules.len;
+        for (size_t i = 0; i < modules.len; i++) {
+            if (!modules.array[i].parsed) {
+                unparsed_idx = i;
+                break;
+            }
+        }
+        if (unparsed_idx == modules.len) {
+            break; // All modules parsed
+        }
+        // Load file contents if this is an imported module not yet loaded from disk
+        if (!modules.array[unparsed_idx].source_loaded) {
+            const SV canon_path = modules.array[unparsed_idx].canonical_path;
+            const SV file_source = load_file_contents(canon_path.start);
+            modules.array[unparsed_idx].source_info = (SourceInfo) {
+                .source = file_source,
+                .source_filename = canon_path,
+                .module_path_id = modules.array[unparsed_idx].id
+            };
+            modules.array[unparsed_idx].source_loaded = true;
+        }
+        // 2. Parse the file
+        const Parser p = initial_parsing(modules.array[unparsed_idx].source_info, &global_compiler_state);
+        modules.array[unparsed_idx].parser = p;
+        modules.array[unparsed_idx].parsed = true;
+        // 3. Add all imports' canonicalized paths to path_map (hashmap deduplicates automatically)
+        const SourceInfo current_source_info = modules.array[unparsed_idx].source_info;
+        const IR_import_LIST imports = p.type_table.imports;
+        for (size_t n = 0; n < imports.len; n++) {
+            const SV import_canon_path = resolve_and_canonicalize_import_path(
+                &current_source_info,
+                &imports.array[n]
+            );
+            // Note: register_module_path may push to `modules` and reallocate `modules.array`
+            register_module_path(path_map, &modules, import_canon_path);
+        }
+    }
+    // All parsers are now available in `modules.array[0 .. modules.len - 1]` for building the global type table.
+    Parser main_p = modules.array[main_id].parser;
 
     // for(size_t n = 0; n < main_p.type_table.imports.len; n++) {
     // }

@@ -3535,9 +3535,9 @@ void P_get_top_import(Parser* restrict p) {
             break;
         }
         const Token k = P_peek_token(p);
-        if (Token_cmp(k, "as")) {
-            break;
-        }
+        // if (Token_cmp(k, "as")) {
+        //     break;
+        // }
         const Identifier i = P_to_identifier(p, k);
         P_next_token(p);
 
@@ -3546,19 +3546,12 @@ void P_get_top_import(Parser* restrict p) {
             .span = (TokenSpan) { .sv = *k }
         });
 
-        P_require_having_next_token(p, TT_DoubleDot);
+        P_require_having_next_token(p, TT_Semicolon);
         const Token nx = P_peek_token(p);
-        if (!Token_cmp(nx, ":")) {
+        if (!Token_cmp(nx, "::")) {
             break;
         }
         P_next_token(p);
-
-        P_require_having_next_token(p, TT_DoubleDot);
-        const Token nx2 = P_next_token(p);
-        if (!Token_cmp(nx2, ":")) {
-            P_syntax_error(p, nx2, SV_from_str("expected '::' in import path"));
-            exit(1);
-        }
 
         P_require_having_next_token(p, TT_Identifier);
         const Token nx3 = P_peek_token(p);
@@ -3574,16 +3567,16 @@ void P_get_top_import(Parser* restrict p) {
 
         if (Token_cmp(P_peek_token(p), "*")) {
             P_next_token(p);
+            P_require_next_be(p, TT_EndCurlyBracket, SV_from_str_len("}", 1));
+            const Token semi = P_require_semicolon()
+
             IR_import_LIST_push(&p->type_table.imports, (IR_import) {
                 .kind = IR_IMPORT_KIND__Wildcard,
                 .module_path = module_path,
-                .alias = (SpannedIdentifier){0},
-                .items = (SpannedIdentifier_LIST){0}
+                // .alias = (SpannedIdentifier){0},
+                .items = (SpannedIdentifier_LIST){0},
+                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi})
             });
-
-            P_require_next_be(p, TT_EndCurlyBracket, SV_from_str_len("}", 1));
-
-            P_require_semicolon()
             return;
         }
         SpannedIdentifier_LIST items = SpannedIdentifier_LIST_new();
@@ -3611,11 +3604,13 @@ void P_get_top_import(Parser* restrict p) {
             }
 
             P_next_token(p);
+            P_require_having_next_token(p, TT_Identifier);
             const Token item = P_peek_token(p);
             if (Token_cmp(item, "}")) {
                 break;
             }
             const Identifier itemi = P_to_identifier(p, item);
+            P_next_token(p);
             SpannedIdentifier_LIST_push(&items, (SpannedIdentifier){
                 .identifier = itemi,
                 .span = (TokenSpan) {*item}
@@ -3623,44 +3618,47 @@ void P_get_top_import(Parser* restrict p) {
         }
 
 
+        P_require_next_be(p, TT_EndCurlyBracket, SV_from_str_len("}", 1));
+        const Token semi = P_require_semicolon()
+
         IR_import_LIST_push(&p->type_table.imports, (IR_import) {
             .kind = IR_IMPORT_KIND__Selective,
             .module_path = module_path,
-            .alias = (SpannedIdentifier){0},
-            .items = items
+            // .alias = (SpannedIdentifier){0},
+            .items = items,
+            .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi})
         });
-
-        P_require_next_be(p, TT_EndCurlyBracket, SV_from_str_len("}", 1));
-        P_require_semicolon()
         return;
     } else {
         // either with or without AS
         const Token as = P_peek_token(p);
-        if (Token_cmp(as, "as")) {
-            P_next_token(p);
-
-            P_require_having_next_token(p, TT_Identifier);
-            const Token alias = P_next_token(p);
-            const Identifier aliasi = P_to_identifier(p, alias);
-
-            P_require_semicolon()
+        // if (Token_cmp(as, "as")) {
+        //     P_next_token(p);
+        //
+        //     P_require_having_next_token(p, TT_Identifier);
+        //     const Token alias = P_next_token(p);
+        //     const Identifier aliasi = P_to_identifier(p, alias);
+        //
+        //     P_require_semicolon()
+        //     IR_import_LIST_push(&p->type_table.imports, (IR_import) {
+        //         .kind = IR_IMPORT_KIND__Module,
+        //         .module_path = module_path,
+        //         .alias = (SpannedIdentifier){
+        //             .identifier = aliasi,
+        //             .span = (TokenSpan) {*alias}
+        //         },
+        //         .items = (SpannedIdentifier_LIST){0}
+        //     });
+        //     return;
+        // } else
+        {
+            const Token semi = P_require_semicolon()
             IR_import_LIST_push(&p->type_table.imports, (IR_import) {
                 .kind = IR_IMPORT_KIND__Module,
                 .module_path = module_path,
-                .alias = (SpannedIdentifier){
-                    .identifier = aliasi,
-                    .span = (TokenSpan) {*alias}
-                },
-                .items = (SpannedIdentifier_LIST){0}
-            });
-            return;
-        } else {
-            P_require_semicolon()
-            IR_import_LIST_push(&p->type_table.imports, (IR_import) {
-                .kind = IR_IMPORT_KIND__Module,
-                .module_path = module_path,
-                .alias = (SpannedIdentifier){0},
-                .items = (SpannedIdentifier_LIST){0}
+                // .alias = (SpannedIdentifier){0},
+                .items = (SpannedIdentifier_LIST){0},
+                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi})
             });
             return;
         }

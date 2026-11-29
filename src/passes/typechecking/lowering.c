@@ -330,11 +330,6 @@ MIR_func lowering_and_emission_pass_over_fn(
                         rewrite_map.array[instr.info.assign.dest.val].rewrite = instr.info.assign.old;
                         break;
                     }
-                    // if (!temporals_map->array[instr.info.assign.old.val].is_addressable) {
-                    //     const SV msg = SV_from_str("cannot assign to non-assignable value");
-                    //     type_error(&source_info->source, &source_info->source_filename, &expr_sv, &msg);
-                    //     exit(1);
-                    // }
                     const TC_typeid expected_ty = TC_typeid_deep_copy(&old_ty);
                     const IR_temporal coerced_val = perf_autos(
                         &instr.info.assign.new,

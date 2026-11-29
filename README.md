@@ -12,7 +12,15 @@
 not implemented:
 - RAII verification pass
 - partial QBE IR emission
-- `Slice<T>,List<T>,...` built-in types are not correctly translated from `HIR` to `MIR`
+- partial implementation of storage built-in types
+- partial extern functionality 
+
+### road map
+- [ ] imports
+- [ ] add mutable types for referencing built-ins
+- [ ] add built-in functions for built-in usage (e.g. push for lists)
+- [ ] finish QBE IR emission
+- [ ] RAII verification
 
 ## usage
 

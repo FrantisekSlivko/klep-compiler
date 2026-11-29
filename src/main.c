@@ -62,8 +62,6 @@ int main(const int argc, char* argv[]) {
 
     const SV source = SV_from_str_len(raw_source, source_size);
 
-    printf("[info] file loaded\n");
-
     const TargetInfo target_info = (TargetInfo) {
         8,
         8,

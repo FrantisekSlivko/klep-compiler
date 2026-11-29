@@ -1,0 +1,11 @@
+
+
+Void greet() {
+    print("I'm STD. Your new friend.\n");
+}
+
+
+
+
+
+

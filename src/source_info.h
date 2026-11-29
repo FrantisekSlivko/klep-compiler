@@ -9,9 +9,9 @@
 typedef uint64_t ModulePathId;
 
 typedef struct {
-    const SV source;
-    const SV source_filename;
-    const ModulePathId module_path_id;
+    SV source;
+    SV source_filename;
+    ModulePathId module_path_id;
 } SourceInfo;
 
 #endif //KLEPCOMPILER_SOURCE_INFO_H

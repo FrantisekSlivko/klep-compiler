@@ -1,3 +1,6 @@
+import greet; // ::hi;
+
+
 Int main() {
     Slice<Char> str = "Hello World!\n";
     print(str);

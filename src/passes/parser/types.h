@@ -5,7 +5,7 @@
 #include <ctype.h>
 
 
-#include "compiler.h"
+
 #include "string_view.h"
 
 #include "ir.h"
@@ -88,14 +88,14 @@ init_list_type(P_compilation_scope, P_compilation_scope_LIST)
 
 
 
-
+typedef struct GlobalCompilerState GlobalCompilerState;
 
 
 typedef struct {
     // --- compilation process --
     SVListView positioner;
-    const SV source;
-    const SV source_filename;
+    SV source;
+    SV source_filename;
 
 
     // global result accumulation
@@ -115,6 +115,8 @@ typedef struct {
     CFFI_IR_extern_fn_LIST external_functions;
     IR_generic_function_LIST generic_functions;
 } Parser;
+
+#include "compiler.h"
 
 typedef enum {
     P_OP__ADD,
