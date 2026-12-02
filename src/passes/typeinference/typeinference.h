@@ -12,7 +12,9 @@ void type_inference_pass_over_fn(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    TC_Entry_LIST* restrict temporals_map
+    TC_Entry_LIST* restrict temporals_map,
+    ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 );
 
 extern TC_structdef compiler_builtin__list_tc_structdef;

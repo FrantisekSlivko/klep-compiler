@@ -96,6 +96,7 @@ typedef struct {
     SVListView positioner;
     SV source;
     SV source_filename;
+    ModulePathId module_path_id;
 
 
     // global result accumulation

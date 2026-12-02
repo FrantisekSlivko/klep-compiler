@@ -14,7 +14,9 @@ MIR_func TC_process_fn(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    TC_typeid_LIST* restrict type_needing_destructor
+    TC_typeid_LIST* restrict type_needing_destructor,
+    ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 );
 
 MIR_func_LIST TC_typecheck_and_lower(
@@ -24,7 +26,9 @@ MIR_func_LIST TC_typecheck_and_lower(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    TC_typeid_LIST* restrict type_needing_destructor
+    TC_typeid_LIST* restrict type_needing_destructor,
+    ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 );
 
 #endif //KLEPCOMPILER_MIR_PROCESS_H

@@ -117,9 +117,10 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
         *list_field_offsets = target_info->ptr_size;
 
         compiler_builtin__list_tc_structdef = (TC_structdef){
-            (SpannedIdentifier){
+            (ModuleSpannedIdentifier){
                 .identifier = SV_to_identifier(identifier_map, identifier_map_cnt, &list_name),
                 .span = (TokenSpan){.sv = list_name},
+                .module_id = 0,
             },
             list_fields,
             (TC_struct_layout){
@@ -157,16 +158,19 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
         *list_field_offsets = target_info->ptr_size;
 
         compiler_builtin__slice_tc_structdef = (TC_structdef){
-            .name = (SpannedIdentifier){
+            .name = (ModuleSpannedIdentifier){
                 .identifier = SV_to_identifier(identifier_map, identifier_map_cnt, &slice_name),
-                .span = (TokenSpan){.sv = slice_name}
+                .span = (TokenSpan){.sv = slice_name},
+                .module_id = 0,
             },
             .fields = slice_fields,
             .layout = (TC_struct_layout){
                 .size = target_info->ptr_size + 4,
                 .align = target_info->ptr_size,
                 .field_offsets = list_field_offsets
-            }
+            },
+            .from_generic = false,
+            .generic_cache_index = 0,
         };
     }
 }
@@ -180,18 +184,20 @@ void type_inference_pass_over_fn(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    TC_Entry_LIST* restrict temporals_map
+    TC_Entry_LIST* restrict temporals_map,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 ) {
     const IR_instr_error_info_LIST* error_info_list = &fn.error_info_list;
 
     const IR_typeuse ir_ret_t = fn.fn_ret_t;
-    const TC_typeid ret_t = resolve_tc_type(&ir_ret_t, nct, target_info, source_info, identifier_map);
+    const TC_typeid ret_t = resolve_tc_type(&ir_ret_t, nct, target_info, source_info, identifier_map, current_module_id, modules);
 
 
     TC_arg_LIST args = TC_arg_LIST_new_with_capacity(fn.args.len);
     args.len = fn.args.len;
     for (size_t n = 0; n < fn.args.len; n++) {
-        const TC_typeid type = resolve_tc_type(&fn.args.array[n].type, nct, target_info, source_info, identifier_map);
+        const TC_typeid type = resolve_tc_type(&fn.args.array[n].type, nct, target_info, source_info, identifier_map, current_module_id, modules);
         args.array[n] = (TC_arg){
             type,
             fn.args.array[n].name
@@ -396,7 +402,7 @@ void type_inference_pass_over_fn(
                 }
                 case IR_INST_TY__VAR_DECL: {
                     // should be known by now from DROP
-                    const TC_typeid t = resolve_tc_type(instr.info.var_decl.type, nct, target_info, source_info, identifier_map);
+                    const TC_typeid t = resolve_tc_type(instr.info.var_decl.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     if (!temporals_map->array[instr.info.var_decl.dest.val].known_temporal) {
                         WARN("VAR_DECL with declare unknown temporal")
                     }
@@ -413,7 +419,7 @@ void type_inference_pass_over_fn(
                 case IR_INST_TY__DROP: {
                     if (temporals_map->array[instr.info.drop.dest.val].known_temporal) break;
 
-                    const TC_typeid type = resolve_tc_type(instr.info.drop.type, nct, target_info, source_info, identifier_map);
+                    const TC_typeid type = resolve_tc_type(instr.info.drop.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
 
                     temporals_map->array[instr.info.drop.dest.val] = (TC_Entry){
                         .known_temporal = true,
@@ -979,7 +985,7 @@ void type_inference_pass_over_fn(
                     if (dest_entry.known_temporal && dest_entry.type.ty == TC_TY_Struct) {
                         type = dest_entry.type;
                     } else {
-                        type = resolve_tc_type(instr.info.make_struct.type, nct, target_info, source_info, identifier_map);
+                        type = resolve_tc_type(instr.info.make_struct.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     }
 
                     if (type.ty != TC_TY_Struct) break;
@@ -1017,13 +1023,13 @@ void type_inference_pass_over_fn(
                     const IR_temporal_LIST* lk = instr.ty == IR_INST_TY__FN_CALL_RETVAL
                                                      ? instr.info.fn_call_retval.args
                                                      : instr.info.fn_call_retvoid.args;
-                    const Identifier name = instr.ty == IR_INST_TY__FN_CALL_RETVAL
-                                                ? instr.info.fn_call_retval.name.identifier
-                                                : instr.info.fn_call_retvoid.name.identifier;
+                    const IR_path fn_path = instr.ty == IR_INST_TY__FN_CALL_RETVAL
+                                                ? instr.info.fn_call_retval.path
+                                                : instr.info.fn_call_retvoid.path;
 
 
                     OverloadResolutionResult over_rs = resolve_function_overload(
-                        name,
+                        fn_path,
                         lk,
                         instr.ty == IR_INST_TY__FN_CALL_RETVAL ? instr.info.fn_call_retval.dest : (IR_temporal){0},
                         temporals_map,
@@ -1032,16 +1038,20 @@ void type_inference_pass_over_fn(
                         target_info,
                         source_info,
                         identifier_map,
-                        NULL
+                        NULL,
+                        current_module_id,
+                        modules
                     );
 
                     // printf("[INFERENCE] resolve_function_overload .status=%u, .is_success=%u\n", over_rs.status, over_rs.status == OVERLOAD_RESULT_SUCCESS);
 
                     if (over_rs.status == OVERLOAD_RESULT_SUCCESS) {
                         const IR_func* func = over_rs.resolved_fn;
+                        const CompilationModule* callee_mod = find_module_by_id(modules, func->module_id);
+                        const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
 
                         if (instr.ty == IR_INST_TY__FN_CALL_RETVAL) {
-                            const TC_typeid t = resolve_tc_type(&func->fn_ret_t, nct, target_info, source_info, identifier_map);
+                            const TC_typeid t = resolve_tc_type(&func->fn_ret_t, nct, target_info, callee_source_info, identifier_map, func->module_id, modules);
                             temporals_map->array[instr.info.fn_call_retval.dest.val] = (TC_Entry){
                                 .known_temporal = true,
                                 .type = t,
@@ -1059,8 +1069,10 @@ void type_inference_pass_over_fn(
                                     &over_rs.resolved_fn->args.array[n].type,
                                     nct,
                                     target_info,
-                                    source_info,
-                                    identifier_map
+                                    callee_source_info,
+                                    identifier_map,
+                                    func->module_id,
+                                    modules
                                 );
 
                                 temporals_map->array[lk->array[n].val] = (TC_Entry){
@@ -1220,7 +1232,7 @@ void type_inference_pass_over_fn(
                 case IR_INST_TY__EXPLICIT_CAST: {
                     // EXPLICIT CAST HAS TYPE PRIORITY
                     // if (!temporals_map->array[instr.info.explicit_cast.dest.val].known_temporal) {
-                    const TC_typeid t = resolve_tc_type(instr.info.explicit_cast.type, nct, target_info, source_info, identifier_map);
+                    const TC_typeid t = resolve_tc_type(instr.info.explicit_cast.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     temporals_map->array[instr.info.explicit_cast.dest.val] = (TC_Entry){
                         .known_temporal = true,
                         .type = t,
@@ -1251,7 +1263,7 @@ void type_inference_pass_over_fn(
                     if (dest_entry.known_temporal && dest_entry.type.ty == TC_TY_Enum) {
                         type = dest_entry.type;
                     } else {
-                        type = resolve_tc_type(instr.info.make_enum.type, nct, target_info, source_info, identifier_map);
+                        type = resolve_tc_type(instr.info.make_enum.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     }
 
                     if (type.ty != TC_TY_Enum) break;
@@ -1307,7 +1319,8 @@ void type_inference_pass_over_fn(
                     break;
                 }
                 case ENUM_GET_FIELD_PTR: {
-                    if (!temporals_map->array[instr.info.enum_get_field_ptr.enum_src.val].known_temporal) break;
+                    if (!temporals_map->array[instr.info.enum_get_field_ptr.enum_src.val].known_temporal ||
+                        temporals_map->array[instr.info.enum_get_field_ptr.dest.val].known_temporal) break;
                     const TC_typeid src_t = temporals_map->array[instr.info.enum_get_field_ptr.enum_src.val].type;
                     TC_typeid inner_t = src_t;
                     while (inner_t.ty == TC_TY_Ref || inner_t.ty == TC_TY_Box) inner_t = *inner_t.info.contained;

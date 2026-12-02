@@ -4,6 +4,7 @@
 #include "passes/typechecking/lowering.h"
 #include "passes/typeinference/typeinference.h"
 #include "passes/variable_storage_promotion/variable_storage_promotion.h"
+#include "typeresolve/type_resolve.h"
 
 
 MIR_func TC_process_fn(
@@ -14,7 +15,9 @@ MIR_func TC_process_fn(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    TC_typeid_LIST* restrict type_needing_destructor
+    TC_typeid_LIST* restrict type_needing_destructor,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 ) {
     if (fn.highest_temporal_number == 0) {
         return (MIR_func) {0};
@@ -27,7 +30,7 @@ MIR_func TC_process_fn(
     TC_Entry_LIST temporals;
 
     type_inference_pass_over_fn(fn, identifier_map, functions, nct, target_info, source_info,
-                                &temporals);
+                                &temporals, current_module_id, modules);
 
     for (size_t t = 1; t < temporals.len; t++) {
         const TC_Entry e = temporals.array[t];
@@ -62,7 +65,9 @@ MIR_func TC_process_fn(
         nct, target_info, source_info,
         &temporals,
         promote_to_stack_temps,
-        type_needing_destructor
+        type_needing_destructor,
+        current_module_id,
+        modules
     );
 
     // TODO: print mir_fn.blocks
@@ -82,32 +87,74 @@ MIR_func_LIST TC_typecheck_and_lower(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    TC_typeid_LIST* restrict type_needing_destructor
+    TC_typeid_LIST* restrict type_needing_destructor,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 ) {
     MIR_func_LIST mir_functions = MIR_func_LIST_new();
-    for (size_t n = 0; n < functions->len; n++) {
-        const IR_func fn = functions->array[n];
-        const MIR_func mf = TC_process_fn(fn, identifier_map,
-                      functions,
-                      // external_functions,
-                      nct,
-                      target_info,
-                      source_info,
-                      type_needing_destructor
-        );
-        MIR_func_LIST_push(&mir_functions, mf);
+    if (modules != NULL) {
+        for (size_t m = 0; m < modules->len; m++) {
+            const CompilationModule* mod = &modules->array[m];
+            if (!mod->parsed) continue;
+            for (size_t n = 0; n < mod->parser.functions.len; n++) {
+                const IR_func fn = mod->parser.functions.array[n];
+                if (fn.highest_temporal_number == 0) {
+                    continue;
+                }
+                const MIR_func mf = TC_process_fn(
+                    fn,
+                    identifier_map,
+                    &mod->parser.functions,
+                    nct,
+                    target_info,
+                    &mod->source_info,
+                    type_needing_destructor,
+                    mod->id,
+                    modules
+                );
+                MIR_func_LIST_push(&mir_functions, mf);
+            }
+        }
+    } else {
+        for (size_t n = 0; n < functions->len; n++) {
+            const IR_func fn = functions->array[n];
+            if (fn.highest_temporal_number == 0) {
+                continue;
+            }
+            const MIR_func mf = TC_process_fn(fn, identifier_map,
+                          functions,
+                          nct,
+                          target_info,
+                          source_info,
+                          type_needing_destructor,
+                          current_module_id,
+                          modules
+            );
+            MIR_func_LIST_push(&mir_functions, mf);
+        }
     }
-    for (size_t n = 0; n < nct->materialized_generic_functions.len; n++) {
-        const IR_func fn = nct->materialized_generic_functions.array[n].fn;
-        const MIR_func mf = TC_process_fn(fn, identifier_map,
-                      functions,
-                      // external_functions,
-                      nct,
-                      target_info,
-                      source_info,
-                      type_needing_destructor
+
+    size_t mat_idx = 0;
+    while (mat_idx < nct->materialized_generic_functions.len) {
+        const IR_materialized_generic_function mgf = nct->materialized_generic_functions.array[mat_idx];
+        const CompilationModule* mod = find_module_by_id(modules, mgf.module_id);
+        const IR_func_LIST* mod_funcs = (mod != NULL && mod->parsed) ? &mod->parser.functions : functions;
+        const SourceInfo* mod_source_info = (mod != NULL) ? &mod->source_info : source_info;
+        const ModulePathId mod_id = (mod != NULL) ? mod->id : current_module_id;
+
+        const MIR_func mf = TC_process_fn(
+            mgf.fn,
+            identifier_map,
+            mod_funcs,
+            nct,
+            target_info,
+            mod_source_info,
+            type_needing_destructor,
+            mod_id,
+            modules
         );
         MIR_func_LIST_push(&mir_functions, mf);
+        mat_idx++;
     }
     return mir_functions;
 }

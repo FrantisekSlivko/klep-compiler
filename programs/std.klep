@@ -1,0 +1,39 @@
+generic Void println<T>(T v) {
+    print(v);
+    print("\n");
+}
+
+generic Void print<T>(T str) {
+    Uint c_index = 0;
+    while c_index < str.len {
+        putc(str[c_index]);
+        c_index += 1;
+    }
+}
+
+Void print(Int64 i) {
+    Array<Char, 4> c = "%li\0";
+    printf_int(c[0], i);
+}
+
+Void print(Char c) {
+    Array<Char, 3> f = "%c\0";
+    printf_char(f[0], c);
+}
+
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void printf(char* s, uint8_t c)
+    into
+    Void printf_char(Ref<Char> s, Uint8 c);
+
+extern void puts(char* c)
+    into
+    Void puts(Ref<Char> c);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);

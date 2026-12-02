@@ -9,49 +9,76 @@
 #include "utils/str.h"
 
 void print_IR_typeuse(const IR_typeuse* restrict ty, const khash_t(sv_u64_map)* restrict identifier_map) {
-    if (ty->tt_ty == IR_TY_Primitive) {
-        const SV k = TC_Primitive_TY_to_SV(ty->info.primitive);
-        printf(SV_format, SV_v_args(k));
-        return;
-    }
-    if (ty->tt_ty == IR_TY_Void) {
-        printf("Void");
-        return;
-    }
-    const SV type_name = ty->info.named.span.sv; // SV_from_identifiermap_lookup(identifier_map, ty->info.named.name);
-    printf(SV_format, SV_v_args(type_name));
+
     switch (ty->tt_ty) {
-        case IR_TY_Primitive:
-        case IR_TY_Named:
-            break;
-        case IR_TY_Ref:
-        case IR_TY_Box:
-        case IR_TY_Slice:
-        case IR_TY_List: {
-            putc('<', stdout);
-            print_IR_typeuse(ty->contained, identifier_map);
-            putc('>', stdout);
-            break;
+        case IR_TY_Void: { printf("Void"); return; }
+        case IR_TY_Primitive: {
+            const SV k = TC_Primitive_TY_to_SV(ty->info.primitive);
+            printf(SV_format, SV_v_args(k));
+            return;
+        }
+        case IR_TY_Named: {
+            for(size_t n = 0; n < ty->info.named.path.len; n++) {
+                const SV* sv = &ty->info.named.path.array[n].span.sv;
+                printf(SV_format, SV_p_args(sv));
+                if (n + 1 != ty->info.named.path.len) {
+                    printf("::");
+                }
+            }
+            return;
+        }
+        case IR_TY_Ref: {
+            printf("Ref<");
+            print_IR_typeuse(ty->info.ref.contained, identifier_map);
+            printf(">");
+            return;
+        }
+        case IR_TY_Box: {
+            printf("Box<");
+            print_IR_typeuse(ty->info.box.contained, identifier_map);
+            printf(">");
+            return;
+        }
+        case IR_TY_Slice: {
+            printf("Slice<");
+            print_IR_typeuse(ty->info.slice.contained, identifier_map);
+            printf(">");
+            return;
         }
         case IR_TY_Array: {
-            putc('<', stdout);
-            print_IR_typeuse(ty->contained, identifier_map);
-            printf(", %u>", ty->array_const_size);
-            break;
+            printf("Array<");
+            print_IR_typeuse(ty->info.array.contained, identifier_map);
+            printf(", %u>", ty->info.array.array_const_size);
+            return;
+        }
+        case IR_TY_List: {
+            printf("List<");
+            print_IR_typeuse(ty->info.list.contained, identifier_map);
+            printf(">");
+            return;
         }
         case IR_TY_Generic: {
-            putc('<', stdout);
-            for (size_t i=0; i<ty->contained_len; i++) {
-                print_IR_typeuse(&ty->contained[i], identifier_map);
-                if (i+1 != ty->contained_len) printf(", ");
+            for(size_t n = 0; n < ty->info.generic.path.len; n++) {
+                const SV* sv = &ty->info.generic.path.array[n].span.sv;
+                printf(SV_format, SV_p_args(sv));
+                if (n + 1 != ty->info.generic.path.len) {
+                    printf("::");
+                }
             }
-            putc('>', stdout);
-            break;
-        }
-        case IR_TY_Void: {
-            UNREACHABLE();
+            printf("<");
+
+            for (size_t n = 0; n < ty->info.generic.contained_len; n++) {
+                print_IR_typeuse(&ty->info.generic.contained[n], identifier_map);
+                if (n + 1 != ty->info.generic.contained_len) {
+                    printf(", ");
+                }
+            }
+
+            printf(">");
+            return;
         }
     }
+    UNREACHABLE()
 }
 
 
@@ -65,37 +92,64 @@ SV format_IR_typeuse_inner(const SV buffer, const IR_typeuse* restrict ty, const
             return append_and_advance_buff(&buffer, TC_Primitive_TY_to_SV(ty->info.primitive));
         }
         case IR_TY_Named: {
-            return append_and_advance_buff(&buffer, ty->info.named.span.sv);
-        }
-        case IR_TY_Ref:
-        case IR_TY_Box:
-        case IR_TY_Slice:
-        case IR_TY_List: {
-            const SV v1 = append_and_advance_buff(&buffer, ty->info.named.span.sv);
-            const SV v2 = append_and_advance_buff(&v1, MAKE_SV_LIT("<"));
-            const SV v3 = format_IR_typeuse_inner(v2, ty->contained, identifier_map);
-            return append_and_advance_buff(&v3, MAKE_SV_LIT(">"));
-        }
-        case IR_TY_Array: {
-            const SV v1 = append_and_advance_buff(&buffer, ty->info.named.span.sv);
-            const SV v2 = append_and_advance_buff(&v1, MAKE_SV_LIT("<"));
-            const SV v3 = format_IR_typeuse_inner(v2, ty->contained, identifier_map);
-            const SV v4 = append_and_advance_buff(&v3, MAKE_SV_LIT(", "));
-            const int len = snprintf((char*)v4.start, v4.len, "{%u}", ty->array_const_size);
-            const SV v5 = (SV){.start = v4.start + len, .len = v4.len - len };
-            return append_and_advance_buff(&v5, MAKE_SV_LIT(">"));
-        }
-        case IR_TY_Generic: {
-            const SV v1 = append_and_advance_buff(&buffer, ty->info.named.span.sv);
-            const SV v2 = append_and_advance_buff(&v1, MAKE_SV_LIT("<"));
-            SV nx = v2;
-            for (size_t i=0; i<ty->contained_len; i++) {
-                nx = format_IR_typeuse_inner(nx, &ty->contained[i], identifier_map);
-                if (i+1 != ty->contained_len) {
-                    nx = append_and_advance_buff(&nx, MAKE_SV_LIT(", "));
+            SV nx = buffer;
+            for (size_t n = 0; n < ty->info.named.path.len; n++) {
+                nx = append_and_advance_buff(&nx, ty->info.named.path.array[n].span.sv);
+                if (n + 1 != ty->info.named.path.len) {
+                    nx = append_and_advance_buff(&nx, MAKE_SV_LIT("::"));
                 }
             }
-            return append_and_advance_buff(&nx, MAKE_SV_LIT(">"));
+
+            return nx;
+        }
+        case IR_TY_Ref: {
+            const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("Ref<"));
+            const SV v2 = format_IR_typeuse_inner(v1, ty->info.ref.contained, identifier_map);
+            return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
+        }
+        case IR_TY_Box: {
+            const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("Box<"));
+            const SV v2 = format_IR_typeuse_inner(v1, ty->info.box.contained, identifier_map);
+            return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
+        }
+        case IR_TY_Slice: {
+            const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("Slice<"));
+            const SV v2 = format_IR_typeuse_inner(v1, ty->info.slice.contained, identifier_map);
+            return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
+        }
+        case IR_TY_List: {
+            const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("List<"));
+            const SV v2 = format_IR_typeuse_inner(v1, ty->info.list.contained, identifier_map);
+            return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
+        }
+        case IR_TY_Array: {
+            const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("Array<"));
+            const SV v2 = format_IR_typeuse_inner(v1, ty->info.array.contained, identifier_map);
+            const SV v3 = append_and_advance_buff(&v2, MAKE_SV_LIT(", "));
+            const int len = snprintf((char*)v3.start, v3.len, "{%u}", ty->info.array.array_const_size);
+            const SV v4 = (SV){.start = v3.start + len, .len = v3.len - len };
+            return append_and_advance_buff(&v4, MAKE_SV_LIT(">"));
+        }
+        case IR_TY_Generic: {
+            SV nx1 = buffer;
+            for (size_t n = 0; n < ty->info.generic.path.len; n++) {
+                nx1 = append_and_advance_buff(&nx1, ty->info.generic.path.array[n].span.sv);
+                if (n + 1 != ty->info.generic.path.len) {
+                    nx1 = append_and_advance_buff(&nx1, MAKE_SV_LIT("::"));
+                }
+            }
+
+            const SV v1 = nx1;
+            const SV v2 = append_and_advance_buff(&v1, MAKE_SV_LIT("<"));
+
+            SV nx2 = v2;
+            for (size_t i=0; i < ty->info.generic.contained_len; i++) {
+                nx2 = format_IR_typeuse_inner(nx2, &ty->info.generic.contained[i], identifier_map);
+                if (i+1 != ty->info.generic.contained_len) {
+                    nx2 = append_and_advance_buff(&nx2, MAKE_SV_LIT(", "));
+                }
+            }
+            return append_and_advance_buff(&nx2, MAKE_SV_LIT(">"));
         }
     }
     UNREACHABLE()
@@ -339,7 +393,7 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             break;
         }
         case IR_INST_TY__FN_CALL_RETVOID: {
-            printf("CALL <"SV_format"> (", SV_v_args(instr->info.fn_call_retvoid.name.span.sv));
+            printf("CALL <"SV_format"> (", SV_v_args(instr->info.fn_call_retvoid.span.sv));
             for (size_t i = 0; i < instr->info.fn_call_retvoid.args->len; i++) {
                 printf("%%%lu", instr->info.fn_call_retvoid.args->array[i].val);
                 if (i+1 != instr->info.fn_call_retvoid.args->len) {
@@ -350,7 +404,7 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             break;
         }
         case IR_INST_TY__FN_CALL_RETVAL: {
-            printf("%%%lu = CALL <"SV_format"> (", instr->info.fn_call_retval.dest.val, SV_v_args(instr->info.fn_call_retval.name.span.sv));
+            printf("%%%lu = CALL <"SV_format"> (", instr->info.fn_call_retval.dest.val, SV_v_args(instr->info.fn_call_retval.span.sv));
             for (size_t i = 0; i < instr->info.fn_call_retval.args->len; i++) {
                 printf("%%%lu", instr->info.fn_call_retval.args->array[i].val);
                 if (i+1 != instr->info.fn_call_retval.args->len) {

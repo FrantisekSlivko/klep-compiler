@@ -40,6 +40,7 @@ bool cmp_IR_typeuse(const IR_typeuse* restrict a, const IR_typeuse* restrict b);
 
 SV mangle_function_name(
     const SpannedIdentifier* restrict fn_name,
+    ModulePathId module_id,
     size_t overload_nth
 );
 
@@ -47,7 +48,7 @@ SV mangle_function_name(
 void free_overload_resolution_result(const OverloadResolutionResult* restrict result);
 
 OverloadResolutionResult resolve_function_overload(
-    Identifier fn_name,
+    IR_path fn_path,
     const IR_temporal_LIST* restrict raw_args,
     IR_temporal raw_return_v,
     const TC_Entry_LIST* restrict temporals_map,
@@ -56,7 +57,9 @@ OverloadResolutionResult resolve_function_overload(
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
     const khash_t(sv_u64_map)* restrict identifier_map,
-    const TC_Value_LIST* restrict temporals_map_values
+    const TC_Value_LIST* restrict temporals_map_values,
+    ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 );
 
 

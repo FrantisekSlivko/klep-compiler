@@ -6,14 +6,15 @@
 #include "typeresolve/type_resolve.h"
 
 
-/// scheme:  FN__O{overload_nth}__{name}
+/// scheme:  FN__M{module_id}_O{overload_nth}__{name}
 SV mangle_function_name(
     const SpannedIdentifier* restrict fn_name,
+    const ModulePathId module_id,
     const size_t overload_nth
 ) {
     char* rs = malloc(sizeof(char)*1024);
     if (rs==NULL) INTERNAL_ERROR("NULL MALLOC")
-    const int len = snprintf(rs, 1024, "FN__O%lu__"SV_format"", overload_nth, SV_v_args(fn_name->span.sv));
+    const int len = snprintf(rs, 1024, "FN__M%lu_O%lu__"SV_format"", module_id, overload_nth, SV_v_args(fn_name->span.sv));
     const char* rs2 = realloc(rs, sizeof(char)*(len+1));
     if (rs2==NULL) INTERNAL_ERROR("NULL MALLOC")
     return (SV){.start = rs2, .len = len};
@@ -24,22 +25,38 @@ bool cmp_IR_typeuse(const IR_typeuse* restrict a, const IR_typeuse* restrict b) 
     switch (a->tt_ty) {
         case IR_TY_Void: return true;
         case IR_TY_Primitive: return a->info.primitive == b->info.primitive;
-        case IR_TY_Named: return a->info.named.identifier == b->info.named.identifier;
-        case IR_TY_Ref:
-        case IR_TY_Box:
-        case IR_TY_List:
+        case IR_TY_Named: {
+            if (a->info.named.path.len != b->info.named.path.len) return false;
+            for (size_t n = 0; n < a->info.named.path.len; n++) {
+                if (a->info.named.path.array[n].identifier != b->info.named.path.array[n].identifier) return false;
+            }
+            return true;
+        }
+        case IR_TY_Ref: {
+            return cmp_IR_typeuse(a->info.ref.contained, b->info.ref.contained);
+        }
+        case IR_TY_Box: {
+            return cmp_IR_typeuse(a->info.box.contained, b->info.box.contained);
+        }
+        case IR_TY_List: {
+            return cmp_IR_typeuse(a->info.list.contained, b->info.list.contained);
+        }
         case IR_TY_Slice: {
-            return cmp_IR_typeuse(a->contained, b->contained);
+            return cmp_IR_typeuse(a->info.slice.contained, b->info.slice.contained);
         }
         case IR_TY_Array: {
-            if (a->array_const_size != b->array_const_size) return false;
-            return cmp_IR_typeuse(a->contained, b->contained);
+            if (a->info.array.array_const_size != b->info.array.array_const_size) return false;
+            return cmp_IR_typeuse(a->info.array.contained, b->info.array.contained);
         }
         case IR_TY_Generic: {
-            if (a->info.named.identifier != b->info.named.identifier) return false;
-            if (a->contained_len != b->contained_len) return false;
-            for (size_t n = 0; n < a->contained_len; n++) {
-                if (!cmp_IR_typeuse(&a->contained[n], &b->contained[n])) return false;
+            if (a->info.generic.path.len != b->info.generic.path.len) return false;
+            for (size_t n = 0; n < a->info.generic.path.len; n++) {
+                if (a->info.generic.path.array[n].identifier != b->info.generic.path.array[n].identifier) return false;
+            }
+
+            if (a->info.generic.contained_len != b->info.generic.contained_len) return false;
+            for (size_t n = 0; n < a->info.generic.contained_len; n++) {
+                if (!cmp_IR_typeuse(&a->info.generic.contained[n], &b->info.generic.contained[n])) return false;
             }
             return true;
         }
@@ -132,8 +149,83 @@ void free_overload_resolution_result(const OverloadResolutionResult* restrict re
 
 
 
+init_prefixed_list_type(ModulePathId)
+
+static void push_unique_module_id(ModulePathId_LIST* restrict list, const ModulePathId id) {
+    for (size_t i = 0; i < list->len; i++) {
+        if (list->array[i] == id) return;
+    }
+    ModulePathId_LIST_push(list, id);
+}
+
+static void resolve_candidate_function_modules(
+    const IR_path fn_path,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules,
+    ModulePathId_LIST* restrict out_modules
+) {
+    if (fn_path.len == 0 || modules == NULL) {
+        return;
+    }
+
+    const CompilationModule* current_mod = find_module_by_id(modules, current_module_id);
+    if (current_mod == NULL || !current_mod->parsed) {
+        return;
+    }
+
+    if (fn_path.len == 1) {
+        const Identifier target_id = fn_path.array[0].identifier;
+        push_unique_module_id(out_modules, current_module_id);
+
+        const IR_import_LIST* imports = &current_mod->parser.type_table.imports;
+        for (size_t n = 0; n < imports->len; n++) {
+            const IR_import* imp = &imports->array[n];
+            if (imp->kind == IR_IMPORT_KIND__Selective) {
+                for (size_t k = 0; k < imp->items.len; k++) {
+                    if (imp->items.array[k].identifier == target_id) {
+                        push_unique_module_id(out_modules, imp->resolved_module_id);
+                        break;
+                    }
+                }
+            } else if (imp->kind == IR_IMPORT_KIND__Wildcard) {
+                push_unique_module_id(out_modules, imp->resolved_module_id);
+            }
+        }
+        return;
+    }
+
+    const size_t prefix_len = fn_path.len - 1;
+    const IR_import_LIST* imports = &current_mod->parser.type_table.imports;
+    for (size_t n = 0; n < imports->len; n++) {
+        const IR_import* imp = &imports->array[n];
+        if (imp->kind != IR_IMPORT_KIND__Module) {
+            continue;
+        }
+        if (imp->module_path.len != prefix_len) {
+            continue;
+        }
+        bool path_matches = true;
+        for (size_t k = 0; k < prefix_len; k++) {
+            if (imp->module_path.array[k].identifier != fn_path.array[k].identifier) {
+                path_matches = false;
+                break;
+            }
+        }
+        if (path_matches) {
+            push_unique_module_id(out_modules, imp->resolved_module_id);
+        }
+    }
+}
+
+static bool module_id_in_list(const ModulePathId_LIST* restrict list, const ModulePathId id) {
+    for (size_t i = 0; i < list->len; i++) {
+        if (list->array[i] == id) return true;
+    }
+    return false;
+}
+
 OverloadResolutionResult resolve_function_overload_concreate(
-    const Identifier fn_name,
+    const IR_path fn_path,
     const IR_temporal_LIST* restrict raw_args,
     const TC_Entry_LIST* restrict temporals_map,
     const IR_func_LIST* restrict functions,
@@ -141,69 +233,101 @@ OverloadResolutionResult resolve_function_overload_concreate(
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
     const khash_t(sv_u64_map)* restrict identifier_map,
-    const TC_Value_LIST* restrict temporals_map_values
+    const TC_Value_LIST* restrict temporals_map_values,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 ) {
+    if (fn_path.len == 0) {
+        return (OverloadResolutionResult) {
+            .status = OVERLOAD_RESULT_NO_MATCH,
+            .resolved_fn = NULL,
+            .candidates = NULL,
+            .candidates_count = 0
+        };
+    }
+    const Identifier fn_name = fn_path.array[fn_path.len - 1].identifier;
 
     OverloadCandidate_LIST overload_candidates = OverloadCandidate_LIST_new();
 
-
-
-    for (size_t n = 0; n < functions->len; n++) {
-        const IR_func* candidate = &functions->array[n];
-        if (candidate->fn_name.identifier != fn_name) continue;
-        if (candidate->args.len != raw_args->len) {
-            OverloadCandidate_LIST_push(&overload_candidates, (OverloadCandidate) {
-                .fn = candidate,
-                .arg_ranks = NULL,
-                .total_penalty = SIZE_MAX,
-                .is_viable = false
-            });
-            continue;
-        }
-        if (candidate->args.len == 0) {
-            OverloadCandidate_LIST_push(&overload_candidates, (OverloadCandidate) {
-                .fn = candidate,
-                .arg_ranks = NULL,
-                .total_penalty = 0,
-                .is_viable = true
-            });
-            continue;
-        }
-
-        OverloadMatchRank* mr = malloc(sizeof(OverloadMatchRank)*raw_args->len);
-        bool is_viable = true;
-        size_t total_penalty = 0;
-        for (size_t a = 0; a < raw_args->len; a++) {
-            const IR_temporal arg_temp = raw_args->array[a];
-            const TC_typeid* arg_t = &temporals_map->array[arg_temp.val].type;
-            const TC_typeid param_t = resolve_tc_type(
-                &candidate->args.array[a].type,
-                nct,
-                target_info,
-                source_info,
-                identifier_map
-            );
-            const OverloadMatchRank rank = score_argument_compatibility(
-                arg_temp,
-                arg_t,
-                &param_t,
-                temporals_map,
-                temporals_map_values
-            );
-            mr[a] = rank;
-            if (rank == OVERLOAD_MATCH_INCOMPATIBLE) {
-                is_viable = false;
-            } else if (is_viable) {
-                total_penalty += rank_to_penalty(rank);
-            }
-        }
-        OverloadCandidate_LIST_push(&overload_candidates, (OverloadCandidate) {
-            .fn = candidate,
-            .arg_ranks = mr,
-            .total_penalty = is_viable ? total_penalty : SIZE_MAX,
-            .is_viable = is_viable
-        });
+    ModulePathId_LIST candidate_modules = ModulePathId_LIST_new();
+    if (modules != NULL) {
+        resolve_candidate_function_modules(fn_path, current_module_id, modules, &candidate_modules);
     }
+
+    const size_t module_scan_count = (modules != NULL) ? candidate_modules.len : 1;
+    for (size_t m = 0; m < module_scan_count; m++) {
+        const IR_func_LIST* mod_functions = functions;
+        ModulePathId cand_module_id = current_module_id;
+        const SourceInfo* cand_source_info = source_info;
+
+        if (modules != NULL) {
+            cand_module_id = candidate_modules.array[m];
+            const CompilationModule* cand_mod = find_module_by_id(modules, cand_module_id);
+            if (cand_mod == NULL || !cand_mod->parsed) continue;
+            mod_functions = &cand_mod->parser.functions;
+            cand_source_info = &cand_mod->source_info;
+        }
+
+        for (size_t n = 0; n < mod_functions->len; n++) {
+            const IR_func* candidate = &mod_functions->array[n];
+            if (candidate->fn_name.identifier != fn_name) continue;
+            if (candidate->args.len != raw_args->len) {
+                OverloadCandidate_LIST_push(&overload_candidates, (OverloadCandidate) {
+                    .fn = candidate,
+                    .arg_ranks = NULL,
+                    .total_penalty = SIZE_MAX,
+                    .is_viable = false
+                });
+                continue;
+            }
+            if (candidate->args.len == 0) {
+                OverloadCandidate_LIST_push(&overload_candidates, (OverloadCandidate) {
+                    .fn = candidate,
+                    .arg_ranks = NULL,
+                    .total_penalty = 0,
+                    .is_viable = true
+                });
+                continue;
+            }
+
+            OverloadMatchRank* mr = malloc(sizeof(OverloadMatchRank)*raw_args->len);
+            bool is_viable = true;
+            size_t total_penalty = 0;
+            for (size_t a = 0; a < raw_args->len; a++) {
+                const IR_temporal arg_temp = raw_args->array[a];
+                const TC_typeid* arg_t = &temporals_map->array[arg_temp.val].type;
+                const TC_typeid param_t = resolve_tc_type(
+                    &candidate->args.array[a].type,
+                    nct,
+                    target_info,
+                    cand_source_info,
+                    identifier_map,
+                    cand_module_id,
+                    modules
+                );
+                const OverloadMatchRank rank = score_argument_compatibility(
+                    arg_temp,
+                    arg_t,
+                    &param_t,
+                    temporals_map,
+                    temporals_map_values
+                );
+                mr[a] = rank;
+                if (rank == OVERLOAD_MATCH_INCOMPATIBLE) {
+                    is_viable = false;
+                } else if (is_viable) {
+                    total_penalty += rank_to_penalty(rank);
+                }
+            }
+            OverloadCandidate_LIST_push(&overload_candidates, (OverloadCandidate) {
+                .fn = candidate,
+                .arg_ranks = mr,
+                .total_penalty = is_viable ? total_penalty : SIZE_MAX,
+                .is_viable = is_viable
+            });
+        }
+    }
+    ModulePathId_LIST_free(&candidate_modules);
 
     OverloadCandidate_LIST_shrink(&overload_candidates);
     if (overload_candidates.len == 0) {
@@ -318,12 +442,12 @@ uint64_t calc_type_specificity(const IR_typeuse* t) {
         case IR_TY_Slice:
         case IR_TY_List:
         case IR_TY_Array: {
-            return 1 + calc_type_specificity(t->contained);
+            return 1 + calc_type_specificity(t->info.array.contained);
         }
         case IR_TY_Generic: {
             uint64_t max = 0;
-            for (size_t n = 0; n < t->contained_len; n++) {
-                const uint64_t v = calc_type_specificity(&t->contained[n]);
+            for (size_t n = 0; n < t->info.generic.contained_len; n++) {
+                const uint64_t v = calc_type_specificity(&t->info.generic.contained[n]);
                 if (v > max) {
                     max = v;
                 }
@@ -350,7 +474,7 @@ static bool generic_candidate_dominates(const IR_generic_function* a, const IR_g
 }
 
 OverloadResolutionResult resolve_function_overload(
-    const Identifier fn_name,
+    const IR_path fn_path,
     const IR_temporal_LIST* restrict raw_args,
     const IR_temporal raw_return_v,
     const TC_Entry_LIST* restrict temporals_map,
@@ -359,10 +483,12 @@ OverloadResolutionResult resolve_function_overload(
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
     const khash_t(sv_u64_map)* restrict identifier_map,
-    const TC_Value_LIST* restrict temporals_map_values
+    const TC_Value_LIST* restrict temporals_map_values,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 ) {
     const OverloadResolutionResult concreate_result = resolve_function_overload_concreate(
-        fn_name,
+        fn_path,
         raw_args,
         temporals_map,
         functions,
@@ -370,11 +496,23 @@ OverloadResolutionResult resolve_function_overload(
         target_info,
         source_info,
         identifier_map,
-        temporals_map_values
+        temporals_map_values,
+        current_module_id,
+        modules
     );
 
     if (concreate_result.status == OVERLOAD_RESULT_SUCCESS) {
         return concreate_result;
+    }
+
+    if (fn_path.len == 0) {
+        return concreate_result;
+    }
+    const Identifier fn_name = fn_path.array[fn_path.len - 1].identifier;
+
+    ModulePathId_LIST candidate_modules = ModulePathId_LIST_new();
+    if (modules != NULL) {
+        resolve_candidate_function_modules(fn_path, current_module_id, modules, &candidate_modules);
     }
 
     // check generic and rank
@@ -399,11 +537,16 @@ OverloadResolutionResult resolve_function_overload(
         if (gf->fn.fn_name.identifier != fn_name) {
             continue;
         }
+        if (modules != NULL && !module_id_in_list(&candidate_modules, gf->fn.module_id)) {
+            continue;
+        }
         if (gf->fn.args.len != raw_args->len) {
             size_t_LIST_push(&generic_rejected_candidates_arity, g);
             continue;
         }
 
+        const CompilationModule* cand_mod = find_module_by_id(modules, gf->fn.module_id);
+        const SourceInfo* cand_source_info = (cand_mod != NULL) ? &cand_mod->source_info : source_info;
 
         TC_GenericArgMap_LIST map = TC_GenericArgMap_LIST_new_with_capacity(gf->generic_args.len);
 
@@ -414,7 +557,7 @@ OverloadResolutionResult resolve_function_overload(
             &map,
             nct,
             target_info,
-            source_info,
+            cand_source_info,
             identifier_map
         );
         if (b) {
@@ -435,10 +578,13 @@ OverloadResolutionResult resolve_function_overload(
             size_t_LIST_push(&generic_rejected_candidates_match, g);
         }
     }
+    ModulePathId_LIST_free(&candidate_modules);
 
     if (has_best_bound) {
         const TC_typeid found_ret_t = temporals_map->array[raw_return_v.val].type;
-        const IR_func* out_fn = materialize_function(best_found_fn, args, &found_ret_t, nct, target_info, source_info, identifier_map);
+        const CompilationModule* best_mod = find_module_by_id(modules, best_found_fn->fn.module_id);
+        const SourceInfo* best_source_info = (best_mod != NULL) ? &best_mod->source_info : source_info;
+        const IR_func* out_fn = materialize_function(best_found_fn, args, &found_ret_t, nct, target_info, best_source_info, identifier_map);
         return (OverloadResolutionResult) {
             .status = OVERLOAD_RESULT_SUCCESS,
             .resolved_fn = out_fn,

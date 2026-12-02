@@ -254,6 +254,7 @@ init_prefixed_list_type(MIR_block)
 typedef struct {
     SpannedIdentifier fn_name;
     SV fn_raw_name;
+    bool is_main_entry;
     MIR_block_LIST blocks;
     size_t highest_temporal_number;
     MIR_temporal_LIST temporals;

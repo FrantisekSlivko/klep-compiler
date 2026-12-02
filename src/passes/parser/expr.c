@@ -171,11 +171,15 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
             TokenSpan_LIST_shrink(&args_spans);
             const TokenSpan whole = TS_merge(&origin.span, &(TokenSpan){fn_end});
 
+            SpannedIdentifier* method_path_arr = malloc(sizeof(SpannedIdentifier));
+            *method_path_arr = (SpannedIdentifier){i, field_name_span};
+
             P_emit(p, (IR_instr){
                        .ty = IR_INST_TY__FN_CALL_RETVAL,
                        .info.fn_call_retval = {
                            .dest = fn_call,
-                           .name = {i, field_name_span},
+                           .path = (IR_path){ .array = method_path_arr, .len = 1 },
+                           .span = field_name_span,
                            .args = args,
                        }
                    }, (IR_instr_error_info){
@@ -494,17 +498,38 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         *type = P_get_typeuse(p, false);
 
         // now '{' for struct, or '::' for enum
-        P_require_having_next_token(p, TT_StartCurlyBracket);
-        Token t1 = P_next_token(p);
+        bool is_enum = false;
+        Identifier variant_name = 0;
+        TokenSpan raw_variant_span = {0};
 
+        if (type->tt_ty == IR_TY_Named && type->info.named.path.len >= 2 &&
+            (!P_has_next(p) || !Token_cmp(P_peek_token(p), "{"))) {
+            const SpannedIdentifier last_seg = type->info.named.path.array[type->info.named.path.len - 1];
+            type->info.named.path.len -= 1;
+            type->info.named.span = TS_merge(&type->info.named.path.array[0].span,
+                                             &type->info.named.path.array[type->info.named.path.len - 1].span);
+            is_enum = true;
+            variant_name = last_seg.identifier;
+            raw_variant_span = last_seg.span;
+        } else {
+            P_require_having_next_token(p, TT_StartCurlyBracket);
+            Token t1 = P_next_token(p);
+            if (Token_cmp(t1, "::")) {
+                P_require_having_next_token(p, TT_Identifier);
+                const Token raw_variant_name = P_next_token(p);
+                variant_name = P_to_identifier(p, raw_variant_name);
+                raw_variant_span = (TokenSpan){*raw_variant_name};
+                is_enum = true;
+            } else if (!Token_cmp(t1, "{")) {
+                // error
+                P_syntax_error(p, t1, SV_from_str("expected either '{' or \"::\""));
+                exit(1);
+            }
+        }
 
-        // now '::' for enum or '{' for struct
-        if (Token_cmp(t1, "::")) {
+        // now enum or struct
+        if (is_enum) {
             // enum
-            P_require_having_next_token(p, TT_Identifier);
-            const Token raw_variant_name = P_next_token(p);
-            const Identifier variant_name = P_to_identifier(p, raw_variant_name);
-
             P_require_having_next_token(p, TT_StartBracket);
             const Token nx = P_peek_token(p);
 
@@ -516,7 +541,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
             if (!Token_cmp(nx, "(")) {
                 const IR_temporal rs = P_new_temporal(p);
-                const TokenSpan whole = TS_merge(&(TokenSpan){.sv=*t}, &(TokenSpan){*raw_variant_name});
+                const TokenSpan whole = TS_merge(&(TokenSpan){.sv=*t}, &raw_variant_span);
                 TokenSpan_LIST_shrink(args_spans);
                 P_emit(p, (IR_instr){
                            .ty = IR_INST_TY__MAKE_ENUM,
@@ -529,7 +554,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                        }, (IR_instr_error_info){
                            .kind = IR_IEI_make_enum,
                            .info.make_enum = {
-                               .variant = (TokenSpan){*raw_variant_name},
+                               .variant = raw_variant_span,
                                .items = args_spans->array,
                                .items_cnt = args_spans->len,
                                .whole = whole
@@ -582,7 +607,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                        }, (IR_instr_error_info){
                            .kind = IR_IEI_make_enum,
                            .info.make_enum = {
-                               .variant = (TokenSpan){*raw_variant_name},
+                               .variant = raw_variant_span,
                                .items = args_spans->array,
                                .items_cnt = args_spans->len,
                                .whole = whole
@@ -590,7 +615,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                        });
                 return (IR_temporal_with_span){rs, whole};
             }
-        } else if (Token_cmp(t1, "{")) {
+        } else {
             // struct
             IR_named_value_LIST* args = malloc(sizeof(IR_named_value_LIST));
             *args = IR_named_value_LIST_new();
@@ -648,10 +673,6 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                        }
                    });
             return (IR_temporal_with_span){out, whole};
-        } else {
-            // error
-            P_syntax_error(p, t1, SV_from_str("expected either '{' or \"::\""));
-            exit(1);
         }
     }
 
@@ -921,10 +942,23 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         TokenSpan dest_span = {0};
 
         if (P_has_next(p)) {
-            const Token nx = P_peek_token(p);
-            if (Token_cmp(nx, "(")) {
+            SpannedIdentifier_LIST path_list = SpannedIdentifier_LIST_new();
+            SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){name, name_span});
+
+            while (P_has_next(p) && Token_cmp(P_peek_token(p), "::")) {
+                P_next_token(p); // "::"
+                P_require_having_next_token(p, TT_Identifier);
+                const Token seg_tok = P_next_token(p);
+                const Identifier seg_id = P_to_identifier(p, seg_tok);
+                SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){seg_id, (TokenSpan){*seg_tok}});
+            }
+
+            if (P_has_next(p) && Token_cmp(P_peek_token(p), "(")) {
                 // fn call
                 P_next_token(p); // (
+
+                SpannedIdentifier_LIST_shrink(&path_list);
+                const TokenSpan call_name_span = TS_merge(&path_list.array[0].span, &path_list.array[path_list.len - 1].span);
 
                 IR_temporal_LIST* args = malloc(sizeof(IR_temporal_LIST));
                 *args = IR_temporal_LIST_new();
@@ -961,18 +995,19 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                 const IR_temporal fn_call = P_new_temporal(p);
 
                 TokenSpan_LIST_shrink(&argss_spans);
-                const TokenSpan whole = TS_merge(&name_span, &(TokenSpan){fn_end});
+                const TokenSpan whole = TS_merge(&call_name_span, &(TokenSpan){fn_end});
                 P_emit(p, (IR_instr){
                            .ty = IR_INST_TY__FN_CALL_RETVAL,
                            .info.fn_call_retval = {
                                .dest = fn_call,
-                               .name = {name, (TokenSpan){*t}},
+                               .path = (IR_path){ .array = path_list.array, .len = path_list.len },
+                               .span = call_name_span,
                                .args = args,
                            }
                        }, (IR_instr_error_info){
                            .kind = IR_IEI_function_call,
                            .info.function_call = {
-                               .name = name_span,
+                               .name = call_name_span,
                                .args = argss_spans.array,
                                .args_cnt = argss_spans.len,
                                .whole = whole,
@@ -981,7 +1016,12 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
                 dest = fn_call;
                 dest_span = whole;
+            } else if (path_list.len > 1) {
+                SpannedIdentifier_LIST_free(&path_list);
+                P_syntax_error(p, P_peek_token(p), SV_from_str("expected '(' after qualified function name"));
+                exit(1);
             } else {
+                SpannedIdentifier_LIST_free(&path_list);
                 dest = P_variable_lookup(p, t, name);
                 dest_span = name_span;
             }

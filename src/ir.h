@@ -274,11 +274,11 @@ typedef enum {
     IR_INST_TY__READ_PTR,
 
     /// not expected to return value
-    /// CALL p1.name={name} (p2.array={args})
+    /// CALL p1.path={path} (p2.array={args})
     IR_INST_TY__FN_CALL_RETVOID,
 
     /// expected to return value
-    /// dest = CALL p1.name={name} (p2.array={args})
+    /// dest = CALL p1.path={path} (p2.array={args})
     IR_INST_TY__FN_CALL_RETVAL,
 
     /// dest = MAKE_STRUCT p1.optional_typed_name={name, type} { .p2.struct_args }
@@ -393,11 +393,13 @@ typedef struct {
         } read_ptr;
         struct {
             IR_temporal dest;
-            SpannedIdentifier name;
+            IR_path path;
+            TokenSpan span;
             IR_temporal_LIST* args;
         } fn_call_retval;
         struct {
-            SpannedIdentifier name;
+            IR_path path;
+            TokenSpan span;
             IR_temporal_LIST* args;
         } fn_call_retvoid;
         struct {
@@ -465,6 +467,7 @@ typedef struct IR_func {
     IR_typeuse fn_ret_t;
     SpannedIdentifier fn_name;
     SV raw_name;
+    ModulePathId module_id;
     IR_typename_pair_LIST args;
     IR_block_LIST blocks;
     size_t highest_temporal_number;

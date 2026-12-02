@@ -13,6 +13,7 @@
 #include "sv_u64_map.h"
 #include "target.h"
 #include "source_info.h"
+#include "compiler.h"
 
 init_list_type(size_t, size_t_LIST)
 
@@ -45,6 +46,7 @@ typedef struct TC_typeid {
         TC_Primitive_TY primitive;
         /// used by structs and enums
         uint32_t type_id;
+        /// used by built-in containers
         struct TC_typeid* contained;
         struct {
             struct TC_typeid* contained;
@@ -55,9 +57,8 @@ typedef struct TC_typeid {
             struct TC_typeid* contained;
             uint32_t array_size;
         } t_array;
-        SpannedIdentifier external_type;
+        ModuleSpannedIdentifier external_type;
     } info;
-    // TokenSpan full_typeuse_span;
 } TC_typeid;
 
 init_prefixed_list_type(TC_typeid)
@@ -80,7 +81,7 @@ typedef struct {
 
 
 typedef struct {
-    SpannedIdentifier name;
+    ModuleSpannedIdentifier name;
     TC_field_LIST fields;
     TC_struct_layout layout;
     bool from_generic;
@@ -100,7 +101,7 @@ typedef struct {
 init_prefixed_list_type(TC_enumdef_variant)
 
 typedef struct {
-    SpannedIdentifier name;
+    ModuleSpannedIdentifier name;
     TC_enumdef_variant_LIST variants;
     uint32_t size;
     uint32_t discriminant_size;
@@ -134,17 +135,17 @@ typedef enum {
     TC_NIRK_Struct,
 } TC_index_record_kind;
 
-typedef struct {
-    Identifier name;
-    TC_index_record_kind kind;
-    uint32_t nth;
-} TC_name_index_record;
-init_prefixed_list_type(TC_name_index_record)
-
 
 typedef struct {
-    IR_typeuse generic;
+    // IR_typeuse generic;
+    ModuleSpannedIdentifier name;
+    struct {
+        TC_typeid* contained;
+        size_t contained_len;
+    } args;
+    /// kind + nth -> nct->{kind:struct/enum} [nth]
     TC_index_record_kind kind;
+    /// kind + nth -> nct->{kind:struct/enum} [nth]
     uint32_t nth;
 } TC_materialized_generic_index_record;
 init_prefixed_list_type(TC_materialized_generic_index_record)
@@ -160,6 +161,7 @@ init_prefixed_list_type(TC_GenericArgMap)
 typedef struct {
     Identifier fn_name;
     IR_func fn;
+    ModulePathId module_id;
     TC_GenericArgMap_LIST map;
     const IR_generic_function* original_gf;
 } IR_materialized_generic_function;
@@ -173,9 +175,6 @@ typedef struct TC_TypeTable {
     TC_enumdef_LIST enums;
     // size_t* enum_sizes;
 
-    TC_name_index_record_LIST name_index;
-
-
     // TC_materialized_generic_structdef_LIST materialized_generic_structs;
     // TC_materialized_generic_enumdef_LIST materialized_generic_enums;
     TC_materialized_generic_index_record_LIST materialized_generics;
@@ -186,16 +185,14 @@ typedef struct TC_TypeTable {
     IR_generic_function_LIST generic_functions;
     IR_materialized_generic_function_LIST materialized_generic_functions;
 
-    SpannedIdentifier_LIST external_types;
+    ModuleSpannedIdentifier_LIST external_types;
 } TC_TypeTable;
 
 
 TC_TypeTable close_type_table(
-    const IR_incomplete_TypeTable* table,
-    const khash_t(sv_u64_map)* identifier_map,
-    IR_generic_function_LIST generic_functions,
-    const TargetInfo* restrict target_info,
-    const SourceInfo* restrict source_info
+    const CompilationModule_LIST* restrict modules,
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    const TargetInfo* restrict target_info
 );
 
 void print_TC_typeid(const TC_typeid* restrict ty, const khash_t(sv_u64_map)* restrict identifier_map, const TC_TypeTable* restrict nct);

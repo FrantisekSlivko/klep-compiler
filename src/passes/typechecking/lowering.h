@@ -15,7 +15,9 @@ MIR_func lowering_and_emission_pass_over_fn(
     const SourceInfo* restrict source_info,
     TC_Entry_LIST* restrict temporals_map,
     const IR_temporal_LIST promote_to_stack_temps,
-    TC_typeid_LIST* restrict type_needing_destructor
+    TC_typeid_LIST* restrict type_needing_destructor,
+    ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 );
 
 #endif //KLEPCOMPILER_TYPECHECK_LOWERING_H

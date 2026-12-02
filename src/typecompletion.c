@@ -1,6 +1,8 @@
 #include "typecompletion.h"
 #include "error.h"
 #include "passes/parser/parser.h"
+#include "typeresolve/type_resolve.h"
+#include "utils/cmp.h"
 #include "utils/dev.h"
 #include "utils/str.h"
 
@@ -88,11 +90,19 @@ SV format_TC_typeid_inner(const SV buffer, const TC_typeid* restrict ty, const k
             return append_and_advance_buff(&buffer, k);
         }
         case TC_TY_Struct: {
-            // TODO: make a fn `format_IR_typeuse` and replace the generic.full_typeuse_span use
             if (nct->structs.array[ty->info.type_id].from_generic) {
                 const TC_materialized_generic_index_record tr = nct->materialized_generics.array[nct->structs.array[ty->info.type_id].generic_cache_index];
-                return append_and_advance_buff(&buffer, format_IR_typeuse(&tr.generic, identifier_map));
-                // return append_and_advance_buff(&buffer, tr.generic.full_typeuse_span.sv);
+                SV nx = buffer;
+                nx = append_and_advance_buff(&nx, tr.name.span.sv);
+                nx = append_and_advance_buff(&nx, MAKE_SV_LIT("<"));
+                for (size_t n = 0; n < tr.args.contained_len; n++) {
+                    nx = append_and_advance_buff(&nx, format_TC_typeid(&tr.args.contained[n], identifier_map, nct));
+                    if (n + 1 != tr.args.contained_len) {
+                        nx = append_and_advance_buff(&nx, MAKE_SV_LIT(", "));
+                    }
+                }
+                nx = append_and_advance_buff(&nx, MAKE_SV_LIT(">"));
+                return nx;
             } else {
                 const SV name = nct->structs.array[ty->info.type_id].name.span.sv;
                 return append_and_advance_buff(&buffer, name);
@@ -102,8 +112,17 @@ SV format_TC_typeid_inner(const SV buffer, const TC_typeid* restrict ty, const k
 
             if (nct->enums.array[ty->info.type_id].from_generic) {
                 const TC_materialized_generic_index_record tr = nct->materialized_generics.array[nct->enums.array[ty->info.type_id].generic_cache_index];
-                return append_and_advance_buff(&buffer, format_IR_typeuse(&tr.generic, identifier_map));
-                // return append_and_advance_buff(&buffer, tr.generic.full_typeuse_span.sv);
+                SV nx = buffer;
+                nx = append_and_advance_buff(&nx, tr.name.span.sv);
+                nx = append_and_advance_buff(&nx, MAKE_SV_LIT("<"));
+                for (size_t n = 0; n < tr.args.contained_len; n++) {
+                    nx = append_and_advance_buff(&nx, format_TC_typeid(&tr.args.contained[n], identifier_map, nct));
+                    if (n + 1 != tr.args.contained_len) {
+                        nx = append_and_advance_buff(&nx, MAKE_SV_LIT(", "));
+                    }
+                }
+                nx = append_and_advance_buff(&nx, MAKE_SV_LIT(">"));
+                return nx;
             } else {
                 const SV name = nct->enums.array[ty->info.type_id].name.span.sv;
                 return append_and_advance_buff(&buffer, name);
@@ -352,6 +371,7 @@ bool CMP_TC_typeid(const TC_typeid* restrict a, const TC_typeid* restrict b) {
 
 
 /// returns TRUE if a is equal b
+/// warning: is a syntactic comparison (does not resolve module paths)
 bool CMP_IR_typeuse(const IR_typeuse* restrict a, const IR_typeuse* restrict b) {
     if (a->tt_ty != b->tt_ty) return false;
     switch (a->tt_ty) {
@@ -359,35 +379,38 @@ bool CMP_IR_typeuse(const IR_typeuse* restrict a, const IR_typeuse* restrict b) 
             return a->info.primitive == b->info.primitive;
         }
         case IR_TY_Named: {
-            return a->info.named.identifier == b->info.named.identifier;
+            if (a->info.named.path.len != b->info.named.path.len) return false;
+            for (size_t n = 0; n < a->info.named.path.len; n++) {
+                if (a->info.named.path.array[n].identifier != b->info.named.path.array[n].identifier) return false;
+            }
+            return true;
         }
-        case IR_TY_Ref:
-        case IR_TY_Box:
-        case IR_TY_Array:
-        case IR_TY_Slice:
+        case IR_TY_Ref: {
+            return CMP_IR_typeuse(a->info.ref.contained, b->info.ref.contained);
+        }
+        case IR_TY_Box: {
+            return CMP_IR_typeuse(a->info.box.contained, b->info.box.contained);
+        }
+        case IR_TY_Array: {
+            if (a->info.array.array_const_size != b->info.array.array_const_size) return false;
+            return CMP_IR_typeuse(a->info.array.contained, b->info.array.contained);
+        }
+        case IR_TY_Slice: {
+            return CMP_IR_typeuse(a->info.slice.contained, b->info.slice.contained);
+        }
         case IR_TY_List: {
-            return CMP_IR_typeuse(a->contained, b->contained);
+            return CMP_IR_typeuse(a->info.list.contained, b->info.list.contained);
         }
         case IR_TY_Generic: {
-            // if (a->info.named.identifier != b->info.named.identifier) return false;
-            // if (a->contained_len != b->contained_len) return false;
-            // for(size_t n=0; n<a->contained_len; n++) {
-            //     if (!CMP_IR_typeuse(&a->contained[n], &b->contained[n])) {
-            //         return false;
-            //     }
-            // }
-            // return true;
-
-            if (a->info.named.identifier != b->info.named.identifier) {
-                return false;
+            if (a->info.generic.path.len != b->info.generic.path.len) return false;
+            for (size_t n = 0; n < a->info.generic.path.len; n++) {
+                if (a->info.generic.path.array[n].identifier != b->info.generic.path.array[n].identifier) return false;
             }
 
-            if (a->contained_len != b->contained_len) return false;
+            if (a->info.generic.contained_len != b->info.generic.contained_len) return false;
 
-            for(size_t n=0; n<a->contained_len; n++) {
-                if (!CMP_IR_typeuse(&a->contained[n], &b->contained[n])) {
-                    return false;
-                }
+            for (size_t n = 0; n < a->info.generic.contained_len; n++) {
+                if (!CMP_IR_typeuse(&a->info.generic.contained[n], &b->info.generic.contained[n])) return false;
             }
             return true;
         }
@@ -409,335 +432,87 @@ IR_typeuse substitute_typeuse(
             return *input;
         }
         case IR_TY_Named: {
-            for (size_t g = 0; g < generic_args->len; g++) {
-                if (input->info.named.identifier == generic_args->array[g].identifier) {
-                    return args[g];
+            if (input->info.named.path.len == 1) {
+                for (size_t g = 0; g < generic_args->len; g++) {
+                    if (input->info.named.path.array[0].identifier == generic_args->array[g].identifier) {
+                        return args[g];
+                    }
                 }
             }
 
             return *input;
         }
-        case IR_TY_Ref:
-        case IR_TY_Box:
-        case IR_TY_Array:
-        case IR_TY_Slice:
-        case IR_TY_List: {
-
-            if (input->contained_len != 1) {
-                INTERNAL_ERROR("invalid contained length of builtin type (%lu)", input->contained_len)
-            }
-
+        case IR_TY_Ref: {
             IR_typeuse* new_contained = malloc(sizeof(IR_typeuse));
-            *new_contained = substitute_typeuse(input->contained, generic_args, args);
-            // free(input->contained);
-
+            *new_contained = substitute_typeuse(input->info.ref.contained, generic_args, args);
             return (IR_typeuse) {
                 .tt_ty = input->tt_ty,
-                .info = input->info,
-                .contained_len = input->contained_len,
-                .contained = new_contained,
+                .info.ref = {
+                    .contained = new_contained,
+                    .name = input->info.ref.name
+                }
+            };
+        }
+        case IR_TY_Box: {
+            IR_typeuse* new_contained = malloc(sizeof(IR_typeuse));
+            *new_contained = substitute_typeuse(input->info.box.contained, generic_args, args);
+            return (IR_typeuse) {
+                .tt_ty = input->tt_ty,
+                .info.box = {
+                    .contained = new_contained,
+                    .name = input->info.box.name
+                }
+            };
+        }
+        case IR_TY_Array: {
+            IR_typeuse* new_contained = malloc(sizeof(IR_typeuse));
+            *new_contained = substitute_typeuse(input->info.array.contained, generic_args, args);
+            return (IR_typeuse) {
+                .tt_ty = input->tt_ty,
+                .info.array = {
+                    .contained = new_contained,
+                    .name = input->info.array.name,
+                    .array_const_size = input->info.array.array_const_size
+                }
+            };
+        }
+        case IR_TY_Slice: {
+            IR_typeuse* new_contained = malloc(sizeof(IR_typeuse));
+            *new_contained = substitute_typeuse(input->info.slice.contained, generic_args, args);
+            return (IR_typeuse) {
+                .tt_ty = input->tt_ty,
+                .info.slice = {
+                    .contained = new_contained,
+                    .name = input->info.slice.name
+                }
+            };
+        }
+        case IR_TY_List: {
+            IR_typeuse* new_contained = malloc(sizeof(IR_typeuse));
+            *new_contained = substitute_typeuse(input->info.list.contained, generic_args, args);
+            return (IR_typeuse) {
+                .tt_ty = input->tt_ty,
+                .info.list = {
+                    .contained = new_contained,
+                    .name = input->info.list.name
+                }
             };
         }
         case IR_TY_Generic: {
 
-            IR_typeuse* new_contained = malloc(sizeof(IR_typeuse)*input->contained_len);
-            for(size_t n=0; n<input->contained_len; n++) {
-                new_contained[n] = substitute_typeuse(&input->contained[n], generic_args, args);
+            IR_typeuse* new_contained = malloc(sizeof(IR_typeuse)*input->info.generic.contained_len);
+            for(size_t n=0; n<input->info.generic.contained_len; n++) {
+                new_contained[n] = substitute_typeuse(&input->info.generic.contained[n], generic_args, args);
             }
-
-            // free(input->contained);
 
             return (IR_typeuse) {
                 .tt_ty = IR_TY_Generic,
-                .info = input->info,
-                .contained_len = input->contained_len,
-                .contained = new_contained,
+                .info.generic = {
+                    .path = input->info.generic.path,
+                    .contained = new_contained,
+                    .contained_len = input->info.generic.contained_len
+                }
             };
-        }
-    }
-    UNREACHABLE()
-}
-
-
-TC_typeid resolve_type(
-    const IR_typeuse* restrict type,
-    const TC_name_index_record_LIST* restrict name_index,
-    const SourceInfo* restrict source_info,
-    TC_materialized_generic_index_record_LIST* restrict materialized_generics,
-    const IR_incomplete_TypeTable* restrict table,
-    TC_structdef_LIST* restrict out_structs,
-    TC_enumdef_LIST* restrict out_enums
-) {
-    switch (type->tt_ty) {
-        case IR_TY_Void: {
-            return (TC_typeid) {
-                .ty = TC_TY_Void,
-                // .full_typeuse_span = type->full_typeuse_span
-            };
-        }
-        case IR_TY_Primitive: {
-            return (TC_typeid){
-                .ty = TC_TY_Primitive,
-                .info.primitive = type->info.primitive,
-                // .full_typeuse_span = type->full_typeuse_span
-            };
-        }
-        case IR_TY_Named: {
-            for (size_t n=0; n<name_index->len; n++) {
-                if (name_index->array[n].name == type->info.named.identifier) {
-                    TC_type_ty ty = TC_TY_Struct;
-                    switch (name_index->array[n].kind) {
-                        case TC_NIRK_Enum: {
-                            ty = TC_TY_Enum;
-                            break;
-                        }
-                        case TC_NIRK_Struct: {
-                            ty = TC_TY_Struct;
-                            break;
-                        }
-                    }
-                    return (TC_typeid) {
-                        .ty = ty,
-                        .info.type_id = name_index->array[n].nth,
-                        // .full_typeuse_span = type->full_typeuse_span
-                    };
-                }
-            }
-            for (size_t n=0; n < table->extern_types.len; n++) {
-                if (table->extern_types.array[n].identifier == type->info.named.identifier) {
-                    return (TC_typeid) {
-                        .ty = TC_TY_External_Type,
-                        .info.external_type = type->info.named,
-                        // .full_typeuse_span = type->full_typeuse_span
-                    };
-                }
-            }
-
-            const SV msg = SV_from_str("undeclared type");
-            syntax_error(&source_info->source, &source_info->source_filename, &type->info.named.span.sv, &msg);
-            exit(1);
-        }
-        case IR_TY_Array: {
-            TC_typeid* contained = malloc(sizeof(TC_typeid));
-            *contained = resolve_type(type->contained, name_index, source_info, materialized_generics, table, out_structs, out_enums);
-
-            free(type->contained);
-
-            TC_type_ty ty = TC_TY_Array;
-            return (TC_typeid){
-                .ty = ty,
-                .info.t_array = {
-                    contained,
-                    type->array_const_size
-                },
-                // .full_typeuse_span = type->full_typeuse_span
-            };
-        }
-        case IR_TY_Ref:
-        case IR_TY_Box:
-        case IR_TY_Slice:
-        case IR_TY_List: {
-            TC_typeid* contained = malloc(sizeof(TC_typeid));
-            *contained = resolve_type(type->contained, name_index, source_info, materialized_generics, table, out_structs, out_enums);
-
-            free(type->contained);
-
-            TC_type_ty ty;
-            switch (type->tt_ty) {
-                case IR_TY_Ref: {
-                    ty = TC_TY_Ref;
-                    break;
-                }
-                case IR_TY_List: {
-                    ty = TC_TY_List;
-                    break;
-                }
-                case IR_TY_Box: {
-                    ty = TC_TY_Box;
-                    break;
-                }
-                case IR_TY_Slice: {
-                    ty = TC_TY_Slice;
-                    break;
-                }
-                default: {
-                    UNREACHABLE();
-                }
-            }
-
-            return (TC_typeid){
-                .ty = ty,
-                .info.contained = contained,
-                // .full_typeuse_span = type->full_typeuse_span
-            };
-        }
-        case IR_TY_Generic: {
-            // check if materialized:
-            // materialized_generics
-            for (size_t n=0; n<materialized_generics->len; n++) {
-                const TC_materialized_generic_index_record mr = materialized_generics->array[n];
-                if (mr.generic.tt_ty != IR_TY_Generic) {
-                    INTERNAL_ERROR("should never happen | u403");
-                }
-                const IR_typeuse tu = mr.generic;
-                if (tu.info.named.identifier != type->info.named.identifier) {
-                    // ???
-                    // TODO: should be ERROR
-                    continue;
-                }
-                if (tu.contained_len != type->contained_len) {
-                    continue;
-                }
-                bool ineq = false;
-                for (size_t j=0; j<tu.contained_len; j++) {
-                    if (!CMP_IR_typeuse(&tu.contained[j], &type->contained[j])) {
-                        ineq = true;
-                        break;
-                    }
-                }
-                if (ineq) {
-                    continue;
-                }
-
-                // use this, it is this one
-                TC_type_ty ty = TC_TY_Struct;
-                switch (mr.kind) {
-                    case TC_NIRK_Enum: {
-                        ty = TC_TY_Enum;
-                        break;
-                    }
-                    case TC_NIRK_Struct: {
-                        ty = TC_TY_Struct;
-                        break;
-                    }
-                }
-                return (TC_typeid) {
-                    .ty = ty,
-                    .info.type_id = mr.nth,
-                    // .full_typeuse_span = type->full_typeuse_span
-                };
-            }
-
-
-            // MATERIALIZE ENUM
-            for (size_t k=0; k<table->generic_enums.len; k++) {
-                const IR_generic_enumdef ged = table->generic_enums.array[k];
-                if (ged.name.identifier != type->info.named.identifier) continue;
-
-                // is correct number of type args used?
-                if (ged.generic_args.len != type->contained_len) {
-                    char* raw_msg = calloc(1, 100);
-                    snprintf(raw_msg, 100, "expected %lu type arguments, but found only %lu", ged.generic_args.len, type->contained_len);
-                    const SV msg = SV_from_str(raw_msg);
-                    syntax_error(&source_info->source, &source_info->source_filename, &type->info.named.span.sv, &msg);
-                    free(raw_msg);
-                    exit(1);
-                }
-
-                // materialize
-                TC_enumdef_variant_LIST new_variants = TC_enumdef_variant_LIST_new_with_capacity(ged.variants.len);
-                for (size_t j=0; j<ged.variants.len; j++) {
-                    const IR_enumdef_variant variant = ged.variants.array[j];
-                    TC_typeid* new_values = malloc(sizeof(TC_typeid)*variant.values_len);
-
-                    for (size_t v=0; v<variant.values_len; v++) {
-                        const IR_typeuse substituted = substitute_typeuse(&variant.values[v], &ged.generic_args, type->contained);
-                        const TC_typeid ty = resolve_type(&substituted, name_index, source_info, materialized_generics, table, out_structs, out_enums);
-                        new_values[v] = ty;
-                    }
-
-                    TC_enumdef_variant_LIST_push(&new_variants, (TC_enumdef_variant) {
-                        variant.name,
-                        new_values,
-                        variant.values_len
-                    });
-                }
-
-                const TC_enumdef new_enumdef = (TC_enumdef) {
-                    ged.name,
-                    new_variants,
-                    0,
-                    0,
-                    0,
-                    true,
-                    materialized_generics->len
-                };
-
-                const size_t nth = out_enums->len;
-                TC_enumdef_LIST_push(out_enums, new_enumdef);
-                TC_materialized_generic_index_record_LIST_push(materialized_generics, (TC_materialized_generic_index_record) {
-                    *type,
-                    TC_NIRK_Enum,
-                    nth
-                });
-
-                return (TC_typeid) {
-                    .ty = TC_TY_Enum,
-                    .info.type_id = nth,
-                    // .full_typeuse_span = type->full_typeuse_span
-                };
-            }
-
-            // MATERIALIZE STRUCT
-            for (size_t k=0; k<table->generic_structs.len; k++) {
-                const IR_generic_structdef ges = table->generic_structs.array[k];
-                if (ges.name.identifier != type->info.named.identifier) continue;
-
-                // is correct number of type args used?
-                if (ges.generic_args.len != type->contained_len) {
-                    char* raw_msg = calloc(1, 100);
-                    snprintf(raw_msg, 100, "expected %lu type arguments, but found only %lu", ges.generic_args.len, type->contained_len);
-                    const SV msg = SV_from_str(raw_msg);
-                    syntax_error(&source_info->source, &source_info->source_filename, &type->info.named.span.sv, &msg);
-                    free(raw_msg);
-                    exit(1);
-                }
-
-                TC_field_LIST new_fields = TC_field_LIST_new_with_capacity(ges.fields.len);
-                new_fields.len = ges.fields.len;
-
-                for (size_t j=0; j<ges.fields.len; j++) {
-                    const IR_field fd = ges.fields.array[j];
-                    const IR_typeuse substituted = substitute_typeuse(&fd.type, &ges.generic_args, type->contained);
-                    const TC_typeid ty = resolve_type(&substituted, name_index, source_info, materialized_generics, table, out_structs, out_enums);
-                    new_fields.array[j] = (TC_field) {
-                        fd.name,
-                        ty
-                    };
-                }
-
-                const TC_structdef new_structdef = (TC_structdef) {
-                    ges.name,
-                    new_fields,
-                    (TC_struct_layout) {
-                        0,
-                        0,
-                        NULL
-                    },
-                    true,
-                    materialized_generics->len
-                };
-
-                const size_t nth = out_structs->len;
-                TC_structdef_LIST_push(out_structs, new_structdef);
-                TC_materialized_generic_index_record_LIST_push(materialized_generics, (TC_materialized_generic_index_record) {
-                    *type,
-                    TC_NIRK_Struct,
-                    nth
-                });
-
-                return (TC_typeid) {
-                    .ty = TC_TY_Struct,
-                    .info.type_id = nth,
-                    // .full_typeuse_span = type->full_typeuse_span
-                };
-            }
-
-            // by now, we know, it does not exist
-            const SV msg = SV_from_str("unknow generic");
-            syntax_error(&source_info->source, &source_info->source_filename, &type->info.named.span.sv, &msg);
-            exit(1);
-
         }
     }
     UNREACHABLE()
@@ -1063,191 +838,252 @@ SizeAlign calc_type_size(
     UNREACHABLE()
 }
 
+/*
+idea:
+have a list of parsers,
+    make a translation fn that would take path (like math::longint) + modules map + currrent module id
+    and return in which module and what type is it pointing to
 
-TC_TypeTable close_type_table(const IR_incomplete_TypeTable* restrict table,
-                              const khash_t(sv_u64_map)* restrict identifier_map,
-                              const IR_generic_function_LIST generic_functions,
-                              const TargetInfo* restrict target_info,
-                              const SourceInfo* restrict source_info) {
+ */
 
-    TC_name_index_record_LIST name_index = TC_name_index_record_LIST_new_with_capacity(table->enums.len + table->structs.len);
-
-    for (size_t n=0; n<table->enums.len; n++) {
-        const IR_enumdef ed = table->enums.array[n];
-        for (size_t k=0; k<name_index.len; k++) {
-            if (name_index.array[k].name == ed.name.identifier) {
-                const SV msg = SV_from_str("type name collision");
-                syntax_error(&source_info->source, &source_info->source_filename, &ed.name.span.sv, &msg);
-                exit(1);
-            }
+static const CompilationModule* tc_find_module_by_id(const CompilationModule_LIST* restrict modules, const ModulePathId id) {
+    for (size_t i = 0; i < modules->len; i++) {
+        if (modules->array[i].id == id) {
+            return &modules->array[i];
         }
-        TC_name_index_record_LIST_push(&name_index, (TC_name_index_record) {
-            ed.name.identifier,
-            TC_NIRK_Enum,
-            n
-        });
     }
+    return NULL;
+}
 
-    for (size_t n=0; n<table->structs.len; n++) {
-        const IR_structdef sd = table->structs.array[n];
-        for (size_t k=0; k<name_index.len; k++) {
-            if (name_index.array[k].name == sd.name.identifier) {
-                const SV msg = SV_from_str("type name collision");
-                syntax_error(&source_info->source, &source_info->source_filename, &sd.name.span.sv, &msg);
-                exit(1);
-            }
-        }
-        TC_name_index_record_LIST_push(&name_index, (TC_name_index_record) {
-            sd.name.identifier,
-            TC_NIRK_Struct,
-            n
-        });
-    }
-
-
-
-
-    TC_structdef_LIST out_structs = TC_structdef_LIST_new_with_capacity(table->structs.len);
-    out_structs.len = table->structs.len;
-
-    TC_enumdef_LIST out_enums = TC_enumdef_LIST_new_with_capacity(table->enums.len);
-    out_enums.len = table->enums.len;
-
+TC_TypeTable close_type_table(
+    const CompilationModule_LIST* restrict modules,
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    const TargetInfo* restrict target_info
+) {
+    TC_structdef_LIST out_structs = TC_structdef_LIST_new();
+    TC_enumdef_LIST out_enums = TC_enumdef_LIST_new();
     TC_materialized_generic_index_record_LIST materialized_generics = TC_materialized_generic_index_record_LIST_new();
+    IR_generic_structdef_LIST generic_structs = IR_generic_structdef_LIST_new();
+    IR_generic_enumdef_LIST generic_enums = IR_generic_enumdef_LIST_new();
+    IR_generic_function_LIST generic_functions = IR_generic_function_LIST_new();
+    ModuleSpannedIdentifier_LIST external_types = ModuleSpannedIdentifier_LIST_new();
 
+    for (size_t m = 0; m < modules->len; m++) {
+        const CompilationModule* mod = &modules->array[m];
+        if (!mod->parsed) {
+            continue;
+        }
+        const IR_incomplete_TypeTable* table = &mod->parser.type_table;
+        const SourceInfo* mod_source_info = &mod->source_info;
 
-    {
-        for (size_t n=0; n<table->enums.len; n++) {
-
+        for (size_t n = 0; n < table->enums.len; n++) {
             const IR_enumdef ed = table->enums.array[n];
-            TC_enumdef_variant_LIST new_variants = TC_enumdef_variant_LIST_new_with_capacity(ed.variants.len);
+            for (size_t k = 0; k < n; k++) {
+                if (table->enums.array[k].name.identifier == ed.name.identifier) {
+                    const SV msg = SV_from_str("type name collision");
+                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &msg);
+                    exit(1);
+                }
+            }
+            TC_enumdef_LIST_push(&out_enums, (TC_enumdef){
+                .name = (ModuleSpannedIdentifier){
+                    .identifier = ed.name.identifier,
+                    .span = ed.name.span,
+                    .module_id = mod->id,
+                },
+                .variants = TC_enumdef_variant_LIST_new_with_capacity(ed.variants.len),
+                .size = 0,
+                .discriminant_size = 0,
+                .align = 0,
+                .from_generic = false,
+                .generic_cache_index = 0,
+            });
+        }
 
-            for (size_t k=0; k< ed.variants.len; k++) {
+        for (size_t n = 0; n < table->structs.len; n++) {
+            const IR_structdef sd = table->structs.array[n];
+            for (size_t k = 0; k < table->enums.len; k++) {
+                if (table->enums.array[k].name.identifier == sd.name.identifier) {
+                    const SV msg = SV_from_str("type name collision");
+                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &sd.name.span.sv, &msg);
+                    exit(1);
+                }
+            }
+            for (size_t k = 0; k < n; k++) {
+                if (table->structs.array[k].name.identifier == sd.name.identifier) {
+                    const SV msg = SV_from_str("type name collision");
+                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &sd.name.span.sv, &msg);
+                    exit(1);
+                }
+            }
+            TC_structdef_LIST_push(&out_structs, (TC_structdef){
+                .name = (ModuleSpannedIdentifier){
+                    .identifier = sd.name.identifier,
+                    .span = sd.name.span,
+                    .module_id = mod->id,
+                },
+                .fields = TC_field_LIST_new_with_capacity(sd.fields.len),
+                .layout = (TC_struct_layout){
+                    0,
+                    0,
+                    NULL
+                },
+                .from_generic = false,
+                .generic_cache_index = 0,
+            });
+        }
+
+        for (size_t n = 0; n < table->generic_structs.len; n++) {
+            IR_generic_structdef gs = table->generic_structs.array[n];
+            gs.name.module_id = mod->id;
+            IR_generic_structdef_LIST_push(&generic_structs, gs);
+        }
+
+        for (size_t n = 0; n < table->generic_enums.len; n++) {
+            IR_generic_enumdef ge = table->generic_enums.array[n];
+            ge.name.module_id = mod->id;
+            IR_generic_enumdef_LIST_push(&generic_enums, ge);
+        }
+
+        for (size_t n = 0; n < mod->parser.generic_functions.len; n++) {
+            IR_generic_function_LIST_push(&generic_functions, mod->parser.generic_functions.array[n]);
+        }
+
+        for (size_t n = 0; n < table->extern_types.len; n++) {
+            const SpannedIdentifier et = table->extern_types.array[n];
+            ModuleSpannedIdentifier_LIST_push(&external_types, (ModuleSpannedIdentifier){
+                .identifier = et.identifier,
+                .span = et.span,
+                .module_id = mod->id,
+            });
+        }
+    }
+
+    TC_TypeTable nct = (TC_TypeTable){
+        .structs = out_structs,
+        .enums = out_enums,
+        .materialized_generics = materialized_generics,
+        .generic_structs = generic_structs,
+        .generic_enums = generic_enums,
+        .generic_functions = generic_functions,
+        .materialized_generic_functions = IR_materialized_generic_function_LIST_new(),
+        .external_types = external_types,
+    };
+
+    size_t enum_offset = 0;
+    size_t struct_offset = 0;
+
+    for (size_t m = 0; m < modules->len; m++) {
+        const CompilationModule* mod = &modules->array[m];
+        if (!mod->parsed) {
+            continue;
+        }
+        const IR_incomplete_TypeTable* table = &mod->parser.type_table;
+        const SourceInfo* mod_source_info = &mod->source_info;
+
+        for (size_t n = 0; n < table->enums.len; n++) {
+            const IR_enumdef ed = table->enums.array[n];
+
+            for (size_t k = 0; k < ed.variants.len; k++) {
                 const IR_enumdef_variant variant = ed.variants.array[k];
 
-                for (size_t j=0; j < k; j++) {
+                for (size_t j = 0; j < k; j++) {
                     if (variant.name.identifier == ed.variants.array[j].name.identifier) {
                         const SV msg = SV_from_str("variant name must be unique");
-                        syntax_error(&source_info->source, &source_info->source_filename, &variant.name.span.sv, &msg);
+                        syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &variant.name.span.sv, &msg);
                         exit(1);
                     }
                 }
 
                 TC_typeid* new_values = NULL;
-
                 if (variant.values_len > 0) {
-                    new_values = malloc(sizeof(TC_typeid)*variant.values_len);
-                    for (size_t j=0; j<variant.values_len; j++) {
-                        const IR_typeuse tu = variant.values[j];
-                        const TC_typeid new_t = resolve_type(&tu, &name_index, source_info, &materialized_generics, table, &out_structs, &out_enums);
-                        new_values[j] = new_t;
+                    new_values = malloc(sizeof(TC_typeid) * variant.values_len);
+                    for (size_t j = 0; j < variant.values_len; j++) {
+                        new_values[j] = resolve_tc_type_no_layout(
+                            &variant.values[j],
+                            &nct,
+                            target_info,
+                            mod_source_info,
+                            identifier_map,
+                            mod->id,
+                            modules
+                        );
                     }
                 }
 
-
-                const TC_enumdef_variant new_variant = (TC_enumdef_variant) {
+                TC_enumdef* out_ed = &nct.enums.array[enum_offset + n];
+                TC_enumdef_variant_LIST_push(&out_ed->variants, (TC_enumdef_variant){
                     variant.name,
                     new_values,
                     variant.values_len
-                };
-                TC_enumdef_variant_LIST_push(&new_variants, new_variant);
+                });
             }
-
-            out_enums.array[n] = (TC_enumdef) {
-                ed.name,
-                new_variants,
-                0,
-                0,
-                0,
-                false,
-                0
-            };
         }
+        enum_offset += table->enums.len;
 
-        for (size_t n=0; n<table->structs.len; n++) {
+        for (size_t n = 0; n < table->structs.len; n++) {
             const IR_structdef sd = table->structs.array[n];
-            // sd.fields
-            TC_field_LIST new_fields = TC_field_LIST_new_with_capacity(sd.fields.len);
-            for (size_t k=0; k<sd.fields.len; k++) {
+
+            for (size_t k = 0; k < sd.fields.len; k++) {
                 const IR_field field = sd.fields.array[k];
 
-                for (size_t j=0; j < k; j++) {
+                for (size_t j = 0; j < k; j++) {
                     if (field.name.identifier == sd.fields.array[j].name.identifier) {
                         const SV msg = SV_from_str("field name must be unique");
-                        syntax_error(&source_info->source, &source_info->source_filename, &field.name.span.sv, &msg);
+                        syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &field.name.span.sv, &msg);
                         exit(1);
                     }
                 }
 
-                const TC_typeid new_type = resolve_type(&field.type, &name_index, source_info, &materialized_generics, table, &out_structs, &out_enums);
+                const TC_typeid new_type = resolve_tc_type_no_layout(
+                    &field.type,
+                    &nct,
+                    target_info,
+                    mod_source_info,
+                    identifier_map,
+                    mod->id,
+                    modules
+                );
 
-                const TC_field new_field = (TC_field) {
+                TC_structdef* out_sd = &nct.structs.array[struct_offset + n];
+                TC_field_LIST_push(&out_sd->fields, (TC_field){
                     field.name,
                     new_type
-                };
-                TC_field_LIST_push(&new_fields, new_field);
+                });
             }
-
-            out_structs.array[n] = (TC_structdef) {
-                sd.name,
-                new_fields,
-                (TC_struct_layout) {
-                    0,
-                    0,
-                    NULL
-                },
-                false,
-                0
-            };
-
         }
+        struct_offset += table->structs.len;
     }
 
-    const TC_TypeTable nct = (TC_TypeTable) {
-        out_structs,
-        out_enums,
-        name_index,
-        materialized_generics,
-        table->generic_structs,
-        table->generic_enums,
-        generic_functions,
-        IR_materialized_generic_function_LIST_new(),
-        table->extern_types
-    };;
-
-    // either go through all types and calc size, or fix sizes in the materialization
-    // size_t_LIST in_progress_structs = size_t_LIST_new();
-    // size_t_LIST in_progress_enums = size_t_LIST_new();
     TC_layout_dependency_LIST in_progress = TC_layout_dependency_LIST_new();
 
-    for (size_t n=0; n < out_structs.len; n++) {
-        calc_type_size(&(TC_typeid) {
+    for (size_t n = 0; n < nct.structs.len; n++) {
+        const CompilationModule* owner_mod = tc_find_module_by_id(modules, nct.structs.array[n].name.module_id);
+        const SourceInfo* owner_source_info = owner_mod != NULL ? &owner_mod->source_info : &modules->array[0].source_info;
+        calc_type_size(&(TC_typeid){
             .ty = TC_TY_Struct,
             .info.type_id = n,
-        }, &nct, &in_progress, target_info, source_info, identifier_map);
+        }, &nct, &in_progress, target_info, owner_source_info, identifier_map);
 
-        // in_progress_structs.len = 0;
-        // in_progress_enums.len = 0;
         if (in_progress.len != 0) {
             INTERNAL_ERROR()
         }
     }
 
-    for (size_t n=0; n < out_enums.len; n++) {
-        calc_type_size(&(TC_typeid) {
+    for (size_t n = 0; n < nct.enums.len; n++) {
+        const CompilationModule* owner_mod = tc_find_module_by_id(modules, nct.enums.array[n].name.module_id);
+        const SourceInfo* owner_source_info = owner_mod != NULL ? &owner_mod->source_info : &modules->array[0].source_info;
+        calc_type_size(&(TC_typeid){
             .ty = TC_TY_Enum,
-            .info.type_id = n
-        }, &nct, &in_progress, target_info, source_info, identifier_map);
+            .info.type_id = n,
+        }, &nct, &in_progress, target_info, owner_source_info, identifier_map);
 
-        // in_progress_structs.len = 0;
-        // in_progress_enums.len = 0;
         if (in_progress.len != 0) {
             INTERNAL_ERROR()
         }
     }
 
     TC_layout_dependency_LIST_free(&in_progress);
-
 
     return nct;
 }

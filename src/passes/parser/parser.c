@@ -133,15 +133,52 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
 
     const Token end = P_require_next_be(p, TT_Greater, SV_from_str_len(">", 1));
 
-    const Identifier id_name = P_to_identifier(p, name);
+    // const Identifier id_name = P_to_identifier(p, name);
 
-    return (IR_typeuse){
-        .info.named = {id_name, (TokenSpan){*name}},
-        .tt_ty = ty,
-        .contained = irt,
-        .contained_len = 1
-        // .full_typeuse_span = TS_merge(&(TokenSpan){*name}, &(TokenSpan){*end})
-    };
+    switch (ty) {
+        case IR_TY_Void: {INTERNAL_ERROR()}
+        case IR_TY_Primitive: {INTERNAL_ERROR()}
+        case IR_TY_Named: {INTERNAL_ERROR()}
+        case IR_TY_Ref: {
+            return (IR_typeuse) {
+                .tt_ty = IR_TY_Ref,
+                .info.ref = {
+                    .contained = irt,
+                    .name = (TokenSpan){.sv=*name}
+                }
+            };
+        }
+        case IR_TY_Box: {
+            return (IR_typeuse) {
+                .tt_ty = IR_TY_Box,
+                .info.box = {
+                    .contained = irt,
+                    .name = (TokenSpan){.sv=*name}
+                }
+            };
+        }
+        case IR_TY_Slice: {
+            return (IR_typeuse) {
+                .tt_ty = IR_TY_Slice,
+                .info.slice = {
+                    .contained = irt,
+                    .name = (TokenSpan){.sv=*name}
+                }
+            };
+        }
+        case IR_TY_Array: {INTERNAL_ERROR()}
+        case IR_TY_List: {
+            return (IR_typeuse) {
+                .tt_ty = IR_TY_List,
+                .info.list = {
+                    .contained = irt,
+                    .name = (TokenSpan){.sv=*name}
+                }
+            };
+        }
+        case IR_TY_Generic: {INTERNAL_ERROR()}
+    }
+    UNREACHABLE()
 }
 
 int64_t EX_token_to_int(const Parser* p, const Token t) {
@@ -289,14 +326,15 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
 
         const Token end = P_require_next_be(p, TT_Greater, SV_from_str_len(">", 1));
 
-        const Identifier t_name = P_to_identifier(p, name);
+        // const Identifier t_name = P_to_identifier(p, name);
 
         return (IR_typeuse){
-            .info.named = {t_name, (TokenSpan){*name}},
             .tt_ty = IR_TY_Array,
-            .contained = irt,
-            .array_const_size = array_len,
-            // .full_typeuse_span = TS_merge(&(TokenSpan){*name}, &(TokenSpan){*end})
+            .info.array = {
+                .contained = irt,
+                .array_const_size = array_len,
+                .name = (TokenSpan){*name}
+            }
         };
     }
 
@@ -334,25 +372,106 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
 
         IR_typeuse_LIST_shrink(&irts);
 
+        SpannedIdentifier* sn = malloc(sizeof(SpannedIdentifier));
+        *sn = (SpannedIdentifier) { .identifier = id_name, .span = (TokenSpan){*name}};
+
         return (IR_typeuse){
             .tt_ty = IR_TY_Generic,
-            .info.named = {
-                id_name,
-                (TokenSpan){*name}
-            },
-            .contained = irts.array, // res,
-            .contained_len = irts.len,
-            // .full_typeuse_span = TS_merge(&(TokenSpan){*name}, &(TokenSpan){end})
+            .info.generic = {
+                .contained = irts.array,
+                .contained_len = irts.len,
+                .path = (IR_path) {
+                    .array = sn,
+                    .len = 1
+                }
+            }
         };
     }
+
+    if (P_has_next(p) && Token_cmp(P_peek_token(p), "::")) {
+
+        SpannedIdentifier_LIST sns = SpannedIdentifier_LIST_new();
+        SpannedIdentifier_LIST_push(&sns, (SpannedIdentifier) { .identifier = id_name, .span = (TokenSpan){*name}});
+
+        while (1) {
+            P_require_having_next_token(p, TT_DoubleDot);
+            const Token t1 = P_peek_token(p);
+            if (Token_cmp(t1, "<")) {
+                P_next_token(p);
+
+
+                IR_typeuse_LIST irts = IR_typeuse_LIST_new();
+
+                // SV end;
+                while (1) {
+                    IR_typeuse_LIST_push(&irts, P_get_typeuse(p, allow_void));
+                    P_require_having_next_token(p, TT_Comma);
+                    const Token t = P_next_token(p);
+                    if (Token_cmp(t, ">")) {
+                        // end = *t;
+                        break;
+                    }
+                    if (!Token_cmp(t, ",")) {
+                        P_syntax_error(p, t, SV_from_str("expected either ',' or '>'"));
+                        exit(1);
+                    }
+                }
+
+                IR_typeuse_LIST_shrink(&irts);
+                SpannedIdentifier_LIST_shrink(&sns);
+
+                return (IR_typeuse){
+                    .tt_ty = IR_TY_Generic,
+                    .info.generic = {
+                        .contained = irts.array,
+                        .contained_len = irts.len,
+                        .path = (IR_path) {
+                            .array = sns.array,
+                            .len = sns.len
+                        }
+                    }
+                };
+            } else if (Token_cmp(t1, "::")) {
+                P_next_token(p);
+                const Token nx = P_next_token(p);
+                const Identifier ix = P_to_identifier(p, nx);
+                SpannedIdentifier_LIST_push(&sns, (SpannedIdentifier) {
+                    .identifier = ix,
+                    .span = (TokenSpan) {.sv = *nx }
+                });
+            } else {
+                break;
+            }
+        }
+
+        SpannedIdentifier_LIST_shrink(&sns);
+
+        return (IR_typeuse) {
+            .tt_ty = IR_TY_Named,
+            .info.named = {
+                .path = (IR_path) {
+                    .array = sns.array,
+                    .len = sns.len
+                },
+                .span = TS_merge(&sns.array[0].span, &sns.array[sns.len - 1].span)
+            }
+        };
+    }
+
+    // else single path name
+    SpannedIdentifier* sn = malloc(sizeof(SpannedIdentifier));
+    *sn = (SpannedIdentifier) { .identifier = id_name, .span = (TokenSpan){*name}};
     return (IR_typeuse){
-        .info.named = {
-            id_name,
-            (TokenSpan){*name}
-        },
         .tt_ty = IR_TY_Named,
-        // .full_typeuse_span = {*name}
+        .info.named = {
+            .path = (IR_path) {
+                .array = sn,
+                .len = 1
+            },
+            .span = (TokenSpan){*name}
+        }
     };
+
 }
 
 // -------------------------------------------
@@ -1585,7 +1704,19 @@ void P_get_function_call_stmt(Parser* p) {
     P_require_having_next_token(p, TT_Identifier);
     const Token t = P_next_token(p);
     const Identifier name = P_to_identifier(p, t);
-    const TokenSpan name_span = (TokenSpan){*t};
+
+    SpannedIdentifier_LIST path_list = SpannedIdentifier_LIST_new();
+    SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){name, (TokenSpan){*t}});
+
+    while (P_has_next(p) && Token_cmp(P_peek_token(p), "::")) {
+        P_next_token(p); // "::"
+        P_require_having_next_token(p, TT_Identifier);
+        const Token seg_tok = P_next_token(p);
+        const Identifier seg_id = P_to_identifier(p, seg_tok);
+        SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){seg_id, (TokenSpan){*seg_tok}});
+    }
+    SpannedIdentifier_LIST_shrink(&path_list);
+    const TokenSpan name_span = TS_merge(&path_list.array[0].span, &path_list.array[path_list.len - 1].span);
 
     P_require_having_next_token(p, TT_StartBracket);
     const Token nx = P_next_token(p);
@@ -1628,7 +1759,8 @@ void P_get_function_call_stmt(Parser* p) {
     P_emit(p, (IR_instr){
                .ty = IR_INST_TY__FN_CALL_RETVOID,
                .info.fn_call_retvoid = {
-                   .name = {name, (TokenSpan){*t}},
+                   .path = (IR_path){ .array = path_list.array, .len = path_list.len },
+                   .span = name_span,
                    .args = args
                }
            }, (IR_instr_error_info){
@@ -2329,6 +2461,28 @@ void P_get_stmt(Parser* p) {
         return;
     }
 
+    if (Token_cmp(t2, "::")) {
+        const size_t scan_pos = p->positioner.pos;
+        P_next_token(p); // first identifier
+        bool is_fn_call = false;
+        while (P_has_next(p) && Token_cmp(P_peek_token(p), "::")) {
+            P_next_token(p); // "::"
+            if (!P_has_next(p)) break;
+            const Token seg = P_next_token(p);
+            if (Token_cmp(seg, "<")) {
+                break;
+            }
+        }
+        if (P_has_next(p) && Token_cmp(P_peek_token(p), "(")) {
+            is_fn_call = true;
+        }
+        p->positioner.pos = scan_pos;
+        if (is_fn_call) {
+            P_get_function_call_stmt(p);
+            return;
+        }
+    }
+
     // <name>.<fn>(<args>)
     if (Token_cmp(t2, ".") && (Token_cmp(t4, "<") || Token_cmp(t4, "(")) && t3->len > 0 && isalpha(t3->start[0])) {
         P_get_expr(p);
@@ -2549,7 +2703,7 @@ void P_get_top_fn(Parser* p) {
             overloads_cnt += 1;
         }
     }
-    const SV mangled_raw_fn_name = mangle_function_name(&(SpannedIdentifier){.identifier = fn_name, .span = (TokenSpan){.sv = *raw_fn_name}}, overloads_cnt);
+    const SV mangled_raw_fn_name = mangle_function_name(&(SpannedIdentifier){.identifier = fn_name, .span = (TokenSpan){.sv = *raw_fn_name}}, p->module_path_id, overloads_cnt);
 
 
     // -------------------------------------------------------------
@@ -2663,6 +2817,7 @@ void P_get_top_fn(Parser* p) {
                           .fn_name = (SpannedIdentifier){fn_name, (TokenSpan){*raw_fn_name}},
                           // .raw_name = SV_from_str_len(new_name, ns),
                           .raw_name = mangled_raw_fn_name,
+                          .module_id = p->module_path_id,
                           .highest_temporal_number = p->temporal_fn_cnt,
                           .error_info_list = error_info_list
                       });
@@ -2821,7 +2976,7 @@ void P_get_top_generic_struct(Parser* p) {
     P_get_struct_field_list(p, &fields);
 
     IR_generic_structdef_LIST_push(&p->type_table.generic_structs, (IR_generic_structdef){
-                                       .name = {generic_name, (TokenSpan){*raw_generic_name}},
+                                       .name = {generic_name, (TokenSpan){*raw_generic_name}, 0},
                                        .fields = fields,
                                        .generic_args = generic_args
                                    });
@@ -2850,7 +3005,7 @@ void P_get_top_generic_enum(Parser* p) {
     P_get_enum_variants_defs(p, &variants, raw_generic_name);
 
     IR_generic_enumdef_LIST_push(&p->type_table.generic_enums, (IR_generic_enumdef){
-                                     .name = {generic_name, (TokenSpan){*raw_generic_name}},
+                                     .name = {generic_name, (TokenSpan){*raw_generic_name}, 0},
                                      .generic_args = generic_args,
                                      .variants = variants
                                  });
@@ -3221,6 +3376,7 @@ void P_get_top_extern_fn(Parser* p) {
     CFFI_IR_extern_fn_LIST_push(&p->external_functions, extern_fn);
 }
 
+/// syntactic comparison
 bool cmp_IR_typeuse_with_generic_positions(const IR_typeuse* restrict at, const IR_typeuse* restrict bt, const SpannedIdentifier_LIST* restrict am, const SpannedIdentifier_LIST* restrict bm) {
 
 
@@ -3246,38 +3402,68 @@ Implement a local helper (inline in the loop) that compares two IR_typeuse struc
         case IR_TY_Void: return true;
         case IR_TY_Primitive: return at->info.primitive == bt->info.primitive;
         case IR_TY_Named: {
-            bool is_generic = false;
-            size_t generic_index = 0;
-            for (size_t n = 0; n < am->len; n++) {
-                if (at->info.named.identifier == am->array[n].identifier) {
-                    is_generic = true;
-                    generic_index = n;
+
+            if (at->info.named.path.len != bt->info.named.path.len) {
+                return false;
+            }
+
+            if (at->info.named.path.len == 1) {
+                bool is_generic = false;
+                size_t generic_index = 0;
+                const Identifier ati = at->info.named.path.array[0].identifier;
+                for (size_t n = 0; n < am->len; n++) {
+                    if (ati == am->array[n].identifier) {
+                        is_generic = true;
+                        generic_index = n;
+                    }
+                }
+                if (is_generic) {
+                    return bt->info.named.path.array[0].identifier == bm->array[generic_index].identifier;
                 }
             }
-            if (is_generic) {
-                return bt->info.named.identifier == bm->array[generic_index].identifier;
-            } else {
-                return at->info.named.identifier == bt->info.named.identifier;
+
+
+            for (size_t n = 0; n < at->info.named.path.len; n++) {
+                if (at->info.named.path.array[n].identifier != bt->info.named.path.array[n].identifier) {
+                    return false;
+                }
             }
+            return true;
         }
-        case IR_TY_Ref:
-        case IR_TY_Box:
-        case IR_TY_Slice:
+        case IR_TY_Ref: {
+            return cmp_IR_typeuse_with_generic_positions(at->info.ref.contained, bt->info.ref.contained, am, bm);
+        }
+        case IR_TY_Box: {
+            return cmp_IR_typeuse_with_generic_positions(at->info.box.contained, bt->info.box.contained, am, bm);
+        }
+        case IR_TY_Slice: {
+            return cmp_IR_typeuse_with_generic_positions(at->info.slice.contained, bt->info.slice.contained, am, bm);
+        }
         case IR_TY_List: {
-            return cmp_IR_typeuse_with_generic_positions(at->contained, bt->contained, am, bm);
+            return cmp_IR_typeuse_with_generic_positions(at->info.list.contained, bt->info.list.contained, am, bm);
         }
         case IR_TY_Array: {
-            if (at->array_const_size != bt->array_const_size) {
+            if (at->info.array.array_const_size != bt->info.array.array_const_size) {
                 return false;
             }
-            return cmp_IR_typeuse_with_generic_positions(at->contained, bt->contained, am, bm);
+            return cmp_IR_typeuse_with_generic_positions(at->info.array.contained, bt->info.array.contained, am, bm);
         }
         case IR_TY_Generic: {
-            if (at->contained_len != bt->contained_len) {
+            if (at->info.generic.contained_len != bt->info.generic.contained_len) {
                 return false;
             }
-            for (size_t n = 0; n < at->contained_len; n++) {
-                if (!cmp_IR_typeuse_with_generic_positions(&at->contained[n], &bt->contained[n], am, bm)) {
+            if (at->info.generic.path.len != bt->info.generic.path.len) {
+                return false;
+            }
+
+            for (size_t n = 0; n < at->info.generic.path.len; n++) {
+                if (at->info.generic.path.array[n].identifier != bt->info.generic.path.array[n].identifier) {
+                    return false;
+                }
+            }
+
+            for (size_t n = 0; n < at->info.generic.contained_len; n++) {
+                if (!cmp_IR_typeuse_with_generic_positions(&at->info.generic.contained[n], &bt->info.generic.contained[n], am, bm)) {
                     return false;
                 }
             }
@@ -3501,6 +3687,7 @@ void P_get_top_generic_function(Parser* restrict p) {
             .blocks = blocks,
             .args = args,
             .fn_name = (SpannedIdentifier){fn_name, (TokenSpan){*fn_name_raw}},
+            .module_id = p->module_path_id,
             .highest_temporal_number = p->temporal_fn_cnt,
             .error_info_list = error_info_list
         },
@@ -3575,7 +3762,8 @@ void P_get_top_import(Parser* restrict p) {
                 .module_path = module_path,
                 // .alias = (SpannedIdentifier){0},
                 .items = (SpannedIdentifier_LIST){0},
-                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi})
+                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi}),
+                .resolved_module_id = 0
             });
             return;
         }
@@ -3626,7 +3814,8 @@ void P_get_top_import(Parser* restrict p) {
             .module_path = module_path,
             // .alias = (SpannedIdentifier){0},
             .items = items,
-            .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi})
+            .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi}),
+            .resolved_module_id = 0
         });
         return;
     } else {
@@ -3658,7 +3847,8 @@ void P_get_top_import(Parser* restrict p) {
                 .module_path = module_path,
                 // .alias = (SpannedIdentifier){0},
                 .items = (SpannedIdentifier_LIST){0},
-                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi})
+                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi}),
+                .resolved_module_id = 0
             });
             return;
         }
@@ -3717,6 +3907,7 @@ Parser parse(
         SVList_to_view(tokens),
         source_info.source,
         source_info.source_filename,
+        source_info.module_path_id,
         IR_func_LIST_new(),
         global_compiler_state,
         NULL,

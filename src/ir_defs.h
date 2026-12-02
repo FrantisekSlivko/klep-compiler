@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "list.h"
+#include "source_info.h"
 #include "string_view.h"
 #include "utils/dev.h"
 
@@ -37,6 +38,14 @@ typedef struct {
 
 init_prefixed_list_type(SpannedIdentifier)
 
+typedef struct {
+    Identifier identifier;
+    TokenSpan span;
+    ModulePathId module_id;
+} ModuleSpannedIdentifier;
+
+init_prefixed_list_type(ModuleSpannedIdentifier)
+
 typedef enum {
     TC_Primitive__Int8 = 1,
     TC_Primitive__Int16 = 2,
@@ -65,18 +74,48 @@ typedef enum {
     IR_TY_Generic,
 } IR_typeuse_type;
 
+// // old
+// typedef struct IR_typeuse {
+//     union {
+//         TC_Primitive_TY primitive;
+//         SpannedIdentifier named;
+//     } info;
+//     IR_typeuse_type tt_ty;
+//     struct IR_typeuse* contained;
+//     union {
+//         size_t contained_len;
+//         /// used for IR_TY_Array
+//         uint32_t array_const_size;
+//     };
+// } IR_typeuse;
+typedef struct {
+    SpannedIdentifier* array;
+    size_t len;
+} IR_path;
+
 typedef struct IR_typeuse {
     union {
         TC_Primitive_TY primitive;
-        SpannedIdentifier named;
+        struct {
+            IR_path path;
+            TokenSpan span;
+        } named;
+        struct {
+            struct IR_typeuse* contained;
+            uint32_t array_const_size;
+            TokenSpan name;
+        } array;
+        struct { struct IR_typeuse* contained; TokenSpan name; } ref;
+        struct { struct IR_typeuse* contained; TokenSpan name; } box;
+        struct { struct IR_typeuse* contained; TokenSpan name; } slice;
+        struct { struct IR_typeuse* contained; TokenSpan name; } list;
+        struct {
+            IR_path path;
+            struct IR_typeuse* contained;
+            size_t contained_len;
+        } generic;
     } info;
     IR_typeuse_type tt_ty;
-    struct IR_typeuse* contained;
-    union {
-        size_t contained_len;
-        /// used for IR_TY_Array
-        uint32_t array_const_size;
-    };
 } IR_typeuse;
 
 init_prefixed_list_type(IR_typeuse)
@@ -113,7 +152,7 @@ typedef struct {
 init_prefixed_list_type(IR_enumdef)
 
 typedef struct {
-    SpannedIdentifier name;
+    ModuleSpannedIdentifier name;
     SpannedIdentifier_LIST generic_args;
     IR_field_LIST fields;
 } IR_generic_structdef;
@@ -121,7 +160,7 @@ typedef struct {
 init_prefixed_list_type(IR_generic_structdef)
 
 typedef struct {
-    SpannedIdentifier name;
+    ModuleSpannedIdentifier name;
     SpannedIdentifier_LIST generic_args;
     IR_enumdef_variant_LIST variants;
 } IR_generic_enumdef;
@@ -147,6 +186,7 @@ typedef struct {
     // SpannedIdentifier alias;
     SpannedIdentifier_LIST items;
     TokenSpan span;
+    ModulePathId resolved_module_id;
 } IR_import;
 
 init_prefixed_list_type(IR_import)

@@ -247,7 +247,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                 &imports.array[n]
             );
             // Note: register_module_path may push to `modules` and reallocate `modules.array`
-            register_module_path(path_map, &modules, import_canon_path);
+            imports.array[n].resolved_module_id = register_module_path(path_map, &modules, import_canon_path);
         }
     }
     // All parsers are now available in `modules.array[0 .. modules.len - 1]` for building the global type table.
@@ -256,7 +256,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     // for(size_t n = 0; n < main_p.type_table.imports.len; n++) {
     // }
 
-    TC_TypeTable nct = close_type_table(&main_p.type_table, global_compiler_state.identifier_map, main_p.generic_functions, &target_info, &source_info);
+    TC_TypeTable nct = close_type_table(&modules, global_compiler_state.identifier_map, &target_info);
 
 
 
@@ -354,45 +354,46 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     #endif
 
 
-    const size_t functions_org_len = main_p.functions.len;
+    // add external fn's stubs for all parsed modules
+    for (size_t m = 0; m < modules.len; m++) {
+        CompilationModule* mod = &modules.array[m];
+        if (!mod->parsed) continue;
+        for (size_t n = 0; n < mod->parser.external_functions.len; n++) {
+            const CFFI_IR_extern_fn ef = mod->parser.external_functions.array[n];
+            const SV mangled_name = mangle_function_name(&ef.kelp_fn_name, mod->id, 0);
 
-    // add external fn's stubs
-    for (size_t n = 0; n < main_p.external_functions.len; n++) {
-        const CFFI_IR_extern_fn ef = main_p.external_functions.array[n];
-        const SV mangled_name = mangle_function_name(&ef.kelp_fn_name, 0);
-        // const Identifier mangled_name_identifier = P_to_identifier(&main_p, &mangled_name);
-
-        IR_typename_pair_LIST args = IR_typename_pair_LIST_new_with_capacity(ef.args.len);
-        for (size_t a = 0; a < ef.args.len; a++) {
-            IR_typename_pair_LIST_push(&args, (IR_typename_pair) {
-                .type = ef.args.array[a].type,
-                .name = ef.args.array[a].name
+            IR_typename_pair_LIST args = IR_typename_pair_LIST_new_with_capacity(ef.args.len);
+            for (size_t a = 0; a < ef.args.len; a++) {
+                IR_typename_pair_LIST_push(&args, (IR_typename_pair) {
+                    .type = ef.args.array[a].type,
+                    .name = ef.args.array[a].name
+                });
+            }
+            IR_func_LIST_push(&mod->parser.functions, (IR_func) {
+                .fn_ret_t = ef.ret.type,
+                .fn_name = ef.kelp_fn_name,
+                .raw_name = mangled_name,
+                .module_id = mod->id,
+                .args = args,
+                .blocks = {0},
+                .highest_temporal_number = 0,
+                .error_info_list = {0}
             });
         }
-        IR_func_LIST_push(&main_p.functions, (IR_func) {
-            .fn_ret_t = ef.ret.type,
-            .fn_name = ef.kelp_fn_name,
-            .raw_name = mangled_name,
-            .args = args,
-            .blocks = {0},
-            .highest_temporal_number = 0,
-            .error_info_list = {0}
-        });
-        // printf("added external fn to main_p.function : name='"SV_format"'\n", SV_v_args(ef.kelp_fn_name.span.sv));
     }
 
-
-
     TC_typeid_LIST type_needing_destructor = TC_typeid_LIST_new();
-    const MIR_func_LIST mir_funcs = TC_typecheck_and_lower(identifier_map, &main_p.functions, &nct, &target_info, &source_info, &type_needing_destructor);
+    MIR_func_LIST mir_funcs = TC_typecheck_and_lower(identifier_map, &modules.array[main_id].parser.functions, &nct, &target_info, &source_info, &type_needing_destructor, main_id, &modules);
 
-    // external functions map to after functions, and before materialized functions
-    for (size_t f = 0; f < main_p.external_functions.len; f++) {
-        const size_t i = f + functions_org_len;
-        const CFFI_IR_extern_fn fn = main_p.external_functions.array[f];
-
-        const MIR_func mir_func = create_wrap_cffi_fn(fn, &nct, &target_info, &source_info, identifier_map);
-        mir_funcs.array[i] = mir_func;
+    // create CFFI wrappers for all parsed modules
+    for (size_t m = 0; m < modules.len; m++) {
+        const CompilationModule* mod = &modules.array[m];
+        if (!mod->parsed) continue;
+        for (size_t f = 0; f < mod->parser.external_functions.len; f++) {
+            const CFFI_IR_extern_fn fn = mod->parser.external_functions.array[f];
+            const MIR_func mir_func = create_wrap_cffi_fn(fn, &nct, &target_info, &mod->source_info, identifier_map, mod->id, &modules);
+            MIR_func_LIST_push(&mir_funcs, mir_func);
+        }
     }
 
     FILE* qbe_in = backend_open(compiler_args);

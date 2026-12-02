@@ -108,7 +108,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict global_string_const_table) {
 
 
-    if (SV_pv_cmp_eq(&fn->fn_name.span.sv, "main", 4)) {
+    if (fn->is_main_entry) {
         fprintf(qbe_out, "\n\nexport function ");
 
         if (fn->has_ret) {
@@ -201,14 +201,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             break;
         }
         case MIR_TY__MOVE: {
-            const SizeAlign sa = calc_size_of(&instr->info.move.type, nct, target_info);
-            SV val_st_sz;
-            if (sa.size == 8) {
-                val_st_sz = (SV) {.start = "l", .len = 1};
-            } else {
-                val_st_sz = (SV) {.start = "w", .len = 1};
-            }
-            fprintf(qbe_out, "  %%v%lu ="SV_format" copy %%v%lu\n", instr->info.move.dest, SV_v_args(val_st_sz), instr->info.move.src);
+            const char val_ty = qbe_val_type(&instr->info.move.type, target_info);
+            fprintf(qbe_out, "  %%v%lu =%c copy %%v%lu\n", instr->info.move.dest, val_ty, instr->info.move.src);
             break;
         }
         case MIR_TY__LOAD: {
@@ -239,7 +233,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__READ_PTR: {
             // load or blit
-            if (instr->info.read_ptr.read_size > 8) {
+            if (is_aggregate(instr->info.read_ptr.read_size, instr->info.read_ptr.value_type.ty)) {
                 const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
                 fprintf(qbe_out, "  %%v%lu =l alloc%lu %lu\n",
                         instr->info.read_ptr.dest, sa.align, sa.size);
@@ -295,7 +289,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 fprintf(qbe_out, "  %%si%luoff%lu =l add %%v%lu, %u\n", instr->info.struct_init.dest, f, instr->info.struct_init.dest, field.offset);
 
                 const SizeAlign sa = calc_size_of(&sd->fields.array[f].type, nct, target_info);
-                if (sa.size > 8) {
+                if (is_aggregate(sa.size, sd->fields.array[f].type.ty)) {
                     fprintf(qbe_out, "  blit %%v%lu, %%si%luoff%lu, %lu\n", field.temp, instr->info.struct_init.dest, f, sa.size);
                 } else {
                     const SV rs = reg_size_to_letter(sa.size);
@@ -657,11 +651,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__CALL: {
             if (instr->info.call.has_dest) {
-                // const SizeAlign sa = calc_size_of(&instr->info.call.ret_type, nct, target_info);
-                // const SV val_st_sz = reg_size_to_letter(sa.align);
-                // fprintf(qbe_out, "  %%v%lu ="SV_format" ", instr->info.call.dest, SV_v_args(val_st_sz));
-                const char val_ty = qbe_val_type(&instr->info.call.ret_type, target_info);
-                fprintf(qbe_out, "  %%v%lu =%c ", instr->info.call.dest, val_ty);
+                fprintf(qbe_out, "  %%v%lu =", instr->info.call.dest);
+                write_type(&instr->info.call.ret_type, qbe_mat_needing_types, qbe_out, target_info);
             } else {
                 fprintf(qbe_out, "  ");
             }

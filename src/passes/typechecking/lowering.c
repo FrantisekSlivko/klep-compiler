@@ -250,7 +250,9 @@ MIR_func lowering_and_emission_pass_over_fn(
     const SourceInfo* restrict source_info,
     TC_Entry_LIST* restrict temporals_map,
     const IR_temporal_LIST promote_to_stack_temps,
-    TC_typeid_LIST* restrict type_needing_destructor
+    TC_typeid_LIST* restrict type_needing_destructor,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 ) {
     printf("LINEAR TYPECHECK AND LOWERING:\n");
 
@@ -595,7 +597,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__DROP: {
-                    const TC_typeid t = resolve_tc_type(instr.info.drop.type, nct, target_info, source_info, identifier_map);
+                    const TC_typeid t = resolve_tc_type(instr.info.drop.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     mir_emit(&mir_instrs, (MIR_instr) {
                         .type = MIR_TY__DROP,
                         .info.drop = {
@@ -733,7 +735,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     temporals_map->array[instr.info.var_decl.dest.val].is_addressable = true;
                     const TC_typeid t = temporals_map->array[instr.info.var_decl.dest.val].type;
                     const TC_typeid original_t = resolve_tc_type(instr.info.var_decl.type, nct, target_info,
-                                                                 source_info, identifier_map);
+                                                                 source_info, identifier_map, current_module_id, modules);
                     if (!is_type_eq(&t, &original_t)) {
                         INTERNAL_ERROR("should not happen")
                     }
@@ -860,7 +862,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                 case IR_INST_TY__EXPLICIT_CAST: {
                     // can_be_explicit_casted
                     const TC_typeid src = TC_typeid_deep_copy(&temporals_map->array[instr.info.explicit_cast.src.val].type);
-                    const TC_typeid r_cast_t = resolve_tc_type(instr.info.explicit_cast.type, nct, target_info, source_info, identifier_map);
+                    const TC_typeid r_cast_t = resolve_tc_type(instr.info.explicit_cast.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     const TC_typeid cast_t = TC_typeid_deep_copy(&r_cast_t);
 
                     const SV cast_t_sv = format_TC_typeid(&cast_t, identifier_map, nct);
@@ -2480,7 +2482,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                    &fn.error_info_list.array[instr.error_info_index].info.return_value.expr.sv, &msg);
                         exit(1);
                     }
-                    const TC_typeid t = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map);
+                    const TC_typeid t = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     const TC_typeid intake_t = temporals_map->array[instr.info.return_value.val].type;
                     const IR_temporal out = perf_autos(
                         &instr.info.return_value,
@@ -2733,13 +2735,13 @@ MIR_func lowering_and_emission_pass_over_fn(
                     const IR_temporal_LIST* raw_args = is_retval
                                                            ? instr.info.fn_call_retval.args
                                                            : instr.info.fn_call_retvoid.args;
-                    const Identifier fn_name_id = is_retval
-                                                      ? instr.info.fn_call_retval.name.identifier
-                                                      : instr.info.fn_call_retvoid.name.identifier;
+                    const IR_path fn_path = is_retval
+                                                ? instr.info.fn_call_retval.path
+                                                : instr.info.fn_call_retvoid.path;
 
 
                     OverloadResolutionResult over_rs = resolve_function_overload(
-                        fn_name_id,
+                        fn_path,
                         raw_args,
                         instr.ty == IR_INST_TY__FN_CALL_RETVAL ? instr.info.fn_call_retval.dest : (IR_temporal){0},
                         temporals_map,
@@ -2748,15 +2750,17 @@ MIR_func lowering_and_emission_pass_over_fn(
                         target_info,
                         source_info,
                         identifier_map,
-                        &temporals_map_values
+                        &temporals_map_values,
+                        current_module_id,
+                        modules
                     );
 
                     // printf("[LOWERING] resolve_function_overload .status=%u, .is_success=%u\n", over_rs.status, over_rs.status == OVERLOAD_RESULT_SUCCESS);
 
                     if (over_rs.status != OVERLOAD_RESULT_SUCCESS) {
                         const TokenSpan fn_name_span = is_retval
-                        ? instr.info.fn_call_retval.name.span
-                        : instr.info.fn_call_retvoid.name.span;
+                        ? instr.info.fn_call_retval.span
+                        : instr.info.fn_call_retvoid.span;
 
                         size_t MAX_SIZE = 1024;
                         char* r_msg = malloc(sizeof(char) * MAX_SIZE);
@@ -2776,6 +2780,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                         exit(1);
                     }
                     const IR_func* target_fn = over_rs.resolved_fn;
+                    const CompilationModule* callee_mod = find_module_by_id(modules, target_fn->module_id);
+                    const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
 
                     // const SV raw_fn_name = target_fn->raw_name;
 
@@ -2787,7 +2793,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         const IR_temporal arg_temp = raw_args->array[k];
                         const TC_typeid arg_t = temporals_map->array[arg_temp.val].type;
                         const TC_typeid expected_t = resolve_tc_type(&target_fn->args.array[k].type, nct,
-                                                                     target_info, source_info, identifier_map);
+                                                                     target_info, callee_source_info, identifier_map, target_fn->module_id, modules);
 
                         const TokenSpan arg_span = fn.error_info_list.array[instr.error_info_index].info.function_call.
                                 args[k];
@@ -2815,7 +2821,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     // 3. Handle return value for RETVAL
                     if (is_retval) {
                         const TC_typeid expected_ret_t = temporals_map->array[instr.info.fn_call_retval.dest.val].type;
-                        const TC_typeid fn_ret_t = resolve_tc_type(&target_fn->fn_ret_t, nct, target_info, source_info, identifier_map);
+                        const TC_typeid fn_ret_t = resolve_tc_type(&target_fn->fn_ret_t, nct, target_info, callee_source_info, identifier_map, target_fn->module_id, modules);
 
 
                         if (expected_ret_t.ty == TC_TY_Void) {
@@ -3284,19 +3290,22 @@ MIR_func lowering_and_emission_pass_over_fn(
             nct,
             target_info,
             source_info,
-            identifier_map
+            identifier_map,
+            current_module_id,
+            modules
         ));
     }
 
     return (MIR_func){
         .fn_name = fn.fn_name,
         .fn_raw_name = fn.raw_name,
+        .is_main_entry = (current_module_id == 0 && SV_pv_cmp_eq(&fn.fn_name.span.sv, "main", 4)),
         .args = fn_args,
         .blocks = mir_blocks,
         .highest_temporal_number = highest_temporal,
         .temporals = mir_temporals,
         .has_ret = fn.fn_ret_t.tt_ty != IR_TY_Void,
-        .ret_type = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map)
+        .ret_type = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map, current_module_id, modules)
     };
 }
 
