@@ -16,7 +16,7 @@ not implemented:
 - partial extern functionality 
 
 ### road map
-- [ ] imports
+- [X] imports
 - [ ] add mutable types for referencing built-ins
 - [ ] add built-in functions for built-in usage (e.g. push for lists)
 - [ ] finish QBE IR emission

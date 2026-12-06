@@ -375,3 +375,78 @@ match c {
 
 ```
 
+
+## modules and imports
+
+Each `.klep` file is a module. Module paths use `::` as a separator and resolve relative to the importing file's directory (for example, `import math;` resolves to `math.klep`, and `import geo::shapes;` resolves to `geo/shapes.klep`).
+
+All top-level definitions in a module (structs, enums, generics, functions, and `extern` functions) are accessible when imported. Imports are not transitive—each module must import what it uses directly.
+
+### import forms
+
+general syntax:
+- module import: `import <module_path>;`
+- selective import: `import <module_path>::{ <item1>, <item2>, ... };`
+- wildcard import: `import <module_path>::{*};`
+
+examples:
+```text
+// module import (use qualified paths)
+import geo::shapes;
+
+// selective import (bring specific types and functions into scope)
+import geo::shapes::{Vec2, Rect, make_vec, area};
+
+// wildcard import (bring all types and functions into scope)
+import math::{*};
+```
+
+### using imported types and functions
+
+With a module import, types, enum variants, and functions are accessed via their `::`-qualified path:
+```text
+// geo/shapes.klep
+struct Vec2 {
+    Int32 x;
+    Int32 y;
+}
+
+enum Color {
+    Red,
+    Rgb(Uint8, Uint8, Uint8)
+}
+
+Vec2 make_vec(Int32 x, Int32 y) {
+    return new Vec2 { x = x, y = y };
+}
+```
+
+```text
+// main.klep
+import geo::shapes;
+
+Int32 main() {
+    geo::shapes::Vec2 v = geo::shapes::make_vec(3, 4);
+    geo::shapes::Vec2 v2 = new geo::shapes::Vec2 { x = 1, y = 2 };
+    geo::shapes::Color c = new geo::shapes::Color::Rgb(255, 0, 0);
+    return v.x + v2.y;
+}
+```
+
+With selective or wildcard imports, imported symbols can be used directly without qualification:
+```text
+import geo::shapes::{Vec2, Color, make_vec};
+
+Int32 main() {
+    Vec2 v = make_vec(3, 4);
+    Color c = new Color::Red;
+    return v.x + v.y;
+}
+```
+
+### overloading and ambiguity
+
+- Function overloads can be imported selectively or via wildcard and resolved by argument types.
+- Identical names in different modules stay isolated (e.g. `m_a::Point` and `m_b::Point` are distinct types; an imported `main` does not conflict with the entry `main`).
+- If two unqualified imports bring functions with matching signatures into scope, calling the unqualified name reports an ambiguity error; use a qualified call (`m_a::calc(x)`) to disambiguate.
+
