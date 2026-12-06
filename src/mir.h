@@ -235,15 +235,6 @@ typedef struct {
 
 init_prefixed_list_type(MIR_instr)
 
-// typedef struct {
-//     MIR_instr_LIST* current_block_instrs;
-//     MIR_temporal_LIST* temporals;
-//     TC_Entry_LIST* temporals_map;
-//     size_t* highest_temporal;
-//     const TargetInfo* target_info;
-//     const TC_TypeTable* nct;
-// } MIR_emitter;
-
 
 typedef struct {
     MIR_instr_LIST instructions;

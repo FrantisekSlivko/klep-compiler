@@ -12,9 +12,6 @@
 
 
 
-
-
-
 int main(const int argc, char* argv[]) {
     SVList args_list = SVList_new();
     for (int i = 0; i < argc; i++) {
@@ -29,8 +26,6 @@ int main(const int argc, char* argv[]) {
 
     const char* raw_source_filename = args.raw_input_filename;
     const SV source_filename = args.input_filename;
-
-    // printf("raw_source_filename = '%s'\n", raw_source_filename);
 
     FILE* source_file = fopen(raw_source_filename, "rb");
     if (source_file == NULL) {

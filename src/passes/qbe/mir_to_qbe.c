@@ -104,6 +104,7 @@ void mir_types_preregister(const TC_TypeTable* restrict nct, TC_typeid_LIST* res
 }
 
 void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
+static void mir_instr_alloc_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info);
 
 void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict global_string_const_table) {
 
@@ -134,10 +135,20 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
     }
     fprintf(qbe_out, ") {\n");
 
-    for (size_t block_id = 0; block_id < fn->blocks.len; block_id++) {
-        fprintf(qbe_out, "@block_%lu\n", block_id);
-        for (size_t i = 0; i < fn->blocks.array[block_id].instructions.len; i++) {
-            mir_instr_to_qbe(&fn->blocks.array[block_id].instructions.array[i], qbe_out, nct, target_info, qbe_mat_needing_types, global_string_const_table);
+    if (fn->blocks.len > 0) {
+        fprintf(qbe_out, "@block_0\n");
+        for (size_t block_id = 0; block_id < fn->blocks.len; block_id++) {
+            for (size_t i = 0; i < fn->blocks.array[block_id].instructions.len; i++) {
+                mir_instr_alloc_to_qbe(&fn->blocks.array[block_id].instructions.array[i], qbe_out, nct, target_info);
+            }
+        }
+        for (size_t block_id = 0; block_id < fn->blocks.len; block_id++) {
+            if (block_id > 0) {
+                fprintf(qbe_out, "@block_%lu\n", block_id);
+            }
+            for (size_t i = 0; i < fn->blocks.array[block_id].instructions.len; i++) {
+                mir_instr_to_qbe(&fn->blocks.array[block_id].instructions.array[i], qbe_out, nct, target_info, qbe_mat_needing_types, global_string_const_table);
+            }
         }
     }
 
@@ -154,14 +165,65 @@ static bool is_aggregate(const size_t size, const TC_type_ty ty) {
             ;
 }
 
+static void mir_instr_alloc_to_qbe(
+    const MIR_instr* restrict instr,
+    FILE* restrict qbe_out,
+    const TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info
+) {
+    switch (instr->type) {
+        case MIR_TY__ALLOC_STACK: {
+            const SizeAlign sa = calc_size_of(&instr->info.alloc_stack.type, nct, target_info);
+            const SV val_st_sz = reg_size_to_letter(target_info->ptr_size);
+            fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.alloc_stack.dest, SV_v_args(val_st_sz), sa.align, sa.size);
+            break;
+        }
+        case MIR_TY__READ_PTR: {
+            if (is_aggregate(instr->info.read_ptr.read_size, instr->info.read_ptr.value_type.ty)) {
+                const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
+                fprintf(qbe_out, "  %%v%lu =l alloc%lu %lu\n",
+                        instr->info.read_ptr.dest, sa.align, sa.size);
+            }
+            break;
+        }
+        case MIR_TY__STRUCT_INIT: {
+            const TC_structdef* sd = &nct->structs.array[instr->info.struct_init.struct_type_id];
+            const SV rg = reg_size_to_letter(target_info->ptr_size);
+            fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%u %u\n", instr->info.struct_init.dest, SV_v_args(rg), sd->layout.align, sd->layout.size); // ptr
+            break;
+        }
+        case MIR_TY__MAKE_ARRAY: {
+            const MIR_temporal_id dest = instr->info.make_array.dest;
+            const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+            if (instr->info.make_array.is_heap) {
+                const SizeAlign list_sa = calc_size_of(&instr->info.make_array.array_type, nct, target_info);
+                fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", dest, SV_v_args(ptr_reg), list_sa.align, list_sa.size);
+            } else {
+                const SizeAlign arr_sa = calc_size_of(&instr->info.make_array.array_type, nct, target_info);
+                fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", dest, SV_v_args(ptr_reg), arr_sa.align, arr_sa.size);
+            }
+            break;
+        }
+        case MIR_TY__MAKE_ENUM: {
+            const SizeAlign e_sa = instr->info.make_enum.sa;
+            const SV rg = reg_size_to_letter(target_info->ptr_size);
+            fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.make_enum.dest, SV_v_args(rg), e_sa.align, e_sa.size); // ptr
+            break;
+        }
+        default: {
+            break;
+        }
+    }
+}
+
 
 void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data) {
     switch (instr->type) {
         case MIR_TY__INVALID: INTERNAL_ERROR("MIR_TY__INVALID")
         case MIR_TY__ALLOC_STACK: {
-            const SizeAlign sa = calc_size_of(&instr->info.alloc_stack.type, nct, target_info);
-            const SV val_st_sz = reg_size_to_letter(target_info->ptr_size);
-            fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.alloc_stack.dest, SV_v_args(val_st_sz), sa.align, sa.size);
+            // const SizeAlign sa = calc_size_of(&instr->info.alloc_stack.type, nct, target_info);
+            // const SV val_st_sz = reg_size_to_letter(target_info->ptr_size);
+            // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.alloc_stack.dest, SV_v_args(val_st_sz), sa.align, sa.size);
             break;
         }
         case MIR_TY__ALLOC_HEAP: {
@@ -234,9 +296,9 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         case MIR_TY__READ_PTR: {
             // load or blit
             if (is_aggregate(instr->info.read_ptr.read_size, instr->info.read_ptr.value_type.ty)) {
-                const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
-                fprintf(qbe_out, "  %%v%lu =l alloc%lu %lu\n",
-                        instr->info.read_ptr.dest, sa.align, sa.size);
+                // const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
+                // fprintf(qbe_out, "  %%v%lu =l alloc%lu %lu\n",
+                //         instr->info.read_ptr.dest, sa.align, sa.size);
                 fprintf(qbe_out, "  blit %%v%lu, %%v%lu, %lu\n",
                         instr->info.read_ptr.ptr, instr->info.read_ptr.dest, instr->info.read_ptr.read_size);
             } else {
@@ -280,8 +342,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 
             const TC_structdef* sd = &nct->structs.array[instr->info.struct_init.struct_type_id];
 
-            const SV rg = reg_size_to_letter(target_info->ptr_size);
-            fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%u %u\n", instr->info.struct_init.dest, SV_v_args(rg), sd->layout.align, sd->layout.size); // ptr
+            // const SV rg = reg_size_to_letter(target_info->ptr_size);
+            // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%u %u\n", instr->info.struct_init.dest, SV_v_args(rg), sd->layout.align, sd->layout.size); // ptr
 
             for (size_t f = 0; f < instr->info.struct_init.fields.len; f++) {
                 const MIR_struct_init_field field = instr->info.struct_init.fields.array[f];
@@ -332,8 +394,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                     }
                 }
                 // allocate stack header { ptr, len, cap } of size ptr_size + 4 + 4
-                const SizeAlign list_sa = calc_size_of(&instr->info.make_array.array_type, nct, target_info);
-                fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", dest, SV_v_args(ptr_reg), list_sa.align, list_sa.size);
+                // const SizeAlign list_sa = calc_size_of(&instr->info.make_array.array_type, nct, target_info);
+                // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", dest, SV_v_args(ptr_reg), list_sa.align, list_sa.size);
                 // store heap data ptr at offset 0
                 fprintf(qbe_out, "  store"SV_format" %%ma%lu_buf, %%v%lu\n", SV_v_args(ptr_reg), dest, dest);
                 // store len (Uint32) at offset ptr_size and cap (Uint32) at offset ptr_size + 4
@@ -344,8 +406,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 fprintf(qbe_out, "  storew %%ma%lu_len_val, %%ma%lu_cap_ptr\n", dest, dest);
             } else {
                 // stack array (TC_TY_Array)
-                const SizeAlign arr_sa = calc_size_of(&instr->info.make_array.array_type, nct, target_info);
-                fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", dest, SV_v_args(ptr_reg), arr_sa.align, arr_sa.size);
+                // const SizeAlign arr_sa = calc_size_of(&instr->info.make_array.array_type, nct, target_info);
+                // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", dest, SV_v_args(ptr_reg), arr_sa.align, arr_sa.size);
                 for (size_t i = 0; i < count; i++) {
                     const MIR_temporal_id item_temp = instr->info.make_array.items.array[i];
                     const size_t byte_offset = i * item_sa.size;
@@ -370,7 +432,39 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             break;
         }
         case MIR_TY__MAKE_ENUM: {
-            UNIMPLEMENTED()
+
+            const SizeAlign e_sa = instr->info.make_enum.sa;
+            // const SV rg = reg_size_to_letter(target_info->ptr_size);
+            // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.make_enum.dest, SV_v_args(rg), e_sa.align, e_sa.size); // ptr
+            const TC_enumdef edef = nct->enums.array[instr->info.make_enum.enum_type_id];
+
+            // discriminant
+            const SV ds_s = reg_size_to_letter(edef.discriminant_size);
+            const char ds_c = edef.discriminant_size == 8 ? 'l' : 'w';
+            fprintf(qbe_out, "  %%me_disc%lu =%c copy %li\n", instr->info.make_enum.dest, ds_c, instr->info.make_enum.variant_idx);
+            fprintf(qbe_out, "  store"SV_format" %%me_disc%lu, %%v%lu\n", SV_v_args(ds_s), instr->info.make_enum.dest, instr->info.make_enum.dest);
+
+            const TC_enumdef_variant edefv = edef.variants.array[instr->info.make_enum.variant_idx];
+
+            size_t acc_size = (edef.discriminant_size + e_sa.align - 1) & ~(e_sa.align - 1);
+            for (size_t v = 0; v < edefv.values_len; v++) {
+                fprintf(qbe_out, "  %%ei%luoff%lu =l add %%v%lu, %lu\n", instr->info.make_enum.dest, v, instr->info.make_enum.dest, acc_size);
+
+                const MIR_temporal_id arg = instr->info.make_enum.args.array[v];
+
+                const SizeAlign sa = calc_size_of(&edefv.values[v], nct, target_info);
+                if (is_aggregate(sa.size, edefv.values[v].ty)) {
+                    fprintf(qbe_out, "  blit %%v%lu, %%ei%luoff%lu, %lu\n", arg, instr->info.struct_init.dest, v, sa.size);
+                } else {
+                    const SV rs = reg_size_to_letter(sa.size);
+                    fprintf(qbe_out, "  store"SV_format" %%v%lu, %%ei%luoff%lu\n", SV_v_args(rs), arg, instr->info.struct_init.dest, v);
+                }
+
+                acc_size += sa.size;
+
+            }
+
+            break;
         }
         case MIR_TY__CAST: {
             if (instr->info.cast.from_type.ty == TC_TY_Primitive && instr->info.cast.to_type.ty == TC_TY_Primitive) {
@@ -634,8 +728,10 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             }
 
             const SizeAlign sa = calc_size_of(&instr->info.cmp.type, nct, target_info);
-            const SV rg = reg_size_to_letter(sa.size);
-            fprintf(qbe_out, SV_format" ", SV_v_args(rg));
+            // const SV rg = reg_size_to_letter(sa.size);
+            // fprintf(qbe_out, SV_format" ", SV_v_args(rg));
+            const char rg = sa.size == 8 ? 'l' : 'w';
+            fprintf(qbe_out, "%c ", rg);
 
             fprintf(qbe_out, "%%v%lu, %%v%lu\n", instr->info.cmp.a, instr->info.cmp.b);
 

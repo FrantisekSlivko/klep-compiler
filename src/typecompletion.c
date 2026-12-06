@@ -838,13 +838,6 @@ SizeAlign calc_type_size(
     UNREACHABLE()
 }
 
-/*
-idea:
-have a list of parsers,
-    make a translation fn that would take path (like math::longint) + modules map + currrent module id
-    and return in which module and what type is it pointing to
-
- */
 
 static const CompilationModule* tc_find_module_by_id(const CompilationModule_LIST* restrict modules, const ModulePathId id) {
     for (size_t i = 0; i < modules->len; i++) {

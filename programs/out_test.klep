@@ -26,6 +26,56 @@ Int main() {
     print("'\n");
 
     greet::greet();
+
+    Option<Int> k = new Option::Some(10);
+    match k {
+        Option::None => {
+            println("None");
+        }
+        Option::Some(n) => {
+            print("Some(");
+            print(n);
+            print(")\n");
+        }
+    }
+
+    println("-------");
+
+    List<Option<Int>> lst = [
+        new Option::Some(10),
+        new Option::None,
+        new Option::Some(32000),
+        new Option::Some(32000),
+        new Option::Some(12)
+    ];
+
+    Uint i = 0;
+    while i < lst.len {
+        match lst[i] {
+            Option::None => {
+                println("None");
+            }
+            Option::Some(n) => {
+                println(n);
+            }
+        }
+        i += 1;
+    }
+
+    println("-------");
+    Uint v1 = 0;
+    Uint v2 = 0;
+    while v1 < 10 {
+        v2 = 0;
+        while v2 < 10 {
+            print("#");
+            v2 += 1;
+        }
+        print("\n");
+        v1 += 1;
+    }
+
+    println("DONE");
     return 0;
 }
 

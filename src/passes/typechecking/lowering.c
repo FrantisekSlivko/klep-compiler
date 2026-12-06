@@ -2269,18 +2269,6 @@ MIR_func lowering_and_emission_pass_over_fn(
                         }
                     });
 
-                    // printf("   %%%lu = MAKE_ENUM (size %u, align %u) { .variant_val=%lu", instr.info.make_enum.dest.val,
-                    //        edef.size, edef.align, variant_n);
-                    // if (args.len > 0) printf(", .value=[");
-                    // else printf(" ");
-                    //
-                    // for (size_t n = 0; n < args.len; n++) {
-                    //     printf("%%%lu", args.array[n].val);
-                    //     if (n + 1 != args.len) printf(", ");
-                    // }
-                    // if (args.len > 0) printf("] ");
-                    // printf("}\n");
-
                     break;
                 }
                 case IR_INST_TY__MAKE_ARRAY: {

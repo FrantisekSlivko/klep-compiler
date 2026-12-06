@@ -17,6 +17,7 @@ not implemented:
 
 ### road map
 - [X] imports
+- [ ] hoist stack allocations to start of function
 - [ ] add mutable types for referencing built-ins
 - [ ] add built-in functions for built-in usage (e.g. push for lists)
 - [ ] finish QBE IR emission

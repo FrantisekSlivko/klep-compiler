@@ -1,3 +1,19 @@
+
+
+generic enum Option<T> {
+    None,
+    Some(T)
+}
+
+
+generic enum Result<V, E> {
+    Ok(V),
+    Err(E)
+}
+
+
+
+
 generic Void println<T>(T v) {
     print(v);
     print("\n");
