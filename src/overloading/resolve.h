@@ -21,6 +21,7 @@ typedef enum {
 
 typedef struct {
     const IR_func* fn;
+    size_t fn_index;
     OverloadMatchRank* arg_ranks; // array of ranks per argument
     size_t total_penalty;
     bool is_viable;
@@ -31,6 +32,7 @@ init_prefixed_list_type(OverloadCandidate)
 typedef struct {
     OverloadResolutionStatus status;
     const IR_func* resolved_fn;
+    size_t resolved_fn_idx;
     OverloadCandidate* candidates;
     size_t candidates_count;
 } OverloadResolutionResult;

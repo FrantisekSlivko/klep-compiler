@@ -32,10 +32,12 @@ typedef enum {
     TC_TY_Struct,
     TC_TY_Enum,
     TC_TY_Ref,
+    TC_TY_MutRef,
     TC_TY_Array,
     TC_TY_List,
     TC_TY_Box,
     TC_TY_Slice,
+    TC_TY_MutSlice,
     /// represents unknown type (has only name)
     TC_TY_External_Type,
 } TC_type_ty;
@@ -160,7 +162,7 @@ init_prefixed_list_type(TC_GenericArgMap)
 
 typedef struct {
     Identifier fn_name;
-    IR_func fn;
+    size_t fn_index;
     ModulePathId module_id;
     TC_GenericArgMap_LIST map;
     const IR_generic_function* original_gf;
@@ -184,6 +186,9 @@ typedef struct TC_TypeTable {
 
     IR_generic_function_LIST generic_functions;
     IR_materialized_generic_function_LIST materialized_generic_functions;
+
+    IR_func_LIST functions;
+    size_t concrete_functions_len;
 
     ModuleSpannedIdentifier_LIST external_types;
 } TC_TypeTable;

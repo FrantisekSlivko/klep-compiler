@@ -24,6 +24,14 @@ IR_typeuse typeuse_from_tc(const TC_typeid* tc, const TC_TypeTable* restrict nct
                 .info.ref = { .contained = inner }
             };
         }
+        case TC_TY_MutRef: {
+            IR_typeuse* inner = malloc(sizeof(IR_typeuse));
+            *inner = typeuse_from_tc(tc->info.contained, nct);
+            return (IR_typeuse){
+                .tt_ty = IR_TY_MutRef,
+                .info.ref = { .contained = inner }
+            };
+        }
         case TC_TY_Box: {
             IR_typeuse* inner = malloc(sizeof(IR_typeuse));
             *inner = typeuse_from_tc(tc->info.contained, nct);
@@ -37,6 +45,14 @@ IR_typeuse typeuse_from_tc(const TC_typeid* tc, const TC_TypeTable* restrict nct
             *inner = typeuse_from_tc(tc->info.contained, nct);
             return (IR_typeuse){
                 .tt_ty = IR_TY_Slice,
+                .info.slice = { .contained = inner }
+            };
+        }
+        case TC_TY_MutSlice: {
+            IR_typeuse* inner = malloc(sizeof(IR_typeuse));
+            *inner = typeuse_from_tc(tc->info.contained, nct);
+            return (IR_typeuse){
+                .tt_ty = IR_TY_MutSlice,
                 .info.slice = { .contained = inner }
             };
         }
@@ -170,15 +186,28 @@ bool find_type_param_parallel(
             return true;
         }
         case IR_TY_Ref: {
-            if (t2->ty != TC_TY_Ref) return false;
-            return find_type_param_parallel(t1->info.ref.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            if (t2->ty == TC_TY_Ref || t2->ty == TC_TY_MutRef || t2->ty == TC_TY_Box) {
+                return find_type_param_parallel(t1->info.ref.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            }
+            return find_type_param_parallel(t1->info.ref.contained, t2, generic_args, out, nct, target_info, source_info, identifier_map);
+        }
+        case IR_TY_MutRef: {
+            if (t2->ty == TC_TY_MutRef || t2->ty == TC_TY_Box) {
+                return find_type_param_parallel(t1->info.ref.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            }
+            if (t2->ty == TC_TY_Ref) return false;
+            return find_type_param_parallel(t1->info.ref.contained, t2, generic_args, out, nct, target_info, source_info, identifier_map);
         }
         case IR_TY_Box: {
             if (t2->ty != TC_TY_Box) return false;
             return find_type_param_parallel(t1->info.box.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
         }
         case IR_TY_Slice: {
-            if (t2->ty != TC_TY_Slice) return false;
+            if (t2->ty != TC_TY_Slice && t2->ty != TC_TY_MutSlice && t2->ty != TC_TY_List) return false;
+            return find_type_param_parallel(t1->info.slice.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+        }
+        case IR_TY_MutSlice: {
+            if (t2->ty != TC_TY_MutSlice && t2->ty != TC_TY_List) return false;
             return find_type_param_parallel(t1->info.slice.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
         }
         case IR_TY_Array: {
@@ -281,7 +310,8 @@ IR_typeuse materialization_fn_type_patch(
 
             return *use;
         }
-        case IR_TY_Ref: {
+        case IR_TY_Ref:
+        case IR_TY_MutRef: {
             IR_typeuse* inner = malloc(sizeof(IR_typeuse));
             *inner = materialization_fn_type_patch(use->info.ref.contained, map, nct);
             return (IR_typeuse) {
@@ -303,7 +333,8 @@ IR_typeuse materialization_fn_type_patch(
                 }
             };
         }
-        case IR_TY_Slice: {
+        case IR_TY_Slice:
+        case IR_TY_MutSlice: {
             IR_typeuse* inner = malloc(sizeof(IR_typeuse));
             *inner = materialization_fn_type_patch(use->info.slice.contained, map, nct);
             return (IR_typeuse) {
@@ -347,7 +378,7 @@ IR_typeuse materialization_fn_type_patch(
 }
 
 /// this should materialize specific already matched generic function
-const IR_func* materialize_function(
+size_t materialize_function(
     const IR_generic_function* restrict gf,
     const TC_typeid_LIST found_args_t,
     const TC_typeid* found_ret_t, TC_TypeTable* restrict nct,
@@ -389,7 +420,7 @@ const IR_func* materialize_function(
             if (!is_valid) {
                 continue;
             }
-            return &gd->fn;
+            return gd->fn_index;
         }
     }
 
@@ -470,16 +501,19 @@ const IR_func* materialize_function(
                       SV_v_args(out_fn.fn_name.span.sv));
     out_fn.raw_name = SV_from_str_len(new_name, ns);
 
+    const size_t fn_index = nct->functions.len;
+    IR_func_LIST_push(&nct->functions, out_fn);
+
     IR_materialized_generic_function_LIST_push(&nct->materialized_generic_functions, (IR_materialized_generic_function){
                                                    .fn_name = out_fn.fn_name.identifier,
-                                                   .fn = out_fn,
+                                                   .fn_index = fn_index,
                                                    .module_id = out_fn.module_id,
                                                    .map = map,
                                                     .original_gf = gf
                                                });
 
     // printf("[INFO] materialized a generic function\n");
-    return &nct->materialized_generic_functions.array[nct->materialized_generic_functions.len - 1].fn;
+    return fn_index;
 }
 
 

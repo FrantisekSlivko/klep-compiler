@@ -10,9 +10,11 @@ bool is_type_eq(const TC_typeid* a, const TC_typeid* b) {
         case TC_TY_Struct:
         case TC_TY_Enum: return a->info.type_id == b->info.type_id;
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_List:
         case TC_TY_Box:
-        case TC_TY_Slice: return is_type_eq(a->info.contained, b->info.contained);
+        case TC_TY_Slice:
+        case TC_TY_MutSlice: return is_type_eq(a->info.contained, b->info.contained);
         case TC_TY_Array: {
             if (a->info.t_array.array_size != b->info.t_array.array_size) return false;
             return is_type_eq(a->info.t_array.contained, b->info.t_array.contained);
@@ -35,9 +37,11 @@ TC_typeid TC_typeid_deep_copy(const TC_typeid* src) {
         case TC_TY_External_Type:
             return out;
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_List:
         case TC_TY_Box:
-        case TC_TY_Slice: {
+        case TC_TY_Slice:
+        case TC_TY_MutSlice: {
             out.info.contained = TC_typeid_new_copy(src->info.contained);
             return out;
         }

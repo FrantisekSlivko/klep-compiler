@@ -13,6 +13,7 @@ void type_inference_pass_over_fn(
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
     TC_Entry_LIST* restrict temporals_map,
+    TC_FnCallCache* restrict call_cache,
     ModulePathId current_module_id,
     const CompilationModule_LIST* restrict modules
 );

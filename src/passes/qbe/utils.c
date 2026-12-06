@@ -31,10 +31,12 @@ void qbe_fn_call_type(const TC_typeid* restrict t, const TargetInfo* restrict ta
         case TC_TY_Struct:
         case TC_TY_Enum:
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_Array:
         case TC_TY_List:
         case TC_TY_Box:
         case TC_TY_Slice:
+        case TC_TY_MutSlice:
         case TC_TY_External_Type: {
             if (target_info->ptr_size == 8) {
                 out[0] = ' ';
@@ -82,10 +84,12 @@ char qbe_val_type(const TC_typeid* t, const TargetInfo* restrict target_info) {
         case TC_TY_Struct:
         case TC_TY_Enum:
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_Array:
         case TC_TY_List:
         case TC_TY_Box:
         case TC_TY_Slice:
+        case TC_TY_MutSlice:
         case TC_TY_External_Type: {
             if (target_info->ptr_size == 8) {
                 return 'l';

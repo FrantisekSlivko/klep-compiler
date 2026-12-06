@@ -9,8 +9,11 @@ void variable_storage_promotion_pass(
     khash_t(sv_u64_map)* restrict identifier_map,
     const TC_Entry_LIST temporals,
     IR_temporal_LIST* restrict promote_to_stack_temps,
-    const TC_TypeTable* restrict nct,
-    const TargetInfo* restrict target_info
+    const TC_FnCallCache* restrict call_cache,
+    TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info,
+    const SourceInfo* restrict source_info,
+    const CompilationModule_LIST* restrict modules
 );
 
 

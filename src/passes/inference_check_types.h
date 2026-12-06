@@ -94,6 +94,82 @@ typedef struct {
 
 init_prefixed_list_type(IR_temp_map)
 
+typedef struct {
+    bool is_resolved;
+    size_t fn_index;
+} TC_ResolvedFn;
+
+typedef struct {
+    TC_ResolvedFn* items;
+    size_t* block_offsets;
+    size_t block_count;
+    size_t total_instrs;
+} TC_FnCallCache;
+
+static inline TC_FnCallCache TC_FnCallCache_new(const IR_func fn) {
+    const size_t block_count = fn.blocks.len;
+    size_t* block_offsets = block_count > 0 ? malloc(sizeof(size_t) * block_count) : NULL;
+    size_t total_instrs = 0;
+    for (size_t b = 0; b < block_count; b++) {
+        block_offsets[b] = total_instrs;
+        total_instrs += fn.blocks.array[b].instructions.len;
+    }
+    TC_ResolvedFn* items = total_instrs > 0 ? calloc(total_instrs, sizeof(TC_ResolvedFn)) : NULL;
+    return (TC_FnCallCache){
+        .items = items,
+        .block_offsets = block_offsets,
+        .block_count = block_count,
+        .total_instrs = total_instrs,
+    };
+}
+
+static inline void TC_FnCallCache_free(TC_FnCallCache* restrict cache) {
+    if (cache == NULL) return;
+    free(cache->items);
+    free(cache->block_offsets);
+    *cache = (TC_FnCallCache){0};
+}
+
+static inline void TC_FnCallCache_set(
+    TC_FnCallCache* restrict cache,
+    const size_t block_id,
+    const size_t instr_nth,
+    const size_t fn_index
+) {
+    if (cache == NULL || block_id >= cache->block_count) return;
+    const size_t idx = cache->block_offsets[block_id] + instr_nth;
+    if (idx >= cache->total_instrs) return;
+    cache->items[idx] = (TC_ResolvedFn){
+        .is_resolved = true,
+        .fn_index = fn_index,
+    };
+}
+
+static inline void TC_FnCallCache_clear(
+    TC_FnCallCache* restrict cache,
+    const size_t block_id,
+    const size_t instr_nth
+) {
+    if (cache == NULL || block_id >= cache->block_count) return;
+    const size_t idx = cache->block_offsets[block_id] + instr_nth;
+    if (idx >= cache->total_instrs) return;
+    cache->items[idx].is_resolved = false;
+}
+
+static inline const IR_func* TC_FnCallCache_get(
+    const TC_FnCallCache* restrict cache,
+    const size_t block_id,
+    const size_t instr_nth,
+    const TC_TypeTable* restrict nct
+) {
+    if (cache == NULL || nct == NULL || block_id >= cache->block_count) return NULL;
+    const size_t idx = cache->block_offsets[block_id] + instr_nth;
+    if (idx >= cache->total_instrs) return NULL;
+    const TC_ResolvedFn entry = cache->items[idx];
+    if (!entry.is_resolved || entry.fn_index >= nct->functions.len) return NULL;
+    return &nct->functions.array[entry.fn_index];
+}
+
 
 
 #endif //KLEPCOMPILER_TYPECHECKING_TYPES_H

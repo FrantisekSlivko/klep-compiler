@@ -62,7 +62,7 @@ void write_type(const TC_typeid* restrict t, TC_typeid_LIST* restrict qbe_mat_ne
         return;
     }
 
-    if (t->ty == TC_TY_Ref || t->ty == TC_TY_Slice || t->ty == TC_TY_List || t->ty == TC_TY_Array) {
+    if (t->ty == TC_TY_Ref || t->ty == TC_TY_MutRef || t->ty == TC_TY_Box || t->ty == TC_TY_Slice || t->ty == TC_TY_MutSlice || t->ty == TC_TY_List || t->ty == TC_TY_Array) {
         const SV p = reg_size_to_letter(target_info->ptr_size);
         fprintf(qbe_out, SV_format" ", SV_v_args(p));
         return;
@@ -161,6 +161,7 @@ static bool is_aggregate(const size_t size, const TC_type_ty ty) {
                 ty == TC_TY_Enum ||
                 ty == TC_TY_Array ||
                 ty == TC_TY_Slice ||
+                ty == TC_TY_MutSlice ||
                 ty == TC_TY_List
             ;
 }
@@ -286,6 +287,12 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             const bool is_aggregate_v = is_aggregate(sa.size, instr->info.store.val_type.ty);
             if (instr->info.store.is_val_stack && is_aggregate_v) { // instr->info.store.is_val_stack
                 fprintf(qbe_out, "  blit %%v%lu, %%v%lu, %lu\n", instr->info.store.val, instr->info.store.ptr, sa.size);
+            } else if (instr->info.store.val_type.ty == TC_TY_Primitive &&
+                       instr->info.store.val_type.info.primitive == TC_Primitive__Float32) {
+                fprintf(qbe_out, "  stores %%v%lu, %%v%lu\n", instr->info.store.val, instr->info.store.ptr);
+            } else if (instr->info.store.val_type.ty == TC_TY_Primitive &&
+                       instr->info.store.val_type.info.primitive == TC_Primitive__Float64) {
+                fprintf(qbe_out, "  stored %%v%lu, %%v%lu\n", instr->info.store.val, instr->info.store.ptr);
             } else {
                 const SV rs = reg_size_to_letter(sa.align);
                 fprintf(qbe_out, "  store"SV_format" %%v%lu, %%v%lu\n", SV_v_args(rs), instr->info.store.val, instr->info.store.ptr);
@@ -546,52 +553,15 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                     fprintf(qbe_out, " %%v%lu\n", instr->info.cast.src);
                 }
 
-                // if (instr->info.cast.from_type.info.primitive == instr->info.cast.to_type.info.primitive) {
-                //     fprintf(qbe_out, "  %%v%lu =%c copy %%v%lu\n", instr->info.cast.dest, qbe_val_type(&instr->info.cast.to_type, target_info), instr->info.cast.src);
-                // } else if (from.is_float_primitive && to.is_float_primitive) {
-                //     if (from.primitive_byte_size == 8 && to.primitive_byte_size == 4) {
-                //         fprintf(qbe_out, "  %%v%lu =s truncd %%v%lu\n", instr->info.cast.dest, instr->info.cast.src);
-                //     } else if (from.primitive_byte_size == 4 && to.primitive_byte_size == 8) {
-                //         fprintf(qbe_out, "  %%v%lu =d exts %%v%lu\n", instr->info.cast.dest, instr->info.cast.src);
-                //     } else if (from.primitive_byte_size == to.primitive_byte_size) {
-                //         fprintf(qbe_out, "  %%v%lu =%c copy %%v%lu\n", instr->info.cast.dest, qbe_val_type(&instr->info.cast.to_type, target_info), instr->info.cast.src);
-                //     } else {
-                //         INTERNAL_ERROR()
-                //     }
-                // } else if (instr->info.cast.to_type.info.primitive == TC_Primitive__Bool) {
-                //     const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
-                //
-                //     fprintf(qbe_out, "  %%v%lu =w cne%c %%v%lu\n", instr->info.cast.dest, tc, instr->info.cast.src);
-                // } else if (!from.is_float_primitive && to.is_float_primitive) {
-                //     const char singed = from.is_signed_int_primitive ? 's' : 'u';
-                //     const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
-                //     const char to_c = qbe_val_type(&instr->info.cast.to_type, target_info);
-                //
-                //     fprintf(qbe_out, "  %%v%lu =%c %c%ctof %%v%lu\n", instr->info.cast.dest, to_c, singed, tc, instr->info.cast.src);
-                // } else if (from.is_float_primitive && !to.is_float_primitive) {
-                //     const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
-                //     const char to_c = qbe_val_type(&instr->info.cast.to_type, target_info);
-                //     const char singed = to.is_signed_int_primitive ? 's' : 'u';
-                //
-                //     fprintf(qbe_out, "  %%v%lu =%c %cto%ci %%v%lu\n", instr->info.cast.dest, to_c, tc, singed, instr->info.cast.src);
-                // } else { // Int-to-Int
-                //     const char singed = from.is_signed_int_primitive ? 's' : 'u';
-                //     const char to_c = qbe_val_type(&instr->info.cast.to_type, target_info);
-                //
-                //     if (from.primitive_byte_size == 8 && to.primitive_byte_size == 4) {
-                //         fprintf(qbe_out, "  %%v%lu =w copy %%v%lu\n", instr->info.cast.dest, instr->info.cast.src);
-                //     } else {
-                //         const SV rl = reg_size_to_letter(from.primitive_byte_size);
-                //         fprintf(qbe_out, "  %%v%lu =%c ext%c"SV_format" %%v%lu\n",
-                //             instr->info.cast.dest,
-                //             to_c,
-                //             singed,
-                //             SV_v_args(rl),
-                //             instr->info.cast.src
-                //         );
-                //     }
-                //
-                // }
+            } else if (
+                (instr->info.cast.from_type.ty == TC_TY_MutRef && instr->info.cast.to_type.ty == TC_TY_Ref) ||
+                (instr->info.cast.from_type.ty == TC_TY_MutSlice && instr->info.cast.to_type.ty == TC_TY_Slice) ||
+                (instr->info.cast.from_type.ty == TC_TY_List &&
+                 (instr->info.cast.to_type.ty == TC_TY_Slice || instr->info.cast.to_type.ty == TC_TY_MutSlice))
+            ) {
+                const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+                fprintf(qbe_out, "  %%v%lu ="SV_format" copy %%v%lu\n",
+                        instr->info.cast.dest, SV_v_args(ptr_reg), instr->info.cast.src);
             } else {
                 INTERNAL_ERROR()
             }
@@ -780,31 +750,13 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             fprintf(qbe_out, "  ret\n");
             break;
         }
-        // case MIR_TY__PHI: {
-        //     SV rg;
-        //     if (instr->info.phi.type.ty == TC_TY_Ref) {
-        //         rg = reg_size_to_letter(target_info->ptr_size);
-        //     } else if (instr->info.phi.type.ty == TC_TY_Primitive) {
-        //         const SizeAlign sa = calc_size_of(&instr->info.phi.type, nct, target_info);
-        //         rg = reg_size_to_letter(sa.size);
-        //     } else {
-        //         UNIMPLEMENTED()
-        //     }
-        //     fprintf(qbe_out, "  %%v%lu ="SV_format" phi ", instr->info.phi.dest, SV_v_args(rg));
-        //     for (size_t n = 0; n < instr->info.phi.args.len; n++) {
-        //         fprintf(qbe_out, "@block_%lu %%v%lu", instr->info.phi.args.array[n].block_id, instr->info.phi.args.array[n].temp);
-        //         if (n + 1 != instr->info.phi.args.len) {
-        //             fprintf(qbe_out, ", ");
-        //         }
-        //     }
-        //     fprintf(qbe_out, "\n");
-        //     break;
-        // }
         case MIR_TY__PHI: {
             SV rg;
             if (instr->info.phi.type.ty == TC_TY_Ref
+                || instr->info.phi.type.ty == TC_TY_MutRef
                 || instr->info.phi.type.ty == TC_TY_List
                 || instr->info.phi.type.ty == TC_TY_Slice
+                || instr->info.phi.type.ty == TC_TY_MutSlice
                 || instr->info.phi.type.ty == TC_TY_Box) {
                 rg = reg_size_to_letter(target_info->ptr_size);
                 } else if (instr->info.phi.type.ty == TC_TY_Primitive) {
@@ -855,7 +807,8 @@ void mir_emit_type_def(const TC_typeid* t, const TC_TypeTable* nct, const Target
             break;
         case TC_TY_Enum:
             break;
-        case TC_TY_Ref: {
+        case TC_TY_Ref:
+        case TC_TY_MutRef: {
             const SV rg = reg_size_to_letter(target_info->ptr_size);
             fprintf(qbe_type_out, SV_format, SV_v_args(rg));
             break;
@@ -867,6 +820,7 @@ void mir_emit_type_def(const TC_typeid* t, const TC_TypeTable* nct, const Target
         case TC_TY_Box:
             break;
         case TC_TY_Slice:
+        case TC_TY_MutSlice:
             break;
         case TC_TY_External_Type:
             break;

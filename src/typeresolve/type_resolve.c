@@ -243,6 +243,14 @@ static TC_typeid resolve_tc_type2_inner_env(
                 .info.contained = contained,
             };
         }
+        case IR_TY_MutRef: {
+            TC_typeid* contained = malloc(sizeof(TC_typeid));
+            *contained = resolve_tc_type2_inner_env(type->info.ref.contained, nct, target_info, source_info, incomplete_list, current_module_id, modules, generic_params, generic_arg_types);
+            return (TC_typeid){
+                .ty = TC_TY_MutRef,
+                .info.contained = contained,
+            };
+        }
         case IR_TY_Box: {
             TC_typeid* contained = malloc(sizeof(TC_typeid));
             *contained = resolve_tc_type2_inner_env(type->info.box.contained, nct, target_info, source_info, incomplete_list, current_module_id, modules, generic_params, generic_arg_types);
@@ -256,6 +264,14 @@ static TC_typeid resolve_tc_type2_inner_env(
             *contained = resolve_tc_type2_inner_env(type->info.slice.contained, nct, target_info, source_info, incomplete_list, current_module_id, modules, generic_params, generic_arg_types);
             return (TC_typeid){
                 .ty = TC_TY_Slice,
+                .info.contained = contained,
+            };
+        }
+        case IR_TY_MutSlice: {
+            TC_typeid* contained = malloc(sizeof(TC_typeid));
+            *contained = resolve_tc_type2_inner_env(type->info.slice.contained, nct, target_info, source_info, incomplete_list, current_module_id, modules, generic_params, generic_arg_types);
+            return (TC_typeid){
+                .ty = TC_TY_MutSlice,
                 .info.contained = contained,
             };
         }

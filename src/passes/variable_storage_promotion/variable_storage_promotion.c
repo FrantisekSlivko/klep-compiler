@@ -3,6 +3,7 @@
 
 #include "passes/type_utils.h"
 #include "passes/typechecking/perf.h"
+#include "typeresolve/type_resolve.h"
 
 
 void variable_storage_promotion_pass(
@@ -10,8 +11,11 @@ void variable_storage_promotion_pass(
     khash_t(sv_u64_map)* restrict identifier_map,
     const TC_Entry_LIST temporals,
     IR_temporal_LIST* restrict promote_to_stack_temps,
-    const TC_TypeTable* restrict nct,
-    const TargetInfo* restrict target_info
+    const TC_FnCallCache* restrict call_cache,
+    TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info,
+    const SourceInfo* restrict source_info,
+    const CompilationModule_LIST* restrict modules
 ) {
 
     IR_temp_map_LIST temp_map = IR_temp_map_LIST_new();
@@ -25,13 +29,13 @@ void variable_storage_promotion_pass(
                     // check because of auto-ref
                     const TC_typeid dest_ty = temporals.array[instr.info.move.dest.val].type;
                     const TC_typeid src_ty = temporals.array[instr.info.move.src.val].type;
-                    if (dest_ty.ty != TC_TY_Ref) {
+                    if (dest_ty.ty != TC_TY_Ref && dest_ty.ty != TC_TY_MutRef) {
                         break;
                     }
                     if (is_type_eq(&dest_ty, &src_ty)) {
                         break;
                     }
-                    if (src_ty.ty != TC_TY_Ref) {
+                    if (src_ty.ty != TC_TY_Ref && src_ty.ty != TC_TY_MutRef) {
                         /// Ref<T> <- T
                         IR_temporal_LIST_push(promote_to_stack_temps, instr.info.move.src);
                         break;
@@ -39,11 +43,11 @@ void variable_storage_promotion_pass(
                     // try to peel away simultaniously both to unpack the relationship
                     TC_typeid d_ty = *dest_ty.info.contained;
                     TC_typeid s_ty = *src_ty.info.contained;
-                    while(d_ty.ty == TC_TY_Ref && s_ty.ty == TC_TY_Ref) {
+                    while((d_ty.ty == TC_TY_Ref || d_ty.ty == TC_TY_MutRef) && (s_ty.ty == TC_TY_Ref || s_ty.ty == TC_TY_MutRef)) {
                         d_ty = *d_ty.info.contained;
                         s_ty = *s_ty.info.contained;
                     }
-                    if(d_ty.ty == TC_TY_Ref && s_ty.ty != TC_TY_Ref) {
+                    if((d_ty.ty == TC_TY_Ref || d_ty.ty == TC_TY_MutRef) && s_ty.ty != TC_TY_Ref && s_ty.ty != TC_TY_MutRef) {
                         IR_temporal_LIST_push(promote_to_stack_temps, instr.info.move.src);
                         break;
                     }
@@ -147,7 +151,43 @@ void variable_storage_promotion_pass(
                 case IR_INST_TY__RETURN_VOID:
                 case IR_INST_TY__RETURN:
                 case IR_INST_TY__FN_CALL_RETVOID:
-                case IR_INST_TY__FN_CALL_RETVAL:
+                case IR_INST_TY__FN_CALL_RETVAL: {
+                    const IR_func* target_fn = TC_FnCallCache_get(call_cache, (size_t)block_id, instr_nth, nct);
+                    if (target_fn == NULL) {
+                        break;
+                    }
+                    const IR_temporal_LIST* call_args = instr.ty == IR_INST_TY__FN_CALL_RETVAL
+                                                            ? instr.info.fn_call_retval.args
+                                                            : instr.info.fn_call_retvoid.args;
+                    if (target_fn->args.len != call_args->len) {
+                        break;
+                    }
+                    const CompilationModule* callee_mod = find_module_by_id(modules, target_fn->module_id);
+                    const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
+
+                    for (size_t a = 0; a < call_args->len; a++) {
+                        const IR_temporal arg_temp = call_args->array[a];
+                        if (!temporals.array[arg_temp.val].known_temporal) {
+                            continue;
+                        }
+                        const TC_typeid arg_t = temporals.array[arg_temp.val].type;
+                        const TC_typeid expected_t = resolve_tc_type(
+                            &target_fn->args.array[a].type,
+                            nct,
+                            target_info,
+                            callee_source_info,
+                            identifier_map,
+                            target_fn->module_id,
+                            modules
+                        );
+                        if ((expected_t.ty == TC_TY_Ref || expected_t.ty == TC_TY_MutRef) &&
+                            arg_t.ty != TC_TY_Box &&
+                            is_type_eq(expected_t.info.contained, &arg_t)) {
+                            IR_temporal_LIST_push(promote_to_stack_temps, arg_temp);
+                        }
+                    }
+                    break;
+                }
                 case IR_INST_TY__MAKE_STRUCT:
                 case IR_INST_TY__MAKE_ENUM:
                 case IR_INST_TY__ENUM_VARIANT_NUMBER_EXTRACT:

@@ -10,9 +10,11 @@ bool CMP_tc_typeid(const TC_typeid* restrict a, const TC_typeid* restrict b) {
         case TC_TY_Struct:
         case TC_TY_Enum: return a->info.type_id == b->info.type_id;
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_List:
         case TC_TY_Box:
-        case TC_TY_Slice: {
+        case TC_TY_Slice:
+        case TC_TY_MutSlice: {
             return CMP_tc_typeid(a->info.contained, b->info.contained);
         }
         case TC_TY_Array: {
@@ -136,7 +138,8 @@ SizeAlign calc_size_of(const TC_typeid* type, const TC_TypeTable* restrict nct,
         case TC_TY_Primitive: {
             return (SizeAlign){TC_Primitive_TY_size(type->info.primitive), TC_Primitive_TY_size(type->info.primitive)};
         }
-        case TC_TY_Slice: {
+        case TC_TY_Slice:
+        case TC_TY_MutSlice: {
             return (SizeAlign){target_info->ptr_size + 4, target_info->ptr_size}; // { ptr; len; }
         }
         case TC_TY_Struct: {
@@ -148,6 +151,7 @@ SizeAlign calc_size_of(const TC_typeid* type, const TC_TypeTable* restrict nct,
             return (SizeAlign){nct->enums.array[type->info.type_id].size, nct->enums.array[type->info.type_id].align};
         }
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_Box: {
             return (SizeAlign){target_info->ptr_size, target_info->ptr_size};
         }

@@ -1,6 +1,12 @@
 import std::{*};
 import greet;
 
+
+enum Node {
+    None(Int),
+    Child(Box<Node>, Int)
+}
+
 Int main() {
     Slice<Char> str = "Hello World!\n";
     print(str);
@@ -63,6 +69,7 @@ Int main() {
     }
 
     println("-------");
+
     Uint v1 = 0;
     Uint v2 = 0;
     while v1 < 10 {
@@ -75,7 +82,43 @@ Int main() {
         v1 += 1;
     }
 
+    println("-------");
+
+    Node n1 = new Node::None(12);
+    Node n2 = new Node::Child(box(n1), 13);
+    Node n3 = new Node::Child(box(n2), 14);
+
+    print_nodes(n3);
+
+    Int n = 1;
+    increment(n);
+    print("n = ");
+    println(n);
+
+    Ref<Int> n_ref = n;
+    MutRef<Int> n_mut_ref = n;
+
+    List<Int> l = [1,2,3];
+
+    Slice<Int> l_slice = l;
+    MutSlice<Int> l_mut_slice = l;
+
     println("DONE");
     return 0;
 }
 
+generic Void increment<T>(MutRef<T> ref) {
+    ref += 1;
+}
+
+Void print_nodes(Ref<Node> n) {
+    match n {
+        Node::None(v) => {
+            println(v);
+        }
+        Node::Child(ch, v) => {
+            println(v);
+            print_nodes(ch);
+        }
+    }
+}

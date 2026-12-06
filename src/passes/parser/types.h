@@ -74,6 +74,7 @@ init_prefixed_list_type(P_match_branch_patch)
 typedef struct {
     SpannedIdentifier name;
     IR_typeuse type;
+    bool is_pattern_binding;
 } P_variable_record;
 
 init_list_type(P_variable_record, P_variable_record_LIST)

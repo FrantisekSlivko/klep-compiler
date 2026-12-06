@@ -34,6 +34,12 @@ void print_TC_typeid(const TC_typeid* restrict ty, const khash_t(sv_u64_map)* re
             putc('>', stdout);
             break;
         }
+        case TC_TY_MutRef: {
+            printf("MutRef<");
+            print_TC_typeid(ty->info.contained, identifier_map, nct);
+            putc('>', stdout);
+            break;
+        }
         case TC_TY_Array: {
             printf("Array<");
             print_TC_typeid(ty->info.t_array.contained, identifier_map, nct);
@@ -54,6 +60,12 @@ void print_TC_typeid(const TC_typeid* restrict ty, const khash_t(sv_u64_map)* re
         }
         case TC_TY_Slice: {
             printf("Slice<");
+            print_TC_typeid(ty->info.contained, identifier_map, nct);
+            putc('>', stdout);
+            break;
+        }
+        case TC_TY_MutSlice: {
+            printf("MutSlice<");
             print_TC_typeid(ty->info.contained, identifier_map, nct);
             putc('>', stdout);
             break;
@@ -137,6 +149,12 @@ SV format_TC_typeid_inner(const SV buffer, const TC_typeid* restrict ty, const k
             // break;
             return b3;
         }
+        case TC_TY_MutRef: {
+            const SV b1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("MutRef<"));
+            const SV b2 = format_TC_typeid_inner(b1, ty->info.contained, identifier_map, nct);
+            const SV b3 = append_and_advance_buff(&b2, MAKE_SV_LIT(">"));
+            return b3;
+        }
         case TC_TY_Array: {
             // printf("Array<");
             const SV b1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("Array<"));
@@ -172,6 +190,12 @@ SV format_TC_typeid_inner(const SV buffer, const TC_typeid* restrict ty, const k
             // putc('>', stdout);
             const SV b3 = append_and_advance_buff(&b2, MAKE_SV_LIT(">"));
             // break;
+            return b3;
+        }
+        case TC_TY_MutSlice: {
+            const SV b1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("MutSlice<"));
+            const SV b2 = format_TC_typeid_inner(b1, ty->info.contained, identifier_map, nct);
+            const SV b3 = append_and_advance_buff(&b2, MAKE_SV_LIT(">"));
             return b3;
         }
         case TC_TY_External_Type: {
@@ -354,8 +378,10 @@ bool CMP_TC_typeid(const TC_typeid* restrict a, const TC_typeid* restrict b) {
             return a->info.type_id == b->info.type_id;
         }
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_List:
         case TC_TY_Slice:
+        case TC_TY_MutSlice:
         case TC_TY_Box: {
             return CMP_TC_typeid(a->info.contained, b->info.contained);
         }
@@ -385,7 +411,8 @@ bool CMP_IR_typeuse(const IR_typeuse* restrict a, const IR_typeuse* restrict b) 
             }
             return true;
         }
-        case IR_TY_Ref: {
+        case IR_TY_Ref:
+        case IR_TY_MutRef: {
             return CMP_IR_typeuse(a->info.ref.contained, b->info.ref.contained);
         }
         case IR_TY_Box: {
@@ -395,7 +422,8 @@ bool CMP_IR_typeuse(const IR_typeuse* restrict a, const IR_typeuse* restrict b) 
             if (a->info.array.array_const_size != b->info.array.array_const_size) return false;
             return CMP_IR_typeuse(a->info.array.contained, b->info.array.contained);
         }
-        case IR_TY_Slice: {
+        case IR_TY_Slice:
+        case IR_TY_MutSlice: {
             return CMP_IR_typeuse(a->info.slice.contained, b->info.slice.contained);
         }
         case IR_TY_List: {
@@ -442,7 +470,8 @@ IR_typeuse substitute_typeuse(
 
             return *input;
         }
-        case IR_TY_Ref: {
+        case IR_TY_Ref:
+        case IR_TY_MutRef: {
             IR_typeuse* new_contained = malloc(sizeof(IR_typeuse));
             *new_contained = substitute_typeuse(input->info.ref.contained, generic_args, args);
             return (IR_typeuse) {
@@ -476,7 +505,8 @@ IR_typeuse substitute_typeuse(
                 }
             };
         }
-        case IR_TY_Slice: {
+        case IR_TY_Slice:
+        case IR_TY_MutSlice: {
             IR_typeuse* new_contained = malloc(sizeof(IR_typeuse));
             *new_contained = substitute_typeuse(input->info.slice.contained, generic_args, args);
             return (IR_typeuse) {
@@ -577,10 +607,12 @@ void print_dependency(
             break;
         }
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_Array:
         case TC_TY_List:
         case TC_TY_Box:
         case TC_TY_Slice:
+        case TC_TY_MutSlice:
         case TC_TY_External_Type: {
             INTERNAL_ERROR()
             break;
@@ -634,7 +666,8 @@ SizeAlign calc_type_size(
         case TC_TY_Primitive: {
             return (SizeAlign) { TC_Primitive_TY_size(type->info.primitive), TC_Primitive_TY_size(type->info.primitive)};
         }
-        case TC_TY_Slice: {
+        case TC_TY_Slice:
+        case TC_TY_MutSlice: {
             return (SizeAlign) { target_info->ptr_size + 4, target_info->ptr_size }; // { ptr; len; }
         }
         case TC_TY_Array: {
@@ -657,6 +690,7 @@ SizeAlign calc_type_size(
             return (SizeAlign) {target_info->ptr_size + 4 + 4, target_info->ptr_size }; // { ptr; len; cap; }
         }
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_Box: {
             return (SizeAlign) {target_info->ptr_size, target_info->ptr_size };
         }
@@ -859,6 +893,7 @@ TC_TypeTable close_type_table(
     IR_generic_structdef_LIST generic_structs = IR_generic_structdef_LIST_new();
     IR_generic_enumdef_LIST generic_enums = IR_generic_enumdef_LIST_new();
     IR_generic_function_LIST generic_functions = IR_generic_function_LIST_new();
+    IR_func_LIST functions = IR_func_LIST_new();
     ModuleSpannedIdentifier_LIST external_types = ModuleSpannedIdentifier_LIST_new();
 
     for (size_t m = 0; m < modules->len; m++) {
@@ -942,6 +977,10 @@ TC_TypeTable close_type_table(
             IR_generic_function_LIST_push(&generic_functions, mod->parser.generic_functions.array[n]);
         }
 
+        for (size_t n = 0; n < mod->parser.functions.len; n++) {
+            IR_func_LIST_push(&functions, mod->parser.functions.array[n]);
+        }
+
         for (size_t n = 0; n < table->extern_types.len; n++) {
             const SpannedIdentifier et = table->extern_types.array[n];
             ModuleSpannedIdentifier_LIST_push(&external_types, (ModuleSpannedIdentifier){
@@ -960,6 +999,8 @@ TC_TypeTable close_type_table(
         .generic_enums = generic_enums,
         .generic_functions = generic_functions,
         .materialized_generic_functions = IR_materialized_generic_function_LIST_new(),
+        .functions = functions,
+        .concrete_functions_len = functions.len,
         .external_types = external_types,
     };
 

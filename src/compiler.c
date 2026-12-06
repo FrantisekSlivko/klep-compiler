@@ -321,49 +321,6 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         printf("HIR EMISSION END\n");
     }
 
-    //
-    // #ifndef NDEBUG
-    //     if (main_p.external_functions.len > 0) {
-    //         printf("EXTERNAL FUNCTIONS COUNT = %lu\n", main_p.external_functions.len);
-    //     }
-    //
-    //     if (main_p.functions.len > 0) {
-    //         printf("FUNCTIONS:\n");
-    //         for (size_t f = 0; f < main_p.functions.len; f++) {
-    //             const SpannedIdentifier fn_name = main_p.functions.array[f].fn_name;
-    //
-    //             const SV real_fn_name = fn_name.span.sv; // SV_from_identifiermap_lookup(identifier_map, fn_name);
-    //
-    //             printf("  FUNC <"SV_format"> -> ", SV_v_args(real_fn_name));
-    //             print_IR_typeuse(&main_p.functions.array[f].fn_ret_t, identifier_map);
-    //             printf(" {\n");
-    //
-    //             for (size_t b = 0; b < main_p.functions.array[f].blocks.len; b++) {
-    //                 const IR_block* block = &main_p.functions.array[f].blocks.array[b];
-    //                 printf("    block %lu {\n", b);
-    //                 printf("      binds: { ");
-    //                 for (size_t n = 0; n < block->bindings.len; n++) {
-    //                     const IR_SSA_binding bind = block->bindings.array[n];
-    //                     const SV var = bind.variable.span.sv; // SV_from_identifiermap_lookup(identifier_map, bind.variable);
-    //                     printf("'"SV_format"' %%%lu", SV_v_args(var), bind.bind.val);
-    //                     if (n + 1 != block->bindings.len) {
-    //                         printf(", ");
-    //                     }
-    //                 }
-    //                 printf(" }\n");
-    //
-    //
-    //                 for (size_t i = 0; i < block->instructions.len; i++) {
-    //                     printf("      ");
-    //                     print_IR_instr(&block->instructions.array[i], identifier_map);
-    //                     printf("\n");
-    //                 }
-    //                 printf("    }\n");
-    //             }
-    //             printf("  }\n");
-    //         }
-    //     }
-    //
     //     if (nct.structs.len > 0) {
     //         printf("STRUCTS:\n");
     //         for (size_t n=0; n<nct.structs.len; n++) {
@@ -412,7 +369,6 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     //             printf("  }\n");
     //         }
     //     }
-    // #endif
 
 
     // add external fn's stubs for all parsed modules
@@ -430,7 +386,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                     .name = ef.args.array[a].name
                 });
             }
-            IR_func_LIST_push(&mod->parser.functions, (IR_func) {
+            const IR_func stub_fn = (IR_func) {
                 .fn_ret_t = ef.ret.type,
                 .fn_name = ef.kelp_fn_name,
                 .raw_name = mangled_name,
@@ -439,9 +395,12 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                 .blocks = {0},
                 .highest_temporal_number = 0,
                 .error_info_list = {0}
-            });
+            };
+            IR_func_LIST_push(&mod->parser.functions, stub_fn);
+            IR_func_LIST_push(&nct.functions, stub_fn);
         }
     }
+    nct.concrete_functions_len = nct.functions.len;
 
     TC_typeid_LIST type_needing_destructor = TC_typeid_LIST_new();
     MIR_func_LIST mir_funcs = TC_typecheck_and_lower(identifier_map, &modules.array[main_id].parser.functions, &nct, &target_info, &source_info, &type_needing_destructor, main_id, &modules);
@@ -473,7 +432,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                     for (size_t a = 0; a < fn->args.len; a++) {
                         printf("      ");
                         print_TC_typeid(&fn->args.array[a], identifier_map, &nct);
-                        printf(" %%%lu", a);
+                        printf(" %%%lu", a+1);
                         if (a + 1 != fn->args.len) {
                             printf(",");
                         }
@@ -508,21 +467,10 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
 
     FILE* qbe_in = backend_open(compiler_args);
-    // if (compiler_args->emit_ssa_provided) {
-    //     char name[1024];
-    //     snprintf(name, 1024, SV_format, SV_v_args(compiler_args->emit_ssa_path));
-    //     qbe_in = fopen(name, "w+");
-    // } else {
-    //     qbe_in = open_qbe_pipe(compiler_args);
-    // }
-
 
     if (qbe_in == NULL) {
         perror("fopen");
     }
-    // if (qbe_type_out == NULL) {
-        // perror("fopen");
-    // }
 
     TC_typeid_LIST qbe_type_table = TC_typeid_LIST_new();
     SVList global_string_const_table = SVList_new();
@@ -538,42 +486,20 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     for (size_t n = 0; n < global_string_const_table.len; n++) {
         fprintf(qbe_in, "data $str%lu = { b ", n);
         for (size_t c = 0; c < global_string_const_table.array[n].len; c++) {
-            fprintf(qbe_in, "%u ", global_string_const_table.array[n].start[c]);
+            fprintf(qbe_in, "%u", global_string_const_table.array[n].start[c]);
+            if (c + 1 != global_string_const_table.array[n].len) {
+                fprintf(qbe_in, " ");
+            }
         }
         fprintf(qbe_in, ", b 0 }\n");
     }
 
 
-    // if (output_ssa_to_file) {
-    //     fclose(qbe_in);
-    // } else {
-    //     close_qbe_pipe(qbe_in);
-    // }
     backend_close(qbe_in, compiler_args);
-    // printf("[WARN] closing pipe/file not implemented yet\n");
 
     printf("DONE\n");
 
-    // ---------------------------------------------------------------------------------
 
-    // ---------------------------------------------------------------------------------
-    // if (external_functions.len > 0) {
-    //     printf("EXTERNAL FUNCTIONS:\n");
-    //     for (size_t f = 0; f < external_functions.len; f++) {
-    //         const CFFI_IR_extern_fn fn = external_functions.array[f];
-    //         printf("  EXTERN ");
-    //         UNIMPLEMENTED()
-    //     }
-    // }
-
-
-    // printf("COMMENCING TYPECHECKING...\n");
-    //
-    // TC_typeid_LIST type_needing_destructor = TC_typeid_LIST_new();
-    // TC_typecheck_and_lower(identifier_map, &functions, &external_functions, &nct, &target_info, &source_info, &type_needing_destructor);
-    //
-    // printf("DONE\n");
-    //
     // if (type_needing_destructor.len > 0) {
     //     printf("TYPES NEEDING DESTRUCTORS:\n");
     //     for (size_t n = 0; n < type_needing_destructor.len; ++n) {

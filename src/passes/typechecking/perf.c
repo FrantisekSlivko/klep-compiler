@@ -20,6 +20,7 @@ static bool is_scalar_loadable(const TC_typeid* t, const TC_TypeTable* nct, cons
     switch (t->ty) {
         case TC_TY_Primitive:
         case TC_TY_Ref:
+        case TC_TY_MutRef:
         case TC_TY_Box:
             return calc_size_of(t, nct, ti).size <= ti->reg_size;
         default:
@@ -87,14 +88,14 @@ IR_temporal_and_TC_type perf_auto_deref(
 ) {
     // TC_typeid t = *type;
     TC_typeid t = TC_typeid_deep_copy(type);
-    if (type->ty != TC_TY_Ref) {
+    if (type->ty != TC_TY_Ref && type->ty != TC_TY_MutRef && type->ty != TC_TY_Box) {
         const IR_temporal v = use_value(*intake, highest_temporal, temporals_map, promoted, nct, target_info, mir_instrs);
         return (IR_temporal_and_TC_type){.temporal = v, .type = t}; //  = *intake
     }
 
 //     uint64_t te = intake->val;
     uint64_t te = use_value(*intake, highest_temporal, temporals_map, promoted, nct, target_info, mir_instrs).val;
-    while (t.ty == TC_TY_Ref) {
+    while (t.ty == TC_TY_Ref || t.ty == TC_TY_MutRef || t.ty == TC_TY_Box) {
         const uint64_t new_temporal = (*highest_temporal)++;
 
         // printf("   %%%lu = READ_PTR %%%lu\n", new_temporal, te);
@@ -586,6 +587,19 @@ bool can_be_implicit_casted(const TC_typeid* from, const TC_typeid* to) {
             }
         }
     }
+    if (from->ty == TC_TY_MutRef && to->ty == TC_TY_Ref &&
+        is_type_eq(from->info.contained, to->info.contained)) {
+        return true;
+    }
+    if (from->ty == TC_TY_MutSlice && to->ty == TC_TY_Slice &&
+        is_type_eq(from->info.contained, to->info.contained)) {
+        return true;
+    }
+    if (from->ty == TC_TY_List &&
+        (to->ty == TC_TY_Slice || to->ty == TC_TY_MutSlice) &&
+        is_type_eq(from->info.contained, to->info.contained)) {
+        return true;
+    }
     return false;
 }
 
@@ -921,8 +935,9 @@ IR_temporal perf_autos(
 
 //     uint64_t current_temp = use_value(*intake, highest_temporal, temporals_map).val;
     const bool wants_auto_ref =
-        output_type_s.ty == TC_TY_Ref &&
+        (output_type_s.ty == TC_TY_Ref || output_type_s.ty == TC_TY_MutRef) &&
         intake_type_s.ty != TC_TY_Ref &&
+        intake_type_s.ty != TC_TY_MutRef &&
         is_type_eq(output_type_s.info.contained, &intake_type_s);
 
     uint64_t current_temp = wants_auto_ref
@@ -931,7 +946,15 @@ IR_temporal perf_autos(
 
 
     TC_typeid current_type = intake_type_s;
-    while (current_type.ty == TC_TY_Ref && !is_type_eq(&current_type, &output_type_s)) {
+    while ((current_type.ty == TC_TY_Ref || current_type.ty == TC_TY_MutRef || current_type.ty == TC_TY_Box) &&
+           !is_type_eq(&current_type, &output_type_s) &&
+           !(current_type.ty == TC_TY_Box &&
+             (output_type_s.ty == TC_TY_Ref || output_type_s.ty == TC_TY_MutRef) &&
+             is_type_eq(current_type.info.contained, output_type_s.info.contained)) &&
+           !(current_type.ty == TC_TY_MutRef && output_type_s.ty == TC_TY_Ref &&
+             is_type_eq(current_type.info.contained, output_type_s.info.contained)) &&
+           !(current_type.ty == TC_TY_Ref && output_type_s.ty == TC_TY_MutRef &&
+             is_type_eq(current_type.info.contained, output_type_s.info.contained))) {
         const uint64_t new_temporal = (*highest_temporal)++;
 
         const SizeAlign sa = calc_size_of(current_type.info.contained, nct, target_info);
@@ -960,11 +983,22 @@ IR_temporal perf_autos(
         };
     }
 
+    if (current_type.ty == TC_TY_Box &&
+        (output_type_s.ty == TC_TY_Ref || output_type_s.ty == TC_TY_MutRef) &&
+        is_type_eq(current_type.info.contained, output_type_s.info.contained)) {
+        return (IR_temporal){.val = current_temp};
+    }
+
     if (is_type_eq(&current_type, &output_type_s)) {
         return (IR_temporal){.val = current_temp};
     }
 
-    const TC_typeid target_base = (output_type_s.ty == TC_TY_Ref) ? (*output_type_s.info.contained) : output_type_s;
+    const TC_typeid target_base =
+        can_be_implicit_casted(&current_type, &output_type_s)
+            ? output_type_s
+            : ((output_type_s.ty == TC_TY_Ref || output_type_s.ty == TC_TY_MutRef)
+                ? (*output_type_s.info.contained)
+                : output_type_s);
 
     // Check standard widening OR constant narrowing
     bool can_widen = can_be_implicit_casted(&current_type, &target_base);
@@ -1049,7 +1083,8 @@ IR_temporal perf_autos(
     }
 
     // auto-ref
-    if (output_type_s.ty == TC_TY_Ref && is_type_eq(output_type_s.info.contained, &current_type)) {
+    if ((output_type_s.ty == TC_TY_Ref || output_type_s.ty == TC_TY_MutRef) &&
+        is_type_eq(output_type_s.info.contained, &current_type)) {
         if (!temporals_map->array[current_temp].is_addressable) {
             const SV msg = SV_from_str_len("cannot take reference of temporary value", 40);
             type_error(&source_info->source, &source_info->source_filename, value_token, &msg);

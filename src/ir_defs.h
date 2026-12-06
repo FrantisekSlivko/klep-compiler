@@ -67,8 +67,10 @@ typedef enum {
     IR_TY_Primitive,
     IR_TY_Named,
     IR_TY_Ref,
+    IR_TY_MutRef,
     IR_TY_Box,
     IR_TY_Slice,
+    IR_TY_MutSlice,
     IR_TY_Array,
     IR_TY_List,
     IR_TY_Generic,
@@ -105,9 +107,11 @@ typedef struct IR_typeuse {
             uint32_t array_const_size;
             TokenSpan name;
         } array;
+        /// used for `Ref<T>` and `MutRef<T>`
         struct { struct IR_typeuse* contained; TokenSpan name; } ref;
-        struct { struct IR_typeuse* contained; TokenSpan name; } box;
+        /// used for `Slice<T>` and `MutSlice<T>`
         struct { struct IR_typeuse* contained; TokenSpan name; } slice;
+        struct { struct IR_typeuse* contained; TokenSpan name; } box;
         struct { struct IR_typeuse* contained; TokenSpan name; } list;
         struct {
             IR_path path;

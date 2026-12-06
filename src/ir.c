@@ -33,6 +33,12 @@ void print_IR_typeuse(const IR_typeuse* restrict ty, const khash_t(sv_u64_map)* 
             printf(">");
             return;
         }
+        case IR_TY_MutRef: {
+            printf("MutRef<");
+            print_IR_typeuse(ty->info.ref.contained, identifier_map);
+            printf(">");
+            return;
+        }
         case IR_TY_Box: {
             printf("Box<");
             print_IR_typeuse(ty->info.box.contained, identifier_map);
@@ -41,6 +47,12 @@ void print_IR_typeuse(const IR_typeuse* restrict ty, const khash_t(sv_u64_map)* 
         }
         case IR_TY_Slice: {
             printf("Slice<");
+            print_IR_typeuse(ty->info.slice.contained, identifier_map);
+            printf(">");
+            return;
+        }
+        case IR_TY_MutSlice: {
+            printf("MutSlice<");
             print_IR_typeuse(ty->info.slice.contained, identifier_map);
             printf(">");
             return;
@@ -107,6 +119,11 @@ SV format_IR_typeuse_inner(const SV buffer, const IR_typeuse* restrict ty, const
             const SV v2 = format_IR_typeuse_inner(v1, ty->info.ref.contained, identifier_map);
             return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
         }
+        case IR_TY_MutRef: {
+            const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("MutRef<"));
+            const SV v2 = format_IR_typeuse_inner(v1, ty->info.ref.contained, identifier_map);
+            return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
+        }
         case IR_TY_Box: {
             const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("Box<"));
             const SV v2 = format_IR_typeuse_inner(v1, ty->info.box.contained, identifier_map);
@@ -114,6 +131,11 @@ SV format_IR_typeuse_inner(const SV buffer, const IR_typeuse* restrict ty, const
         }
         case IR_TY_Slice: {
             const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("Slice<"));
+            const SV v2 = format_IR_typeuse_inner(v1, ty->info.slice.contained, identifier_map);
+            return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
+        }
+        case IR_TY_MutSlice: {
+            const SV v1 = append_and_advance_buff(&buffer, MAKE_SV_LIT("MutSlice<"));
             const SV v2 = format_IR_typeuse_inner(v1, ty->info.slice.contained, identifier_map);
             return append_and_advance_buff(&v2, MAKE_SV_LIT(">"));
         }

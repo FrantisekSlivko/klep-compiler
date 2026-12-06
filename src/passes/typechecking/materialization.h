@@ -6,7 +6,7 @@
 #include "ir.h"
 #include "typecompletion.h"
 
-const IR_func* materialize_function(
+size_t materialize_function(
     const IR_generic_function* restrict gf,
     TC_typeid_LIST found_args_t,
     const TC_typeid* found_ret_t,

@@ -30,8 +30,10 @@
 - `Array<T, const N>` = stack array (eq. of C's `T[const N]`)
 - `List<T>` = dynamic heap based array
 - `Ref<T>` = reference (pointer under the hood)
+- `MutRef<T>` = mutable reference (pointer under the hood)
 - `Box<T>` = owned reference (pointer which owns the data, data strictly in heap)
 - `Slice<T>` = reference with list size (pointer+size, used to index without owning data)
+- `MutSlice<T>` = mutable reference with list size (pointer+size, used to index without owning data)
 
 
 ## type ownership model
@@ -43,12 +45,22 @@
 | `Array<T, const N>` | stack / inline      | move          | scope exit        |
 | `List<T>`           | heap                | unique, owned | scope exit (RAII) |
 | `Ref<T>`            | —                   | non-owning    | n/a               |
+| `MutRef<T>`         | —                   | non-owning    | n/a               |
 | `Box<T>`            | heap                | unique, owned | scope exit (RAII) |
 | `Slice<T>`          | fat ptr (ptr + len) | non-owning    | n/a               |
+| `MutSlice<T>`       | fat ptr (ptr + len) | non-owning    | n/a               |
 
 ## general Ref/Slice rule
-Any `Ref` or `Slice` is valid only within scope of referenced value.
-Special case is when a function returns a `Ref`, `Slice` or struct/enum containing such, then a bound function argument needs to be specified.
+A `Ref`, `MutRef`, `Slice`, or `MutSlice` (as well as any `struct` or `enum` containing one) is non-owning and is valid only within the scope of the referenced value — it must not outlive that value.
+When a function returns a `Ref`, `MutRef`, `Slice`, `MutSlice`, or a `struct`/`enum` containing one, a `bound` function parameter must be specified to tie the returned reference's lifetime to that argument's scope.
+
+
+## reference exclusivity
+
+Borrowing follows exclusive mutable borrowing rules (shared read-only access or exclusive mutable access at any given time):
+- **Shared (`Ref`, `Slice`)**: A value may be referenced by multiple `Ref` or `Slice` values simultaneously, provided no `MutRef` or `MutSlice` is currently referencing it.
+- **Exclusive (`MutRef`, `MutSlice`)**: A value may be referenced by at most one `MutRef` or `MutSlice` at a time, and cannot be simultaneously referenced by any `Ref` or `Slice`.
+
 
 ## auto-ref and auto-deref
 > applies in any expr

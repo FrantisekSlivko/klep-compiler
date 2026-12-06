@@ -148,6 +148,15 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
                 }
             };
         }
+        case IR_TY_MutRef: {
+            return (IR_typeuse) {
+                .tt_ty = IR_TY_MutRef,
+                .info.ref = {
+                    .contained = irt,
+                    .name = (TokenSpan){.sv=*name}
+                }
+            };
+        }
         case IR_TY_Box: {
             return (IR_typeuse) {
                 .tt_ty = IR_TY_Box,
@@ -160,6 +169,15 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
         case IR_TY_Slice: {
             return (IR_typeuse) {
                 .tt_ty = IR_TY_Slice,
+                .info.slice = {
+                    .contained = irt,
+                    .name = (TokenSpan){.sv=*name}
+                }
+            };
+        }
+        case IR_TY_MutSlice: {
+            return (IR_typeuse) {
+                .tt_ty = IR_TY_MutSlice,
                 .info.slice = {
                     .contained = irt,
                     .name = (TokenSpan){.sv=*name}
@@ -203,7 +221,7 @@ float64_t EX_token_to_float(const Parser* p, const Token t) {
 bool P_is_forbidden_type_name(Parser* restrict p, const Identifier name) {
 
     static bool UNINICIALIZED = true;
-    static Identifier FORBIDDEN[21];
+    static Identifier FORBIDDEN[23];
 
     if (UNINICIALIZED) {
         FORBIDDEN[0] = P_to_identifier(p, &MAKE_SV_LIT("Box"));
@@ -232,10 +250,13 @@ bool P_is_forbidden_type_name(Parser* restrict p, const Identifier name) {
 
         FORBIDDEN[20] = P_to_identifier(p, &MAKE_SV_LIT("String"));
 
+        FORBIDDEN[21] = P_to_identifier(p, &MAKE_SV_LIT("MutRef"));
+        FORBIDDEN[22] = P_to_identifier(p, &MAKE_SV_LIT("MutSlice"));
+
         UNINICIALIZED = false;
     }
 
-    for (size_t n = 0; n < 21; n++) {
+    for (size_t n = 0; n < 23; n++) {
         if (name == FORBIDDEN[n]) {
             return true;
         }
@@ -290,6 +311,10 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
 
     if (Token_cmp(name, "Ref")) {
         return P_get_typeuse_intern_single_generic(p, name, IR_TY_Ref, false);
+    }
+
+    if (Token_cmp(name, "MutRef")) {
+        return P_get_typeuse_intern_single_generic(p, name, IR_TY_MutRef, false);
     }
 
     if (Token_cmp(name, "Array")) {
@@ -348,6 +373,10 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
 
     if (Token_cmp(name, "Slice")) {
         return P_get_typeuse_intern_single_generic(p, name, IR_TY_Slice, false);
+    }
+
+    if (Token_cmp(name, "MutSlice")) {
+        return P_get_typeuse_intern_single_generic(p, name, IR_TY_MutSlice, false);
     }
 
     if (P_has_next(p) && Token_cmp(P_peek_token(p), "<")) {
@@ -1235,6 +1264,7 @@ void P_get_return_stmt(Parser* p) {
             for (size_t s = p->compilation_scope.len; s-- > 0;) {
                 const P_compilation_scope* sc = &p->compilation_scope.array[s];
                 for (size_t v = sc->variables.len; v-- > 0;) {
+                    if (sc->variables.array[v].is_pattern_binding) continue;
                     for (size_t b = 0; b < bindings->len; b++) {
                         if (
                             bindings->array[b].variable.identifier
@@ -1309,6 +1339,7 @@ void P_get_return_stmt(Parser* p) {
         for (size_t s = p->compilation_scope.len; s-- > 0;) {
             const P_compilation_scope* sc = &p->compilation_scope.array[s];
             for (size_t v = sc->variables.len; v-- > 0;) {
+                if (sc->variables.array[v].is_pattern_binding) continue;
                 for (size_t b = 0; b < bindings->len; b++) {
                     if (
                         bindings->array[b].variable.identifier
@@ -1976,6 +2007,7 @@ IR_temporal P_match_partial_case_eval(Parser* restrict p, const Pattern pat, con
                 P_variable_record_LIST* l = &p->compilation_scope.array[p->compilation_scope.len - 1].variables;
                 P_variable_record_LIST_push(l, (P_variable_record){
                                                 .name = pat.info.binding.name,
+                                                .is_pattern_binding = true,
                                             });
             }
             return (IR_temporal){0};
@@ -2195,6 +2227,10 @@ void P_get_match_stmt(Parser* p) {
 
         const size_t pre_branch_block = P_get_current_block_index(p);
 
+        P_compilation_scope_LIST_push(&p->compilation_scope, (P_compilation_scope){
+                                          .variables = P_variable_record_LIST_new(),
+                                      });
+
         const IR_temporal out = P_match_partial_case_eval(p, *pat, target.temp, target.span, match_kw,
                                                           &patches, arms.len);
 
@@ -2205,6 +2241,9 @@ void P_get_match_stmt(Parser* p) {
         const size_t start_block = P_get_current_block_index(p);
 
         P_get_code_section(p);
+
+        P_compilation_scope* arm_scope = P_compilation_scope_LIST_pop(&p->compilation_scope);
+        P_variable_record_LIST_free(&arm_scope->variables);
 
         const size_t arm_end_block = P_get_current_block_index(p);
         const bool terminated = P_block_is_terminated(p, arm_end_block);
@@ -2536,6 +2575,7 @@ void P_get_code_section(Parser* p) {
     } else {
         const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
         for (size_t v = pop->variables.len; v-- > 0;) {
+            if (pop->variables.array[v].is_pattern_binding) continue;
             for (size_t b = 0; b < bindings->len; b++) {
                 if (bindings->array[b].variable.identifier != pop->variables.array[v].name.identifier) continue;
 
@@ -3430,13 +3470,15 @@ Implement a local helper (inline in the loop) that compares two IR_typeuse struc
             }
             return true;
         }
-        case IR_TY_Ref: {
+        case IR_TY_Ref:
+        case IR_TY_MutRef: {
             return cmp_IR_typeuse_with_generic_positions(at->info.ref.contained, bt->info.ref.contained, am, bm);
         }
         case IR_TY_Box: {
             return cmp_IR_typeuse_with_generic_positions(at->info.box.contained, bt->info.box.contained, am, bm);
         }
-        case IR_TY_Slice: {
+        case IR_TY_Slice:
+        case IR_TY_MutSlice: {
             return cmp_IR_typeuse_with_generic_positions(at->info.slice.contained, bt->info.slice.contained, am, bm);
         }
         case IR_TY_List: {
