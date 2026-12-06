@@ -150,7 +150,11 @@ static ModulePathId register_module_path(
         .parsed = false,
         .source_loaded = false
     });
+
+#ifndef NDEBUG
     printf("[info] registered '"SV_format"' as module path\n", SV_v_args(canonical_path));
+#endif
+
     return new_id;
 }
 
@@ -251,7 +255,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         }
     }
     // All parsers are now available in `modules.array[0 .. modules.len - 1]` for building the global type table.
-    Parser main_p = modules.array[main_id].parser;
+    // Parser main_p = modules.array[main_id].parser;
 
     // for(size_t n = 0; n < main_p.type_table.imports.len; n++) {
     // }
@@ -259,31 +263,41 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     TC_TypeTable nct = close_type_table(&modules, global_compiler_state.identifier_map, &target_info);
 
 
+    if (compiler_args->emit_hir) {
+        printf("HIR EMISSION START\n");
+        for (size_t m = 0; m < modules.len; m++) {
+            const CompilationModule* cm = &modules.array[m];
+            printf("module %lu at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
+            for (size_t f = 0; f < cm->parser.functions.len; f++) {
+                const IR_func* fn = &cm->parser.functions.array[f];
+                printf("  function '"SV_format"' ("SV_format") {\n", SV_v_args(fn->fn_name.span.sv), SV_v_args(fn->raw_name));
 
+                if (fn->args.len > 0) {
+                    printf("    args: [\n");
+                    for (size_t a = 0; a < fn->args.len; a++) {
+                        const IR_typename_pair arg = fn->args.array[a];
+                        printf("      ");
+                        print_IR_typeuse(&arg.type, identifier_map);
+                        printf(" "SV_format, SV_v_args(arg.name.span.sv));
+                        if (a + 1 != fn->args.len) {
+                            printf(",");
+                        }
+                        printf("\n");
+                    }
+                    printf("    ]\n");
+                } else {
+                    printf("    args: []\n");
+                }
 
-    #ifndef NDEBUG
-        if (main_p.external_functions.len > 0) {
-            printf("EXTERNAL FUNCTIONS COUNT = %lu\n", main_p.external_functions.len);
-        }
+                printf("    blocks: [\n");
 
-        if (main_p.functions.len > 0) {
-            printf("FUNCTIONS:\n");
-            for (size_t f = 0; f < main_p.functions.len; f++) {
-                const SpannedIdentifier fn_name = main_p.functions.array[f].fn_name;
-
-                const SV real_fn_name = fn_name.span.sv; // SV_from_identifiermap_lookup(identifier_map, fn_name);
-
-                printf("  FUNC <"SV_format"> -> ", SV_v_args(real_fn_name));
-                print_IR_typeuse(&main_p.functions.array[f].fn_ret_t, identifier_map);
-                printf(" {\n");
-
-                for (size_t b = 0; b < main_p.functions.array[f].blocks.len; b++) {
-                    const IR_block* block = &main_p.functions.array[f].blocks.array[b];
-                    printf("    block %lu {\n", b);
-                    printf("      binds: { ");
+                for (size_t b = 0; b < fn->blocks.len; b++) {
+                    const IR_block* block = &fn->blocks.array[b];
+                    printf("      block %lu {\n", b);
+                    printf("        binds: { ");
                     for (size_t n = 0; n < block->bindings.len; n++) {
                         const IR_SSA_binding bind = block->bindings.array[n];
-                        const SV var = bind.variable.span.sv; // SV_from_identifiermap_lookup(identifier_map, bind.variable);
+                        const SV var = bind.variable.span.sv;
                         printf("'"SV_format"' %%%lu", SV_v_args(var), bind.bind.val);
                         if (n + 1 != block->bindings.len) {
                             printf(", ");
@@ -293,65 +307,112 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
 
                     for (size_t i = 0; i < block->instructions.len; i++) {
-                        printf("      ");
+                        printf("        ");
                         print_IR_instr(&block->instructions.array[i], identifier_map);
                         printf("\n");
                     }
-                    printf("    }\n");
                 }
+
+
+                printf("    ]\n");
                 printf("  }\n");
             }
         }
+        printf("HIR EMISSION END\n");
+    }
 
-        if (nct.structs.len > 0) {
-            printf("STRUCTS:\n");
-            for (size_t n=0; n<nct.structs.len; n++) {
-                TC_structdef sd = nct.structs.array[n];
-                TC_struct_layout sl = sd.layout;
-
-                SV name = sd.name.span.sv;
-                printf("  STRUCT '"SV_format"'{%lu}, align=%u, size=%u {\n", SV_v_args(name), n, sl.align, sl.size);
-                for (size_t k=0; k<sd.fields.len; k++) {
-                    uint32_t offset = sl.field_offsets == (void*)nullptr ? 0 : sl.field_offsets[k];
-                    TC_field f = sd.fields.array[k];
-
-                    SV f_name = f.name.span.sv;
-
-                    printf("    FIELD '"SV_format"', type='", SV_v_args(f_name));
-                    print_TC_typeid(&f.type, identifier_map, &nct);
-                    printf("', offset=%u\n", offset);
-                }
-                printf("  }\n");
-
-            }
-        }
-
-        if (nct.enums.len > 0) {
-            printf("ENUMS:\n");
-            for (size_t n=0; n<nct.enums.len; n++) {
-                TC_enumdef ed = nct.enums.array[n];
-                printf("  ENUM '"SV_format"'{%lu}, align=%u, size=%u {\n", SV_v_args(ed.name.span.sv), n, ed.align, ed.size);
-                for (size_t v=0; v<ed.variants.len; v++) {
-                    TC_enumdef_variant var = ed.variants.array[v];
-                    printf("    "SV_format, SV_v_args(var.name.span.sv));
-                    if (var.values_len > 0) {
-                        printf("(");
-                        for (size_t l=0; l<var.values_len; l++) {
-                            print_TC_typeid(&var.values[l], identifier_map, &nct);
-                            if (l+1 != var.values_len) {
-                                printf(", ");
-                            }
-                        }
-                        printf(")");
-                    }
-                    if (v + 1 != ed.variants.len)
-                        printf(",");
-                    printf("\n");
-                }
-                printf("  }\n");
-            }
-        }
-    #endif
+    //
+    // #ifndef NDEBUG
+    //     if (main_p.external_functions.len > 0) {
+    //         printf("EXTERNAL FUNCTIONS COUNT = %lu\n", main_p.external_functions.len);
+    //     }
+    //
+    //     if (main_p.functions.len > 0) {
+    //         printf("FUNCTIONS:\n");
+    //         for (size_t f = 0; f < main_p.functions.len; f++) {
+    //             const SpannedIdentifier fn_name = main_p.functions.array[f].fn_name;
+    //
+    //             const SV real_fn_name = fn_name.span.sv; // SV_from_identifiermap_lookup(identifier_map, fn_name);
+    //
+    //             printf("  FUNC <"SV_format"> -> ", SV_v_args(real_fn_name));
+    //             print_IR_typeuse(&main_p.functions.array[f].fn_ret_t, identifier_map);
+    //             printf(" {\n");
+    //
+    //             for (size_t b = 0; b < main_p.functions.array[f].blocks.len; b++) {
+    //                 const IR_block* block = &main_p.functions.array[f].blocks.array[b];
+    //                 printf("    block %lu {\n", b);
+    //                 printf("      binds: { ");
+    //                 for (size_t n = 0; n < block->bindings.len; n++) {
+    //                     const IR_SSA_binding bind = block->bindings.array[n];
+    //                     const SV var = bind.variable.span.sv; // SV_from_identifiermap_lookup(identifier_map, bind.variable);
+    //                     printf("'"SV_format"' %%%lu", SV_v_args(var), bind.bind.val);
+    //                     if (n + 1 != block->bindings.len) {
+    //                         printf(", ");
+    //                     }
+    //                 }
+    //                 printf(" }\n");
+    //
+    //
+    //                 for (size_t i = 0; i < block->instructions.len; i++) {
+    //                     printf("      ");
+    //                     print_IR_instr(&block->instructions.array[i], identifier_map);
+    //                     printf("\n");
+    //                 }
+    //                 printf("    }\n");
+    //             }
+    //             printf("  }\n");
+    //         }
+    //     }
+    //
+    //     if (nct.structs.len > 0) {
+    //         printf("STRUCTS:\n");
+    //         for (size_t n=0; n<nct.structs.len; n++) {
+    //             TC_structdef sd = nct.structs.array[n];
+    //             TC_struct_layout sl = sd.layout;
+    //
+    //             SV name = sd.name.span.sv;
+    //             printf("  STRUCT '"SV_format"'{%lu}, align=%u, size=%u {\n", SV_v_args(name), n, sl.align, sl.size);
+    //             for (size_t k=0; k<sd.fields.len; k++) {
+    //                 uint32_t offset = sl.field_offsets == (void*)nullptr ? 0 : sl.field_offsets[k];
+    //                 TC_field f = sd.fields.array[k];
+    //
+    //                 SV f_name = f.name.span.sv;
+    //
+    //                 printf("    FIELD '"SV_format"', type='", SV_v_args(f_name));
+    //                 print_TC_typeid(&f.type, identifier_map, &nct);
+    //                 printf("', offset=%u\n", offset);
+    //             }
+    //             printf("  }\n");
+    //
+    //         }
+    //     }
+    //
+    //     if (nct.enums.len > 0) {
+    //         printf("ENUMS:\n");
+    //         for (size_t n=0; n<nct.enums.len; n++) {
+    //             TC_enumdef ed = nct.enums.array[n];
+    //             printf("  ENUM '"SV_format"'{%lu}, align=%u, size=%u {\n", SV_v_args(ed.name.span.sv), n, ed.align, ed.size);
+    //             for (size_t v=0; v<ed.variants.len; v++) {
+    //                 TC_enumdef_variant var = ed.variants.array[v];
+    //                 printf("    "SV_format, SV_v_args(var.name.span.sv));
+    //                 if (var.values_len > 0) {
+    //                     printf("(");
+    //                     for (size_t l=0; l<var.values_len; l++) {
+    //                         print_TC_typeid(&var.values[l], identifier_map, &nct);
+    //                         if (l+1 != var.values_len) {
+    //                             printf(", ");
+    //                         }
+    //                     }
+    //                     printf(")");
+    //                 }
+    //                 if (v + 1 != ed.variants.len)
+    //                     printf(",");
+    //                 printf("\n");
+    //             }
+    //             printf("  }\n");
+    //         }
+    //     }
+    // #endif
 
 
     // add external fn's stubs for all parsed modules
@@ -395,6 +456,56 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             MIR_func_LIST_push(&mir_funcs, mir_func);
         }
     }
+
+
+    if (compiler_args->emit_mir) {
+        printf("MIR EMISSION START\n");
+        for (size_t m = 0; m < modules.len; m++) {
+            const CompilationModule* cm = &modules.array[m];
+            printf("module %lu at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
+            for (size_t f = 0; f < mir_funcs.len; f++) {
+                if (mir_funcs.array[f].module_id != m) continue;
+                const MIR_func* fn = &mir_funcs.array[f];
+                printf("  function '"SV_format"' ("SV_format") {\n", SV_v_args(fn->fn_name.span.sv), SV_v_args(fn->fn_raw_name));
+
+                if (fn->args.len > 0) {
+                    printf("    args: [\n");
+                    for (size_t a = 0; a < fn->args.len; a++) {
+                        printf("      ");
+                        print_TC_typeid(&fn->args.array[a], identifier_map, &nct);
+                        printf(" %%%lu", a);
+                        if (a + 1 != fn->args.len) {
+                            printf(",");
+                        }
+                        printf("\n");
+                    }
+                    printf("    ]\n");
+                } else {
+                    printf("    args: []\n");
+                }
+
+
+                for (size_t b = 0; b < fn->blocks.len; b++) {
+                    const MIR_block* block = &fn->blocks.array[b];
+                    printf("      block %lu {\n", b);
+
+                    for (size_t i = 0; i < block->instructions.len; i++) {
+                        printf("        ");
+                        print_MIR_instr(&block->instructions.array[i], identifier_map);
+                        printf("\n");
+                    }
+                }
+
+
+
+                printf("  }\n");
+            }
+        }
+        printf("MIR EMISSION END\n");
+    }
+
+
+
 
     FILE* qbe_in = backend_open(compiler_args);
     // if (compiler_args->emit_ssa_provided) {

@@ -2821,7 +2821,7 @@ void P_get_top_fn(Parser* p) {
                           .highest_temporal_number = p->temporal_fn_cnt,
                           .error_info_list = error_info_list
                       });
-    printf("[info] parsed function '"SV_format"'\n", SV_p_args(raw_fn_name));
+    // printf("[info] parsed function '"SV_format"'\n", SV_p_args(raw_fn_name));
 
 
     // cleanup
@@ -3694,8 +3694,7 @@ void P_get_top_generic_function(Parser* restrict p) {
         .generic_args = generic_args
     });
 
-    printf("[info] parsed generic function '"SV_format"'\n", SV_p_args(fn_name_raw));
-    // UNIMPLEMENTED()
+    // printf("[info] parsed generic function '"SV_format"'\n", SV_p_args(fn_name_raw));
 
 
     // cleanup

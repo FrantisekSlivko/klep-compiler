@@ -1,5 +1,246 @@
 #include "mir.h"
+#include <ctype.h>
 
 void mir_emit(MIR_instr_LIST* restrict mir_instr_list, const MIR_instr instr) {
     MIR_instr_LIST_push(mir_instr_list, instr);
+}
+
+
+
+void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)* restrict identifier_map) {
+    (void)identifier_map;
+    switch (instr->type) {
+        case MIR_TY__INVALID: {
+            printf("INVALID");
+            break;
+        }
+        case MIR_TY__ALLOC_STACK: {
+            printf("%%%lu = ALLOC_STACK", instr->info.alloc_stack.dest);
+            break;
+        }
+        case MIR_TY__ALLOC_HEAP: {
+            printf("%%%lu = ALLOC_HEAP", instr->info.alloc_heap.dest);
+            if (instr->info.alloc_heap.use_size_temp) {
+                printf(" (size=%%%lu)", instr->info.alloc_heap.size);
+            }
+            break;
+        }
+        case MIR_TY__CONST_INT: {
+            printf("%%%lu = CONST_INT %li", instr->info.const_int.dest, instr->info.const_int.val);
+            break;
+        }
+        case MIR_TY__CONST_FLOAT: {
+            printf("%%%lu = CONST_FLOAT %f", instr->info.const_float.dest, instr->info.const_float.val);
+            break;
+        }
+        case MIR_TY__LOAD_PTR_TO_CONST_STRING: {
+            printf("%%%lu = LOAD_PTR_TO_CONST_STRING \"", instr->info.load_ptr_const_string.dest);
+            const SV val = instr->info.load_ptr_const_string.str_val;
+            for (size_t i = 0; i < val.len; i++) {
+                unsigned char c = val.start[i];
+                if (c == '\n') printf("\\n");
+                else if (c == '\t') printf("\\t");
+                else if (c == '\r') printf("\\r");
+                else if (c == '\\') printf("\\\\");
+                else if (isprint(c)) putchar(c);
+                else printf("\\x%02X", c);
+            }
+            printf("\"");
+            break;
+        }
+        case MIR_TY__MOVE: {
+            printf("%%%lu = MOVE %%%lu", instr->info.move.dest, instr->info.move.src);
+            break;
+        }
+        case MIR_TY__LOAD: {
+            printf("%%%lu = LOAD %%%lu", instr->info.load.dest, instr->info.load.slot);
+            break;
+        }
+        case MIR_TY__STORE: {
+            printf("STORE INTO %%%lu VALUE %%%lu%s",
+                instr->info.store.ptr,
+                instr->info.store.val,
+                instr->info.store.is_val_stack ? " (STACK)" : "");
+            break;
+        }
+        case MIR_TY__READ_PTR: {
+            printf("%%%lu = READ_PTR %%%lu (offset=%lu, size=%lu)",
+                instr->info.read_ptr.dest,
+                instr->info.read_ptr.ptr,
+                instr->info.read_ptr.offset,
+                instr->info.read_ptr.read_size);
+            break;
+        }
+        case MIR_TY__REF_OF: {
+            printf("%%%lu = REF_OF %%%lu", instr->info.ref_of.dest, instr->info.ref_of.src);
+            break;
+        }
+        case MIR_TY__CALC_PTR: {
+            printf("%%%lu = CALC_PTR %%%lu + %lu",
+                instr->info.calc_ptr.dest,
+                instr->info.calc_ptr.base,
+                instr->info.calc_ptr.offset);
+            if (instr->info.calc_ptr.has_index) {
+                printf(" + %%%lu * %lu", instr->info.calc_ptr.index, instr->info.calc_ptr.scale);
+            }
+            break;
+        }
+        case MIR_TY__STRUCT_INIT: {
+            printf("%%%lu = STRUCT_INIT #%u {", instr->info.struct_init.dest, instr->info.struct_init.struct_type_id);
+            for (size_t i = 0; i < instr->info.struct_init.fields.len; i++) {
+                const MIR_struct_init_field f = instr->info.struct_init.fields.array[i];
+                printf(" .offset(%u) = %%%lu", f.offset, f.temp);
+                if (i + 1 != instr->info.struct_init.fields.len) {
+                    printf(",");
+                }
+            }
+            if (instr->info.struct_init.fields.len > 0) {
+                printf(" ");
+            }
+            printf("}");
+            break;
+        }
+        case MIR_TY__MAKE_ARRAY: {
+            printf("%%%lu = MAKE_ARRAY [", instr->info.make_array.dest);
+            for (size_t i = 0; i < instr->info.make_array.items.len; i++) {
+                printf("%%%lu", instr->info.make_array.items.array[i]);
+                if (i + 1 != instr->info.make_array.items.len) {
+                    printf(", ");
+                }
+            }
+            printf("]%s", instr->info.make_array.is_heap ? " (HEAP)" : "");
+            break;
+        }
+        case MIR_TY__MAKE_ENUM: {
+            printf("%%%lu = MAKE_ENUM #%u::variant#%lu ",
+                instr->info.make_enum.dest,
+                instr->info.make_enum.enum_type_id,
+                instr->info.make_enum.variant_idx);
+            if (instr->info.make_enum.args.len == 0) {
+                printf("()");
+                break;
+            }
+            printf("( ");
+            for (size_t i = 0; i < instr->info.make_enum.args.len; i++) {
+                printf("%%%lu", instr->info.make_enum.args.array[i]);
+                if (i + 1 != instr->info.make_enum.args.len) {
+                    printf(", ");
+                }
+            }
+            printf(" )");
+            break;
+        }
+        case MIR_TY__CAST: {
+            const char* kind = instr->info.cast.cast_kind == MIR_CAST_EXPLICIT ? "EXPLICIT" : "IMPLICIT";
+            printf("%%%lu = CAST(%%%lu) %s", instr->info.cast.dest, instr->info.cast.src, kind);
+            break;
+        }
+        case MIR_TY__OP_BINOP: {
+            const char* op_str = "UNKNOWN_BINOP";
+            switch (instr->info.binop.op) {
+                case MIR_BINOP_ADD: op_str = "ADD"; break;
+                case MIR_BINOP_SUB: op_str = "SUB"; break;
+                case MIR_BINOP_MUL: op_str = "MUL"; break;
+                case MIR_BINOP_DIV: op_str = "DIV"; break;
+                case MIR_BINOP_MOD: op_str = "MOD"; break;
+                case MIR_BINOP_POW: op_str = "POW"; break;
+                case MIR_BINOP_BIT_AND: op_str = "BIT_AND"; break;
+                case MIR_BINOP_BIT_OR: op_str = "BIT_OR"; break;
+                case MIR_BINOP_BIT_XOR: op_str = "BIT_XOR"; break;
+                case MIR_BINOP_SHL: op_str = "SHL"; break;
+                case MIR_BINOP_SHR: op_str = "SHR"; break;
+            }
+            printf("%%%lu = %s %%%lu, %%%lu",
+                instr->info.binop.dest,
+                op_str,
+                instr->info.binop.a,
+                instr->info.binop.b);
+            break;
+        }
+        case MIR_TY__OP_CMP: {
+            const char* cmp_str = "UNKNOWN_CMP";
+            switch (instr->info.cmp.cmp_kind) {
+                case MIR_CMP_EQ: cmp_str = "CMP_EQ"; break;
+                case MIR_CMP_NOT_EQ: cmp_str = "CMP_NOT_EQ"; break;
+                case MIR_CMP_LESS: cmp_str = "CMP_LESS"; break;
+                case MIR_CMP_LESS_EQ: cmp_str = "CMP_LESS_EQ"; break;
+                case MIR_CMP_GREATER: cmp_str = "CMP_GREATER"; break;
+                case MIR_CMP_GREATER_EQ: cmp_str = "CMP_GREATER_EQ"; break;
+            }
+            printf("%%%lu = %s %%%lu, %%%lu",
+                instr->info.cmp.dest,
+                cmp_str,
+                instr->info.cmp.a,
+                instr->info.cmp.b);
+            break;
+        }
+        case MIR_TY__BRANCH: {
+            printf("BR %%%lu, (TRUE)->BLOCK<%lu>, (FALSE)->BLOCK<%lu>",
+                instr->info.branch.cond,
+                instr->info.branch.branch_true,
+                instr->info.branch.branch_false);
+            break;
+        }
+        case MIR_TY__JUMP: {
+            printf("JUMP BLOCK<%lu>", instr->info.jump.target_block);
+            break;
+        }
+        case MIR_TY__CALL: {
+            if (instr->info.call.has_dest) {
+                printf("%%%lu = ", instr->info.call.dest);
+            }
+            const SV fn_name = instr->info.call.fn_name.span.sv.len > 0
+                ? instr->info.call.fn_name.span.sv
+                : instr->info.call.raw_name;
+            printf("CALL <"SV_format"> (", SV_v_args(fn_name));
+            for (size_t i = 0; i < instr->info.call.args.len; i++) {
+                printf("%%%lu", instr->info.call.args.array[i]);
+                if (i + 1 != instr->info.call.args.len) {
+                    printf(", ");
+                }
+            }
+            printf(")");
+            break;
+        }
+        case MIR_TY__INDIRECT_CALL: {
+            if (instr->info.indirect_call.has_dest) {
+                printf("%%%lu = ", instr->info.indirect_call.dest);
+            }
+            printf("INDIRECT_CALL %%%lu (", instr->info.indirect_call.fn_ptr);
+            for (size_t i = 0; i < instr->info.indirect_call.args.len; i++) {
+                printf("%%%lu", instr->info.indirect_call.args.array[i]);
+                if (i + 1 != instr->info.indirect_call.args.len) {
+                    printf(", ");
+                }
+            }
+            printf(")");
+            break;
+        }
+        case MIR_TY__RETURN: {
+            printf("RETURN %%%lu", instr->info.return_val.val);
+            break;
+        }
+        case MIR_TY__RETURN_VOID: {
+            printf("RETURN VOID");
+            break;
+        }
+        case MIR_TY__DROP: {
+            printf("DROP %%%lu%s",
+                instr->info.drop.dest,
+                instr->info.drop.drop_inside ? " (inside)" : "");
+            break;
+        }
+        case MIR_TY__PHI: {
+            printf("%%%lu = PHI { ", instr->info.phi.dest);
+            for (size_t i = 0; i < instr->info.phi.args.len; i++) {
+                const MIR_phi_arg arg = instr->info.phi.args.array[i];
+                printf("%%%lu BLOCK<%lu>", arg.temp, arg.block_id);
+                if (i + 1 != instr->info.phi.args.len) {
+                    printf(", ");
+                }
+            }
+            printf("}");
+            break;
+        }
+    }
 }

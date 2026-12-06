@@ -16,6 +16,9 @@ typedef struct {
     SV emit_asm_path;
     bool emit_asm_provided;
 
+    bool emit_hir;
+    bool emit_mir;
+
     SV qbe_bin;
     SV cc_bin;
     SV qbe_target;

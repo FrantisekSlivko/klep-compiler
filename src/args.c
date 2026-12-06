@@ -4,7 +4,7 @@
 #include <string.h>
 #include <stdint.h>
 
-static uint32_t COMPILER_VERSIONING[3] = {0,1,0};
+static const uint32_t COMPILER_VERSIONING[3] = {0,1,0};
 
 
 static const char* default_cc(void);
@@ -17,6 +17,8 @@ static void print_usage(const SV program_name) {
         "  -o <file>, --output=<file>  Set output file path (default: C compiler default)\n"
         "  --emit-ssa <path>           Emit QBE SSA IR to file (default: empty)\n"
         "  --emit-asm <path>           Emit assembly to file (default: empty)\n"
+        "  --emit-hir                  Dump HIR to stdout (compiler debug option)\n"
+        "  --emit-mir                  Dump MIR to stdout (compiler debug option)\n"
         "  --qbe-bin <path>            Set QBE binary path (default: qbe)\n"
         "  --cc-bin <path>             Set C compiler binary path (default: %s)\n"
         "  --qbe-target <target>       Set QBE target (default: platform default)\n"
@@ -133,6 +135,18 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
         // --emit-asm <path> / --emit-asm=<path>
         if (match_long_opt(args_list, &i, "--emit-asm", 10, program_name, &args.emit_asm_path)) {
             args.emit_asm_provided = true;
+            continue;
+        }
+
+        // --emit-hir
+        if (SV_pv_cmp_eq(&arg, "--emit-hir", 10)) {
+            args.emit_hir = true;
+            continue;
+        }
+
+        // --emit-mir
+        if (SV_pv_cmp_eq(&arg, "--emit-mir", 10)) {
+            args.emit_mir = true;
             continue;
         }
 

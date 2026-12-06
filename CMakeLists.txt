@@ -50,5 +50,5 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
     endif()
 endif()
 
-target_link_options(main PRIVATE $<$<CONFIG:Debug>:-fsanitize=address>)
-target_link_options(main PRIVATE $<$<CONFIG:Release>:-static>)
+target_link_options(main PRIVATE $<$<CONFIG:Debug>:-fsanitize=address,undefined>)
+# target_link_options(main PRIVATE $<$<CONFIG:Release>:-static>)

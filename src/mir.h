@@ -261,6 +261,7 @@ typedef struct {
     TC_typeid_LIST args;
     bool has_ret;
     TC_typeid ret_type;
+    ModulePathId module_id;
 } MIR_func;
 
 init_prefixed_list_type(MIR_func)
@@ -271,6 +272,8 @@ void mir_emit(
     MIR_instr_LIST* restrict mir_instr_list,
     MIR_instr instr
 );
+
+void print_MIR_instr(const MIR_instr* instr, const khash_t(sv_u64_map)* identifier_map);
 
 
 

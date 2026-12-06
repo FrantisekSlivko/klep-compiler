@@ -254,7 +254,7 @@ MIR_func lowering_and_emission_pass_over_fn(
     const ModulePathId current_module_id,
     const CompilationModule_LIST* restrict modules
 ) {
-    printf("LINEAR TYPECHECK AND LOWERING:\n");
+    // printf("LINEAR TYPECHECK AND LOWERING:\n");
 
 
     IR_rewrite_LIST rewrite_map = IR_rewrite_LIST_new_with_capacity(temporals_map->len);
@@ -3305,7 +3305,8 @@ MIR_func lowering_and_emission_pass_over_fn(
         .highest_temporal_number = highest_temporal,
         .temporals = mir_temporals,
         .has_ret = fn.fn_ret_t.tt_ty != IR_TY_Void,
-        .ret_type = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map, current_module_id, modules)
+        .ret_type = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map, current_module_id, modules),
+        .module_id = current_module_id
     };
 }
 

@@ -22,39 +22,39 @@ MIR_func TC_process_fn(
     if (fn.highest_temporal_number == 0) {
         return (MIR_func) {0};
     }
-    {
-        const SV fn_name = fn.fn_name.span.sv;
-        printf("TYPECHECKING FN '"SV_format"' {raw='"SV_format"'}\n", SV_v_args(fn_name), SV_v_args(fn.raw_name));
-    }
+    // {
+    //     const SV fn_name = fn.fn_name.span.sv;
+    //     printf("TYPECHECKING FN '"SV_format"' {raw='"SV_format"'}\n", SV_v_args(fn_name), SV_v_args(fn.raw_name));
+    // }
 
     TC_Entry_LIST temporals;
 
     type_inference_pass_over_fn(fn, identifier_map, functions, nct, target_info, source_info,
                                 &temporals, current_module_id, modules);
 
-    for (size_t t = 1; t < temporals.len; t++) {
-        const TC_Entry e = temporals.array[t];
-        if (!e.known_temporal) {
-            printf("  %%%lu UNKNOWN\n", t);
-            continue;
-        }
-        if (e.type.ty == TC_TY_Void) {
-            printf("ERROR: VOID TYPE %%%lu\n", t);
-            continue;
-        }
-        const SV e_t_sv = format_TC_typeid(&e.type, identifier_map, nct);
-        printf("   %%%lu = {"SV_format"}\n", t, SV_v_args(e_t_sv));
-    }
+    // for (size_t t = 1; t < temporals.len; t++) {
+    //     const TC_Entry e = temporals.array[t];
+    //     if (!e.known_temporal) {
+    //         printf("  %%%lu UNKNOWN\n", t);
+    //         continue;
+    //     }
+    //     if (e.type.ty == TC_TY_Void) {
+    //         printf("ERROR: VOID TYPE %%%lu\n", t);
+    //         continue;
+    //     }
+    //     const SV e_t_sv = format_TC_typeid(&e.type, identifier_map, nct);
+    //     printf("   %%%lu = {"SV_format"}\n", t, SV_v_args(e_t_sv));
+    // }
 
     /// determine if variable is no longer a pure temporal, but ALLOC->PTR
     IR_temporal_LIST promote_to_stack_temps = IR_temporal_LIST_new();
 
     variable_storage_promotion_pass(fn, identifier_map, temporals, &promote_to_stack_temps, nct, target_info);
 
-    printf("------- promote_to_stack_temps ---- \n");
-    for(size_t n = 0; n < promote_to_stack_temps.len; n++) {
-        printf("  %%%lu\n", promote_to_stack_temps.array[n].val);
-    }
+    // printf("------- promote_to_stack_temps ---- \n");
+    // for(size_t n = 0; n < promote_to_stack_temps.len; n++) {
+    //     printf("  %%%lu\n", promote_to_stack_temps.array[n].val);
+    // }
 
 
     const MIR_func mir_fn = lowering_and_emission_pass_over_fn(

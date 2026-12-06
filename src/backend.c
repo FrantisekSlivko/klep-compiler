@@ -29,7 +29,11 @@ static const char* wrap_for_shell(const char* cmd) {
 }
 
 FILE* open_pipe(const char* command) {
+
+#ifndef NDEBUG
     printf("[CMD] '%s'\n", command);
+#endif
+
     const char* cm = wrap_for_shell(command);
     return POPEN(cm, POPEN_MODE);
 }
@@ -39,7 +43,11 @@ void close_pipe(FILE* pipe) {
 }
 
 int run_command(const char* command) {
+
+#ifndef NDEBUG
     printf("[CMD] '%s'\n", command);
+#endif
+
     const char* cm = wrap_for_shell(command);
     return system(cm);
 }
