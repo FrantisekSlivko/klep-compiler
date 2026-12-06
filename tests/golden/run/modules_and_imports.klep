@@ -1,0 +1,22 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import deps::geo::shapes;
+import deps::math::{add, mul};
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Int main() {
+    deps::geo::shapes::Vec2 v1 = deps::geo::shapes::make_vec(3, 4);
+    deps::geo::shapes::Vec2 v2 = new deps::geo::shapes::Vec2 { x = 5, y = 6 };
+    print_int(add(v1.x, v2.y));
+    print_int(mul(v1.y, v2.x));
+    return 0;
+}

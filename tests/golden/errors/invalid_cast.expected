@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/invalid_cast.klep:4:27: type error: cannot cast Slice<Char> into Int32
+      Int32 x = cast<Int32>("hello");
+                            ^^^^^^^

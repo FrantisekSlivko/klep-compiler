@@ -1,0 +1,9 @@
+// TEST: error
+
+Int add(Int a, Int b) {
+    return a + b;
+}
+
+Int main() {
+    return add(1);
+}

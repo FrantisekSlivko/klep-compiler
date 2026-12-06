@@ -1,0 +1,37 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Int main() {
+    Int a = 10;
+    Int b = 3 + 4 * 2 - (1 - 5);
+    Int c = 0 - a;
+    Int d = 23 / 5;
+
+    Int acc = 10;
+    acc += 5;
+    acc -= 3;
+    acc *= 2;
+    acc /= 4;
+
+    Int8 small = -7;
+    Uint8 u = 200;
+    Int32 widened = cast<Int32>(u) + cast<Int32>(small);
+
+    print_int(a);
+    print_int(b);
+    print_int(c);
+    print_int(d);
+    print_int(acc);
+    print_int(widened);
+
+    return 0;
+}

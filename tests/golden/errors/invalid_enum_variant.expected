@@ -1,0 +1,5 @@
+
+<GOLDEN_DIR>/errors/invalid_enum_variant.klep:9:26: type error: unknown enum variant
+      Color c = new Color::Blue;
+                           ^^^^
+hint: Color has variants: Red, Green

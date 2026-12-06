@@ -783,10 +783,11 @@ MIR_func lowering_and_emission_pass_over_fn(
                             // to the caller-provided stack buffer / aggregate or a Ref<T>;
                             // do not overwrite it with an uninitialized MIR_TY__ALLOC_STACK.
                             if (t.ty == TC_TY_Ref || t.ty == TC_TY_MutRef) {
-                                for (size_t n = 0; n < promoted_temps.len; n++) {
+                                for (size_t n = 0; n < promoted_temps.len; ) {
                                     if (promoted_temps.array[n].val == instr.info.var_decl.dest.val) {
                                         promoted_temps.array[n] = promoted_temps.array[--promoted_temps.len];
-                                        break;
+                                    } else {
+                                        n++;
                                     }
                                 }
                             }
@@ -2008,18 +2009,60 @@ MIR_func lowering_and_emission_pass_over_fn(
                 //     break;
                 // }
                 case IR_INST_TY__INDEX_PTR: {
-                    // 1. Auto-deref the container being indexed (List<T>, Slice<T>, or Array<T, N>)
+                    // 1. Unwrap the container being indexed (List<T>, Slice<T>, or Array<T, N>)
+                    //    without copying aggregate Array/List/Slice values into temporaries.
                     const TC_typeid source_list_ty = temporals_map->array[instr.info.index_ptr.array_ptr.val].type;
-                    const IR_temporal_and_TC_type list = perf_auto_deref(
-                        &source_list_ty,
-                        &instr.info.index_ptr.array_ptr,
+                    TC_typeid cur_ty = TC_typeid_deep_copy(&source_list_ty);
+                    uint64_t cur_temp = use_value(
+                        instr.info.index_ptr.array_ptr,
                         &highest_temporal,
                         temporals_map,
                         &promoted_temps,
                         nct,
                         target_info,
                         &mir_instrs
-                    );
+                    ).val;
+                    while (cur_ty.ty == TC_TY_Ref || cur_ty.ty == TC_TY_MutRef || cur_ty.ty == TC_TY_Box) {
+                        const TC_typeid* inner = cur_ty.info.contained;
+                        if (inner->ty == TC_TY_Array || inner->ty == TC_TY_List || inner->ty == TC_TY_Slice || inner->ty == TC_TY_MutSlice) {
+                            cur_ty = TC_typeid_deep_copy(inner);
+                            break;
+                        }
+                        if (inner->ty == TC_TY_Ref || inner->ty == TC_TY_MutRef || inner->ty == TC_TY_Box) {
+                            const uint64_t new_temporal = highest_temporal++;
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__READ_PTR,
+                                .info.read_ptr = {
+                                    .dest = new_temporal,
+                                    .ptr = cur_temp,
+                                    .offset = 0,
+                                    .read_size = target_info->ptr_size,
+                                    .value_type = TC_typeid_deep_copy(inner)
+                                }
+                            });
+                            cur_temp = new_temporal;
+                            cur_ty = TC_typeid_deep_copy(inner);
+                            if (new_temporal + 1 > temporals_map->cap) {
+                                TC_Entry_LIST_inflate(temporals_map, new_temporal + 5);
+                            }
+                            while (temporals_map->len <= new_temporal) {
+                                TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+                            }
+                            temporals_map->array[new_temporal] = (TC_Entry){
+                                .type = cur_ty,
+                                .known_temporal = true,
+                                .is_value_known = false,
+                                .is_addressable = false,
+                            };
+                        } else {
+                            cur_ty = TC_typeid_deep_copy(inner);
+                            break;
+                        }
+                    }
+                    const IR_temporal_and_TC_type list = {
+                        .temporal = (IR_temporal){.val = cur_temp},
+                        .type = cur_ty,
+                    };
                     const SV list_ty_sv = format_TC_typeid(&list.type, identifier_map, nct);
                     // 2. Extract the inner element type
                     // TODO: assert array/list size check
@@ -2245,14 +2288,33 @@ MIR_func lowering_and_emission_pass_over_fn(
                     uint64_t variant_n;
                     bool variant_n_found = false;
                     for (uint64_t v = 0; v < edef.variants.len; v++) {
-                        if (edef.variants.array[v].name.identifier == instr.info.make_enum.variant) {
+                        if (edef.variants.array[v].name.identifier == instr.info.make_enum.variant.identifier) {
                             variant_n = v;
                             variant_n_found = true;
                             break;
                         }
                     }
-                    if (!variant_n_found)
-                        INTERNAL_ERROR()
+                    if (!variant_n_found) {
+                        const SV msg = SV_from_str("unknown enum variant");
+                        type_error(&source_info->source, &source_info->source_filename, &instr.info.make_enum.variant.span.sv, &msg);
+                        size_t total_size = 0;
+                        for (uint64_t v = 0; v < edef.variants.len; v++) {
+                            total_size += 10 + edef.variants.array[v].name.span.sv.len;
+                        }
+                        total_size += 50;
+                        char* h_msg = malloc(sizeof(char)*total_size);
+                        int len = snprintf(h_msg, total_size, ""C_BOLD""SV_format""C_RESET" has variants: ", SV_v_args(edef.name.span.sv));
+                        for (uint64_t v = 0; v < edef.variants.len; v++) {
+                            if (v + 1 != edef.variants.len) {
+                                len += snprintf(&h_msg[len], total_size-len, ""SV_format", ", SV_v_args(edef.variants.array[v].name.span.sv));
+                            } else {
+                                len += snprintf(&h_msg[len], total_size-len, ""SV_format"", SV_v_args(edef.variants.array[v].name.span.sv));
+                            }
+                        }
+                        const SV hf_msg = SV_from_str_len(h_msg, len);
+                        hint_standalone(&hf_msg);
+                        exit(1);
+                    }
 
                     IR_temporal_LIST args = IR_temporal_LIST_new_with_capacity(edef.variants.array[variant_n].values_len);
                     for (size_t n = 0; n < edef.variants.array[variant_n].values_len; n++) {

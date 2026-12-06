@@ -1,0 +1,59 @@
+type :t0 = align 8 { b 16 }
+
+export function w $main() {
+@block_0
+  %v3 =l alloc8 16
+  %v4 =l alloc8 16
+  %v1 =w copy 3
+  %v2 =l copy 9
+  %si3off0 =l add %v3, 0
+  storew %v1, %si3off0
+  %si3off1 =l add %v3, 8
+  storel %v2, %si3off1
+  blit %v3, %v4, 16
+  %v5 =l copy %v4
+  %v19 =w loadsw %v5
+  %v6 =w copy %v19
+  %v7 =l add %v4, 8
+  %v20 =l loadl %v7
+  %v8 =l copy %v20
+  %v9 =w copy 7
+  %v10 =w call $FN_GT_2___max_val (w  %v6, w  %v9)
+  %v11 =w copy %v10
+  %v12 =w copy 4
+  %v13 =l extsw %v12
+  %v14 =l call $FN_GT_1___max_val (l  %v8, l  %v13)
+  %v15 =l copy %v14
+  %v16 =w copy %v15
+  %v17 =w add %v11, %v16
+  %v18 =w copy %v17
+  ret %v18
+}
+
+
+function l $FN_GT_1___max_val(l %v1, l %v2) {
+@block_0
+  %v3 =w csgtl %v1, %v2
+  jnz %v3, @block_1, @block_2
+@block_1
+  %v4 =l copy %v1
+  ret %v4
+@block_2
+  %v5 =l copy %v2
+  ret %v5
+}
+
+
+function w $FN_GT_2___max_val(w %v1, w %v2) {
+@block_0
+  %v3 =w csgtw %v1, %v2
+  jnz %v3, @block_1, @block_2
+@block_1
+  %v4 =w copy %v1
+  ret %v4
+@block_2
+  %v5 =w copy %v2
+  ret %v5
+}
+
+

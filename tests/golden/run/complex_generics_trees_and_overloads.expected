@@ -1,0 +1,10 @@
+depth: 3
+sum_all: 58
+sum_even: 40
+sum_above7: 45
+box_score: 50
+ref_score: 14
+pipe_acc: 123
+out_sum: 34
+bucket_sum: 13
+pair_total: 166

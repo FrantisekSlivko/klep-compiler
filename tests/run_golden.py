@@ -1,0 +1,227 @@
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
+DIRECTIVE_TEST_RE = re.compile(r"^//\s*TEST:\s*(\S+)\s*$")
+DIRECTIVE_EXIT_RE = re.compile(r"^//\s*EXPECT_EXIT:\s*(-?\d+)\s*$")
+
+VALID_MODES = {"run", "hir", "mir", "ssa", "error"}
+DIR_TO_MODE = {
+    "hir": "hir",
+    "mir": "mir",
+    "ssa": "ssa",
+    "errors": "error",
+    "error": "error",
+    "run": "run",
+}
+
+
+def parse_directives(input_path: Path) -> tuple[str, int]:
+    mode = None
+    expect_exit = 0
+
+    for line in input_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if not stripped.startswith("//"):
+            break
+
+        m_test = DIRECTIVE_TEST_RE.match(stripped)
+        if m_test:
+            mode = m_test.group(1).lower()
+            continue
+
+        m_exit = DIRECTIVE_EXIT_RE.match(stripped)
+        if m_exit:
+            expect_exit = int(m_exit.group(1))
+            continue
+
+    if mode is None:
+        parent_name = input_path.resolve().parent.name.lower()
+        mode = DIR_TO_MODE.get(parent_name, "run")
+
+    if mode not in VALID_MODES:
+        print(f"Invalid TEST mode '{mode}' in {input_path}", file=sys.stderr)
+        sys.exit(1)
+
+    return mode, expect_exit
+
+
+def normalize_output(text: str, golden_dir: Path) -> str:
+    text = text.replace("\r\n", "\n")
+    text = ANSI_ESCAPE_RE.sub("", text)
+    golden_resolved = str(golden_dir.resolve())
+    golden_real = os.path.realpath(golden_resolved)
+    for prefix in dict.fromkeys([golden_resolved, golden_real, str(golden_dir)]):
+        text = text.replace(prefix, "<GOLDEN_DIR>")
+    return text
+
+
+def extract_ir_block(stdout: str, mode: str) -> str | None:
+    tag = mode.upper()
+    start_marker = f"{tag} EMISSION START"
+    end_marker = f"{tag} EMISSION END"
+
+    lines = stdout.replace("\r\n", "\n").splitlines(keepends=True)
+    capturing = False
+    captured: list[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not capturing:
+            if stripped == start_marker:
+                capturing = True
+            continue
+        if stripped == end_marker:
+            return "".join(captured)
+        captured.append(line)
+
+    return None
+
+
+def compiler_env() -> dict[str, str]:
+    env = os.environ.copy()
+    asan_opts = env.get("ASAN_OPTIONS", "")
+    if "detect_leaks" not in asan_opts:
+        env["ASAN_OPTIONS"] = f"{asan_opts}:detect_leaks=0" if asan_opts else "detect_leaks=0"
+    return env
+
+
+def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golden_dir: Path) -> str:
+    abs_compiler = str(Path(compiler).resolve())
+    abs_input = str(input_path.resolve())
+    env = compiler_env()
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        bin_path = tmp / "test_bin"
+
+        if mode == "run":
+            compile_res = subprocess.run(
+                [abs_compiler, "-o", str(bin_path), abs_input],
+                cwd=tmpdir,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            if compile_res.returncode != 0:
+                print("Compiler exited with error:")
+                print(compile_res.stderr or compile_res.stdout)
+                sys.exit(1)
+
+            exec_res = subprocess.run(
+                [str(bin_path)],
+                cwd=tmpdir,
+                capture_output=True,
+                text=True,
+            )
+            if exec_res.returncode != expect_exit:
+                print(f"Program exited with code {exec_res.returncode}, expected {expect_exit}:")
+                if exec_res.stdout:
+                    print("----- stdout -----")
+                    print(exec_res.stdout)
+                if exec_res.stderr:
+                    print("----- stderr -----")
+                    print(exec_res.stderr)
+                sys.exit(1)
+
+            return normalize_output(exec_res.stdout, golden_dir)
+
+        if mode in ("hir", "mir"):
+            compile_res = subprocess.run(
+                [abs_compiler, f"--emit-{mode}", "-o", str(bin_path), abs_input],
+                cwd=tmpdir,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            if compile_res.returncode != 0:
+                print("Compiler exited with error:")
+                print(compile_res.stderr or compile_res.stdout)
+                sys.exit(1)
+
+            extracted = extract_ir_block(compile_res.stdout, mode)
+            if extracted is None:
+                print(f"Could not find {mode.upper()} EMISSION START/END block in compiler output.")
+                sys.exit(1)
+            return normalize_output(extracted, golden_dir)
+
+        if mode == "ssa":
+            ssa_path = tmp / "out.ssa"
+            compile_res = subprocess.run(
+                [abs_compiler, "--emit-ssa", str(ssa_path), "-o", str(bin_path), abs_input],
+                cwd=tmpdir,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            if compile_res.returncode != 0:
+                print("Compiler exited with error:")
+                print(compile_res.stderr or compile_res.stdout)
+                sys.exit(1)
+            if not ssa_path.exists():
+                print("Compiler did not emit SSA file.")
+                sys.exit(1)
+            return normalize_output(ssa_path.read_text(encoding="utf-8"), golden_dir)
+
+        if mode == "error":
+            compile_res = subprocess.run(
+                [abs_compiler, "-o", str(bin_path), abs_input],
+                cwd=tmpdir,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            if compile_res.returncode == 0:
+                print("Expected compilation to fail, but it succeeded.")
+                sys.exit(1)
+            return normalize_output(compile_res.stderr, golden_dir)
+
+    raise AssertionError(f"Unhandled mode: {mode}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--compiler", required=True)
+    parser.add_argument("--input", required=True)
+    parser.add_argument("--expected", required=True)
+    parser.add_argument("--update", action="store_true")
+    args = parser.parse_args()
+
+    input_path = Path(args.input)
+    expected_path = Path(args.expected)
+    golden_dir = Path(__file__).resolve().parent / "golden"
+
+    mode, expect_exit = parse_directives(input_path)
+    actual = run_test(args.compiler, input_path, mode, expect_exit, golden_dir)
+
+    if args.update:
+        expected_path.parent.mkdir(parents=True, exist_ok=True)
+        expected_path.write_text(actual, encoding="utf-8")
+        print(f"UPDATED: {args.input}")
+        sys.exit(0)
+
+    if not expected_path.exists():
+        print(f"FAILED: {args.input} (missing expected file: {expected_path})")
+        sys.exit(1)
+
+    expected = expected_path.read_text(encoding="utf-8")
+    if actual != expected:
+        print(f"FAILED: {args.input}")
+        print("----- Expected -----")
+        print(expected, end="" if expected.endswith("\n") else "\n")
+        print("----- Actual -----")
+        print(actual, end="" if actual.endswith("\n") else "\n")
+        sys.exit(1)
+
+    print(f"PASSED: {args.input}")
+
+
+if __name__ == "__main__":
+    main()

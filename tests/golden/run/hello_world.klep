@@ -1,0 +1,15 @@
+// TEST: run
+
+Int main() {
+    Slice<Char> str = "Hello World!\n";
+    Uint c_index = 0;
+    while c_index < str.len {
+        putc(str[c_index]);
+        c_index += 1;
+    }
+    return 0;
+}
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);

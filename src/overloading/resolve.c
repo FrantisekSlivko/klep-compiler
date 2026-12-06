@@ -77,6 +77,7 @@ static OverloadMatchRank score_argument_compatibility(
         return OVERLOAD_MATCH_EXACT;
     }
     // auto-deref
+    bool did_deref = false;
     TC_typeid unwrapped_arg_t = *arg_t;
     while ((unwrapped_arg_t.ty == TC_TY_Ref || unwrapped_arg_t.ty == TC_TY_MutRef || unwrapped_arg_t.ty == TC_TY_Box) &&
            !is_type_eq(&unwrapped_arg_t, param_t)) {
@@ -96,9 +97,10 @@ static OverloadMatchRank score_argument_compatibility(
             return OVERLOAD_MATCH_INCOMPATIBLE;
         }
         unwrapped_arg_t = *unwrapped_arg_t.info.contained;
+        did_deref = true;
     }
     if (is_type_eq(&unwrapped_arg_t, param_t)) {
-        return OVERLOAD_MATCH_EXACT;
+        return did_deref ? OVERLOAD_MATCH_AUTO_DEREF : OVERLOAD_MATCH_EXACT;
     }
     // only exact match or auto-ref addressable values
     if (param_t->ty == TC_TY_Ref || param_t->ty == TC_TY_MutRef) {
@@ -110,10 +112,10 @@ static OverloadMatchRank score_argument_compatibility(
     }
     // widening and constant narrowing
     if (can_be_implicit_casted(&unwrapped_arg_t, param_t)) {
-        return OVERLOAD_MATCH_WIDENING;
+        return did_deref ? OVERLOAD_MATCH_AUTO_DEREF_CONVERT : OVERLOAD_MATCH_WIDENING;
     }
     if (can_const_narrow(arg_temp.val, param_t, temporals_map, temporals_map_values)) {
-        return OVERLOAD_MATCH_CONST_NARROW;
+        return did_deref ? OVERLOAD_MATCH_AUTO_DEREF_CONVERT : OVERLOAD_MATCH_CONST_NARROW;
     }
     return OVERLOAD_MATCH_INCOMPATIBLE;
 }
@@ -131,6 +133,12 @@ static size_t rank_to_penalty(const OverloadMatchRank rank) {
         }
         case OVERLOAD_MATCH_AUTO_REF: {
             return 3;
+        }
+        case OVERLOAD_MATCH_AUTO_DEREF: {
+            return 4;
+        }
+        case OVERLOAD_MATCH_AUTO_DEREF_CONVERT: {
+            return 5;
         }
         case OVERLOAD_MATCH_INCOMPATIBLE: {
             return SIZE_MAX;
@@ -395,6 +403,7 @@ OverloadResolutionResult resolve_function_overload_concreate(
             .status = OVERLOAD_RESULT_SUCCESS,
             .resolved_fn = viable[0].fn,
             .resolved_fn_idx = viable[0].fn_index,
+            .best_penalty = viable[0].total_penalty,
             .candidates = NULL,
             .candidates_count = 0
         };
@@ -441,6 +450,7 @@ OverloadResolutionResult resolve_function_overload_concreate(
         .status = OVERLOAD_RESULT_SUCCESS,
         .resolved_fn = dominates_all->fn,
         .resolved_fn_idx = dominates_all->fn_index,
+        .best_penalty = dominates_all->total_penalty,
         .candidates = NULL,
         .candidates_count = 0
     };
@@ -523,7 +533,7 @@ OverloadResolutionResult resolve_function_overload(
         modules
     );
 
-    if (concreate_result.status == OVERLOAD_RESULT_SUCCESS) {
+    if (concreate_result.status == OVERLOAD_RESULT_SUCCESS && concreate_result.best_penalty == 0) {
         return concreate_result;
     }
 
@@ -616,6 +626,10 @@ OverloadResolutionResult resolve_function_overload(
     ModulePathId_LIST_free(&candidate_modules);
 
     if (has_best_bound) {
+        const size_t generic_penalty = best_auto_refs * rank_to_penalty(OVERLOAD_MATCH_AUTO_REF);
+        if (concreate_result.status == OVERLOAD_RESULT_SUCCESS && generic_penalty >= concreate_result.best_penalty) {
+            return concreate_result;
+        }
         const TC_typeid found_ret_t = temporals_map->array[raw_return_v.val].type;
         const CompilationModule* best_mod = find_module_by_id(modules, best_found_fn->fn.module_id);
         const SourceInfo* best_source_info = (best_mod != NULL) ? &best_mod->source_info : source_info;
@@ -624,6 +638,7 @@ OverloadResolutionResult resolve_function_overload(
             .status = OVERLOAD_RESULT_SUCCESS,
             .resolved_fn = &nct->functions.array[out_fn_idx],
             .resolved_fn_idx = out_fn_idx,
+            .best_penalty = generic_penalty,
             .candidates = NULL,
             .candidates_count = 0
         };

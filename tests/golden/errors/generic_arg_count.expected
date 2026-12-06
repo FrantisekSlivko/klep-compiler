@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/generic_arg_count.klep:9:5: error: for generic expected 2 args, but got 1
+      Pair<Int32> p = new Pair { first = 1, second = 2 };
+      ^^^^

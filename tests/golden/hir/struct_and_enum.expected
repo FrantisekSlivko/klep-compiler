@@ -1,0 +1,129 @@
+module 0 at '<GOLDEN_DIR>/hir/struct_and_enum.klep':
+  function 'double_val' (FN__M0_O0__double_val) {
+    args: [
+      Int32 v
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'v' %1 }
+        VAR_DECL $v %1 {Int32}
+        %2 = CONST_INT 2
+        %3 = MUL %1, %2
+        %4 = MOVE %3
+        DROP $v %1 'Int32'
+        RETURN %4
+    ]
+  }
+  function 'sum_vec' (FN__M0_O0__sum_vec) {
+    args: [
+      Vec2 v
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'v' %1 }
+        VAR_DECL $v %1 {Vec2}
+        %2 = GET_FIELD_PTR %1, '.x'
+        %3 = GET_FIELD_PTR %1, '.y'
+        %4 = ADD %2, %3
+        %5 = MOVE %4
+        DROP $v %1 'Vec2'
+        RETURN %5
+    ]
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: { 's1' %3, 's2' %8, 'out' %10 }
+        %1 = CONST_INT 5
+        %2 = MAKE_ENUM 'Shape'::'Circle' ( %1 )
+        VAR_DECL $s1 %3 {Shape}
+        %3 = MOVE %2
+        %4 = CONST_INT 3
+        %5 = CONST_INT 4
+        %6 = MAKE_STRUCT 'Vec2' {'.x' = %4, '.y' = %5}
+        %7 = MAKE_ENUM 'Shape'::'Rect' ( %6 )
+        VAR_DECL $s2 %8 {Shape}
+        %8 = MOVE %7
+        %9 = CONST_INT 0
+        VAR_DECL $out %10 {Int32}
+        %10 = MOVE %9
+        %11 = REF_OF %3
+        META: MATCH: TARGET %11
+        %13 = ENUM_VARIANT_NUMBER of enum %11
+        %14 = ENUM_VARIANT_NUMBER of 'Shape'::'Circle'
+        %15 = CMP_EQ %13, %14
+        BR %15, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<3>
+      block 1 {
+        binds: { 's1' %3, 's2' %8, 'out' %10, 'r' %16 }
+        %16 = ENUM_GET_FIELD_PTR from %11 as Shape::Circle 0-nth value
+        JUMP BLOCK<2>
+      block 2 {
+        binds: { 's1' %3, 's2' %8, 'out' %19, 'r' %16 }
+        %17 = CALL <double_val> (%16)
+        %18 = ADD %10, %17
+        %19 = ASSIGN .old=%10, .new=%18
+        JUMP BLOCK<6>
+      block 3 {
+        binds: { 's1' %3, 's2' %8, 'out' %10 }
+        %21 = ENUM_VARIANT_NUMBER of enum %11
+        %22 = ENUM_VARIANT_NUMBER of 'Shape'::'Rect'
+        %23 = CMP_EQ %21, %22
+        BR %23, (TRUE)->BLOCK<4>, (FALSE)->BLOCK<6>
+      block 4 {
+        binds: { 's1' %3, 's2' %8, 'out' %10, 'v' %24 }
+        %24 = ENUM_GET_FIELD_PTR from %11 as Shape::Rect 0-nth value
+        JUMP BLOCK<5>
+      block 5 {
+        binds: { 's1' %3, 's2' %8, 'out' %27, 'v' %24 }
+        %25 = CALL <sum_vec> (%24)
+        %26 = ADD %10, %25
+        %27 = ASSIGN .old=%10, .new=%26
+        JUMP BLOCK<6>
+      block 6 {
+        binds: { 's1' %3, 's2' %8, 'out' %28 }
+        %28 = PHI { %19 BLOCK<2>, %27 BLOCK<5>, %10 BLOCK<3>}
+        META: MATCH (%11) { ...patterns }
+        %29 = REF_OF %8
+        META: MATCH: TARGET %29
+        %31 = ENUM_VARIANT_NUMBER of enum %29
+        %32 = ENUM_VARIANT_NUMBER of 'Shape'::'Circle'
+        %33 = CMP_EQ %31, %32
+        BR %33, (TRUE)->BLOCK<7>, (FALSE)->BLOCK<9>
+      block 7 {
+        binds: { 's1' %3, 's2' %8, 'out' %28, 'r' %34 }
+        %34 = ENUM_GET_FIELD_PTR from %29 as Shape::Circle 0-nth value
+        JUMP BLOCK<8>
+      block 8 {
+        binds: { 's1' %3, 's2' %8, 'out' %37, 'r' %34 }
+        %35 = CALL <double_val> (%34)
+        %36 = ADD %28, %35
+        %37 = ASSIGN .old=%28, .new=%36
+        JUMP BLOCK<12>
+      block 9 {
+        binds: { 's1' %3, 's2' %8, 'out' %28 }
+        %39 = ENUM_VARIANT_NUMBER of enum %29
+        %40 = ENUM_VARIANT_NUMBER of 'Shape'::'Rect'
+        %41 = CMP_EQ %39, %40
+        BR %41, (TRUE)->BLOCK<10>, (FALSE)->BLOCK<12>
+      block 10 {
+        binds: { 's1' %3, 's2' %8, 'out' %28, 'v' %42 }
+        %42 = ENUM_GET_FIELD_PTR from %29 as Shape::Rect 0-nth value
+        JUMP BLOCK<11>
+      block 11 {
+        binds: { 's1' %3, 's2' %8, 'out' %45, 'v' %42 }
+        %43 = CALL <sum_vec> (%42)
+        %44 = ADD %28, %43
+        %45 = ASSIGN .old=%28, .new=%44
+        JUMP BLOCK<12>
+      block 12 {
+        binds: { 's1' %3, 's2' %8, 'out' %46 }
+        %46 = PHI { %37 BLOCK<8>, %45 BLOCK<11>, %28 BLOCK<9>}
+        META: MATCH (%29) { ...patterns }
+        %47 = MOVE %46
+        DROP $out %46 'Int32'
+        DROP $s2 %8 'Shape'
+        DROP $s1 %3 'Shape'
+        RETURN %47
+    ]
+  }

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/wrong_arg_count.klep:8:12: type error: no overload of function 'add' takes 1 arguments
+      return add(1);
+             ^^^

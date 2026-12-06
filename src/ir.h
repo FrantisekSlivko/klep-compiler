@@ -414,7 +414,7 @@ typedef struct {
         struct {
             IR_temporal dest;
             IR_typeuse* type;
-            Identifier variant;
+            SpannedIdentifier variant;
             IR_temporal_LIST* args;
         } make_enum;
         struct {

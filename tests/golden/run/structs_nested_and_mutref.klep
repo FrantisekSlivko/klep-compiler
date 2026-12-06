@@ -1,0 +1,92 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+struct Point {
+    Int32 x;
+    Int32 y;
+}
+
+struct Segment {
+    Point start;
+    Point end;
+}
+
+struct Stats {
+    Array<Int32, 3> values;
+    Int32 count;
+}
+
+generic enum Option<T> {
+    None,
+    Some(T)
+}
+
+struct ChainNode {
+    Int32 val;
+    Option<Box<ChainNode>> next;
+}
+
+Void move_point(MutRef<Point> p, Int32 dx, Int32 dy) {
+    p.x += dx;
+    p.y += dy;
+}
+
+Void move_segment(MutRef<Segment> seg, Int32 dx, Int32 dy) {
+    seg.start.x += dx;
+    seg.start.y += dy;
+    seg.end.x += dx;
+    seg.end.y += dy;
+}
+
+Int32 sum_segment(Ref<Segment> seg) {
+    return seg.start.x + seg.start.y + seg.end.x + seg.end.y;
+}
+
+Int32 sum_chain(Ref<ChainNode> node) {
+    match node.next {
+        Option::None => { return node.val; }
+        Option::Some(nxt) => { return node.val + sum_chain(nxt); }
+    }
+    return 0;
+}
+
+Int main() {
+    Point pt = new Point { x = 10, y = 20 };
+    move_point(pt, 5, -3);
+    print_int(pt.x);
+    print_int(pt.y);
+
+    Segment s = new Segment {
+        start = new Point { x = 1, y = 2 },
+        end = new Point { x = 5, y = 8 }
+    };
+    move_segment(s, 10, -2);
+    print_int(s.start.x);
+    print_int(s.start.y);
+    print_int(s.end.x);
+    print_int(s.end.y);
+    print_int(sum_segment(s));
+
+    Stats st = new Stats {
+        values = [4, 5, 6],
+        count = 3
+    };
+    st.values[1] += 10;
+    print_int(st.values[0] + st.values[1] + st.values[2]);
+
+    ChainNode c3 = new ChainNode { val = 30, next = new Option::None };
+    ChainNode c2 = new ChainNode { val = 20, next = new Option::Some(box(c3)) };
+    ChainNode c1 = new ChainNode { val = 10, next = new Option::Some(box(c2)) };
+    print_int(sum_chain(c1));
+
+    return 0;
+}

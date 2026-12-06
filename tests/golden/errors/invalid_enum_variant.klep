@@ -1,0 +1,11 @@
+// TEST: error
+
+enum Color {
+    Red,
+    Green
+}
+
+Int main() {
+    Color c = new Color::Blue;
+    return 0;
+}

@@ -12,7 +12,7 @@ void qbe_fn_call_type(const TC_typeid* restrict t, const TargetInfo* restrict ta
         case TC_TY_Primitive: {
             const TC_primitive_classification tpc = tc_primitive_classification(t->info.primitive);
             const char sign = tpc.is_signed_int_primitive ? 's' : 'u';
-            out[0] = tpc.is_float_primitive ? ' ' : sign;
+            out[0] = (tpc.is_float_primitive || tpc.primitive_byte_size == 8) ? ' ' : sign;
             char rt;
             if (tpc.is_float_primitive) {
                 rt = tpc.primitive_byte_size == 4 ? 's' : 'd';

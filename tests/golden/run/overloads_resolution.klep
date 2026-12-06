@@ -1,0 +1,70 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+struct Vec2 {
+    Int32 x;
+    Int32 y;
+}
+
+struct Vec3 {
+    Int32 x;
+    Int32 y;
+    Int32 z;
+}
+
+Int32 tag() { return 1; }
+Int32 tag(Int32 a) { return 10 + a; }
+Int32 tag(Int32 a, Int32 b) { return 100 + a + b; }
+
+Int32 kind(Int32 v) { return 1000 + v; }
+Int32 kind(Int64 v) { return 2000 + cast<Int32>(v); }
+Int32 kind(Bool b) {
+    if b { return 3001; }
+    return 3000;
+}
+Int32 kind(Char c) { return 4000 + cast<Int32>(c); }
+
+Int32 measure(Vec2 v) { return v.x + v.y; }
+Int32 measure(Vec3 v) { return v.x + v.y + v.z; }
+
+Int32 pick(Int32 x) { return 500 + x; }
+generic Int32 pick<T>(T x) { return 600; }
+generic Int32 pick<T>(Slice<T> s) {
+    Uint32 len = s.len;
+    return 700 + cast<Int32>(len);
+}
+
+Int main() {
+    print_int(tag());
+    print_int(tag(5));
+    print_int(tag(5, 7));
+
+    Int32 i32 = 4;
+    Int64 i64 = 9;
+    Bool fl = true;
+    Char ch = 'A';
+    print_int(i32.kind());
+    print_int(i64.kind());
+    print_int(fl.kind());
+    print_int(ch.kind());
+
+    Vec2 v2 = new Vec2 { x = 3, y = 4 };
+    Vec3 v3 = new Vec3 { x = 3, y = 4, z = 5 };
+    print_int(v2.measure());
+    print_int(v3.measure());
+
+    print_int(pick(12));
+    print_int(pick(i64));
+    print_int(pick("hello"));
+
+    return 0;
+}

@@ -1,0 +1,90 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+
+generic enum Option<T> {
+    None,
+    Some(T)
+}
+
+enum Node {
+    Leaf(Int),
+    Branch(Box<Node>, Int)
+}
+
+Void print_nodes(Ref<Node> n) {
+    match n {
+        Node::Leaf(v) => {
+            print_int(v);
+        }
+        Node::Branch(child, v) => {
+            print_int(v);
+            print_nodes(child);
+        }
+    }
+}
+
+Int main() {
+    Int8 x = 2;
+    match x {
+        0 => { print_str("zero\n"); }
+        1 => { print_str("one\n"); }
+        2 => { print_str("two\n"); }
+        other => { print_int(other); }
+    }
+
+    Color c = new Color::Green;
+    match c {
+        Color::Red => { print_str("red\n"); }
+        Color::Green => { print_str("green\n"); }
+        Color::Blue => { print_str("blue\n"); }
+    }
+
+    List<Option<Int>> items = [
+        new Option::Some(100),
+        new Option::None,
+        new Option::Some(250)
+    ];
+
+    Uint i = 0;
+    while i < items.len {
+        match items[i] {
+            Option::None => { print_str("None\n"); }
+            Option::Some(v) => { print_int(v); }
+        }
+        i += 1;
+    }
+
+    Node n1 = new Node::Leaf(1);
+    Node n2 = new Node::Branch(box(n1), 2);
+    Node n3 = new Node::Branch(box(n2), 3);
+    print_nodes(n3);
+
+    return 0;
+}

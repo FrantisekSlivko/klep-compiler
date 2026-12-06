@@ -1,0 +1,286 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+enum Op {
+    Load(Int32, Int64),
+    Add(Int32, Int32),
+    Sub(Int32, Int32),
+    Mul(Int32, Int32),
+    CmpGt(Int32, Int32, Int32),
+    Jnz(Int32, Int64),
+    Halt
+}
+
+enum Mode {
+    Normal,
+    DoubleAdd,
+    ClampNonNeg
+}
+
+struct VM {
+    Array<Int64, 4> regs;
+    Int64 pc;
+    Int32 halted;
+    Int64 steps;
+}
+
+Int64 id64(Int64 v) { return v; }
+Int32 id32(Int32 v) { return v; }
+
+Void reset_vm(MutRef<VM> vm) {
+    Uint i = 0;
+    while i < 4 {
+        vm.regs[i] = 0;
+        i += 1;
+    }
+    vm.pc = 0;
+    vm.halted = 0;
+    vm.steps = 0;
+}
+
+Void run_vm(MutRef<VM> vm, Slice<Op> prog, Ref<Mode> mode, Int64 max_steps) {
+    while vm.halted == 0 && vm.steps < max_steps {
+        Uint plen = prog.len;
+        if vm.pc < 0 || vm.pc >= cast<Int64>(plen) {
+            vm.halted = 1;
+        } else {
+            Int64 cur_pc = vm.pc;
+            Op op = prog[cast<Uint>(cur_pc)];
+            Int64 next_pc = cur_pc + 1;
+            match op {
+                Op::Load(reg, val) => {
+                    Int32 r = id32(reg);
+                    if r >= 0 && r < 4 {
+                        vm.regs[cast<Uint>(r)] = id64(val);
+                    }
+                }
+                Op::Add(dst, src) => {
+                    Int32 d = id32(dst);
+                    Int32 s = id32(src);
+                    if d >= 0 && d < 4 && s >= 0 && s < 4 {
+                        Uint du = cast<Uint>(d);
+                        Uint su = cast<Uint>(s);
+                        Int64 delta = vm.regs[su];
+                        match mode {
+                            Mode::Normal => {
+                                vm.regs[du] += delta;
+                            }
+                            Mode::DoubleAdd => {
+                                vm.regs[du] += delta * 2;
+                            }
+                            Mode::ClampNonNeg => {
+                                vm.regs[du] += delta;
+                                if vm.regs[du] < 0 {
+                                    vm.regs[du] = 0;
+                                }
+                            }
+                        }
+                    }
+                }
+                Op::Sub(dst, src) => {
+                    Int32 d = id32(dst);
+                    Int32 s = id32(src);
+                    if d >= 0 && d < 4 && s >= 0 && s < 4 {
+                        Uint du = cast<Uint>(d);
+                        Uint su = cast<Uint>(s);
+                        vm.regs[du] -= vm.regs[su];
+                        match mode {
+                            Mode::ClampNonNeg => {
+                                if vm.regs[du] < 0 {
+                                    vm.regs[du] = 0;
+                                }
+                            }
+                            Mode::Normal => { }
+                            Mode::DoubleAdd => { }
+                        }
+                    }
+                }
+                Op::Mul(dst, src) => {
+                    Int32 d = id32(dst);
+                    Int32 s = id32(src);
+                    if d >= 0 && d < 4 && s >= 0 && s < 4 {
+                        vm.regs[cast<Uint>(d)] *= vm.regs[cast<Uint>(s)];
+                    }
+                }
+                Op::CmpGt(dst, lhs, rhs) => {
+                    Int32 d = id32(dst);
+                    Int32 l = id32(lhs);
+                    Int32 r = id32(rhs);
+                    if d >= 0 && d < 4 && l >= 0 && l < 4 && r >= 0 && r < 4 {
+                        if vm.regs[cast<Uint>(l)] > vm.regs[cast<Uint>(r)] {
+                            vm.regs[cast<Uint>(d)] = 1;
+                        } else {
+                            vm.regs[cast<Uint>(d)] = 0;
+                        }
+                    }
+                }
+                Op::Jnz(reg, target) => {
+                    Int32 r = id32(reg);
+                    if r >= 0 && r < 4 {
+                        if vm.regs[cast<Uint>(r)] != 0 {
+                            next_pc = id64(target);
+                        }
+                    }
+                }
+                Op::Halt => {
+                    vm.halted = 1;
+                }
+            }
+            vm.pc = next_pc;
+            vm.steps += 1;
+        }
+    }
+}
+
+Int64 nested_state_machine(Int32 rows, Int32 cols) {
+    Int64 acc = 0;
+    Int32 r = 0;
+    while r < rows {
+        Int32 c = 0;
+        while c < cols {
+            Int32 raw = r * 3 + c;
+            Int32 tag = raw - (raw / 4) * 4;
+            if r == c {
+                match tag {
+                    0 => { acc += 100; }
+                    1 => { acc += 200; }
+                    other => {
+                        Int32 ov = other;
+                        acc += cast<Int64>(ov) * 10;
+                    }
+                }
+            } else if r < c {
+                Int32 k = 0;
+                while k < 2 {
+                    match tag {
+                        0 => { acc += 1; }
+                        1 => { acc += 2; }
+                        2 => {
+                            if (c - r) > 2 {
+                                acc += 5;
+                            } else {
+                                acc += 3;
+                            }
+                        }
+                        other => { acc += 4; }
+                    }
+                    k += 1;
+                }
+            } else {
+                match tag {
+                    0 => { acc -= 1; }
+                    1 => { acc += 7; }
+                    other => { acc += cast<Int64>(r - c); }
+                }
+            }
+            c += 1;
+        }
+        r += 1;
+    }
+    return acc;
+}
+
+Int main() {
+    VM vm = new VM {
+        regs = [0, 0, 0, 0],
+        pc = 0,
+        halted = 0,
+        steps = 0
+    };
+    Mode normal = new Mode::Normal;
+    Mode double_add = new Mode::DoubleAdd;
+    Mode clamp = new Mode::ClampNonNeg;
+
+    // Program 1: Fibonacci(10) = 55
+    // r0 = a (0), r1 = b (1), r2 = counter (10), r3 = scratch
+    List<Op> fib_prog = [
+        new Op::Load(0, 0),
+        new Op::Load(1, 1),
+        new Op::Load(2, 10),
+        new Op::Load(3, 1),
+        new Op::Jnz(2, 6),
+        new Op::Halt,
+        new Op::Sub(2, 3),
+        new Op::Add(0, 1),
+        new Op::Load(3, 0),
+        new Op::Add(3, 0),
+        new Op::Sub(0, 0),
+        new Op::Add(0, 1),
+        new Op::Sub(1, 1),
+        new Op::Add(1, 3),
+        new Op::Load(3, 1),
+        new Op::Jnz(2, 6),
+        new Op::Halt
+    ];
+    run_vm(vm, fib_prog, normal, 500);
+    print_str("fib10: ");
+    print_int(vm.regs[0]);
+    print_str("steps: ");
+    print_int(vm.steps);
+
+    // Program 2: Sum of squares 1..6 = 91
+    // r0 = sum (0), r1 = i (6), r2 = i*i, r3 = 1
+    reset_vm(vm);
+    List<Op> sq_prog = [
+        new Op::Load(0, 0),
+        new Op::Load(1, 6),
+        new Op::Load(3, 1),
+        new Op::Load(2, 0),
+        new Op::Add(2, 1),
+        new Op::Mul(2, 1),
+        new Op::Add(0, 2),
+        new Op::Sub(1, 3),
+        new Op::Jnz(1, 3),
+        new Op::Halt
+    ];
+    run_vm(vm, sq_prog, normal, 500);
+    print_str("sumsq6: ");
+    print_int(vm.regs[0]);
+
+    // Re-run Program 2 with DoubleAdd mode -> 2 * 91 = 182
+    reset_vm(vm);
+    run_vm(vm, sq_prog, double_add, 500);
+    print_str("double_sumsq6: ");
+    print_int(vm.regs[0]);
+
+    // Program 3: ClampNonNeg test (10 - 25 -> 0, then + 7 -> 7)
+    reset_vm(vm);
+    List<Op> clamp_prog = [
+        new Op::Load(0, 10),
+        new Op::Load(1, 25),
+        new Op::Sub(0, 1),
+        new Op::Load(1, 7),
+        new Op::Add(0, 1),
+        new Op::Halt
+    ];
+    run_vm(vm, clamp_prog, clamp, 100);
+    print_str("clamped: ");
+    print_int(vm.regs[0]);
+
+    // Nested state machine 5x5
+    print_str("matrix: ");
+    print_int(nested_state_machine(5, 5));
+
+    return 0;
+}

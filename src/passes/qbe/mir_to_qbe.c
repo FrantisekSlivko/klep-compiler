@@ -455,16 +455,18 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 
             size_t acc_size = (edef.discriminant_size + e_sa.align - 1) & ~(e_sa.align - 1);
             for (size_t v = 0; v < edefv.values_len; v++) {
+                const SizeAlign sa = calc_size_of(&edefv.values[v], nct, target_info);
+                acc_size = (acc_size + sa.align - 1) & ~(sa.align - 1);
+
                 fprintf(qbe_out, "  %%ei%luoff%lu =l add %%v%lu, %lu\n", instr->info.make_enum.dest, v, instr->info.make_enum.dest, acc_size);
 
                 const MIR_temporal_id arg = instr->info.make_enum.args.array[v];
 
-                const SizeAlign sa = calc_size_of(&edefv.values[v], nct, target_info);
                 if (is_aggregate(sa.size, edefv.values[v].ty)) {
-                    fprintf(qbe_out, "  blit %%v%lu, %%ei%luoff%lu, %lu\n", arg, instr->info.struct_init.dest, v, sa.size);
+                    fprintf(qbe_out, "  blit %%v%lu, %%ei%luoff%lu, %lu\n", arg, instr->info.make_enum.dest, v, sa.size);
                 } else {
                     const SV rs = reg_size_to_letter(sa.size);
-                    fprintf(qbe_out, "  store"SV_format" %%v%lu, %%ei%luoff%lu\n", SV_v_args(rs), arg, instr->info.struct_init.dest, v);
+                    fprintf(qbe_out, "  store"SV_format" %%v%lu, %%ei%luoff%lu\n", SV_v_args(rs), arg, instr->info.make_enum.dest, v);
                 }
 
                 acc_size += sa.size;

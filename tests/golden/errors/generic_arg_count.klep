@@ -1,0 +1,11 @@
+// TEST: error
+
+generic struct Pair<A, B> {
+    A first;
+    B second;
+}
+
+Int main() {
+    Pair<Int32> p = new Pair { first = 1, second = 2 };
+    return 0;
+}

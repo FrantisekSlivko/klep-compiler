@@ -18,8 +18,8 @@ not implemented:
 ### road map
 - [X] imports
 - [X] hoist stack allocations to start of function
+- [X] add mutable types for referencing built-ins
 - [ ] finish QBE IR emission
-- [ ] add mutable types for referencing built-ins
 - [ ] add built-in functions for built-in usage (e.g. push for lists)
 - [ ] RAII verification
 

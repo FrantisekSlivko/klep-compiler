@@ -1,0 +1,30 @@
+
+
+function w $FN__M0_O0__factorial(w %v1) {
+@block_0
+  %v2 =w copy 1
+  %v3 =w cslew %v1, %v2
+  jnz %v3, @block_1, @block_2
+@block_1
+  %v4 =w copy 1
+  %v5 =w copy %v4
+  ret %v5
+@block_2
+  %v6 =w copy 1
+  %v7 =w sub %v1, %v6
+  %v8 =w call $FN__M0_O0__factorial (w  %v7)
+  %v9 =w mul %v1, %v8
+  %v10 =w copy %v9
+  ret %v10
+}
+
+
+export function w $main() {
+@block_0
+  %v1 =w copy 5
+  %v2 =w call $FN__M0_O0__factorial (w  %v1)
+  %v3 =w copy %v2
+  ret %v3
+}
+
+

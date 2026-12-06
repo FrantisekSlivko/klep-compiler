@@ -1,0 +1,106 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+enum Shape {
+    Empty,
+    Circle(Int),
+    Rect(Int, Int),
+    Triangle(Int, Int, Int)
+}
+
+enum Expr {
+    Lit(Int),
+    Neg(Box<Expr>),
+    Add(Box<Expr>, Box<Expr>),
+    Mul(Box<Expr>, Box<Expr>)
+}
+
+Int id64(Int v) { return v; }
+
+Int perimeter(Ref<Shape> s) {
+    Int res = 0;
+    match s {
+        Shape::Empty => { res = 0; }
+        Shape::Circle(r) => {
+            res = 6 * id64(r);
+        }
+        Shape::Rect(w, h) => {
+            res = 2 * (id64(w) + id64(h));
+        }
+        Shape::Triangle(a, b, c) => {
+            res = id64(a) + id64(b) + id64(c);
+        }
+    }
+    return res;
+}
+
+Int eval(Ref<Expr> e) {
+    Int res = 0;
+    match e {
+        Expr::Lit(v) => {
+            res = id64(v);
+        }
+        Expr::Neg(inner) => { res = 0 - eval(inner); }
+        Expr::Add(l, r) => { res = eval(l) + eval(r); }
+        Expr::Mul(l, r) => { res = eval(l) * eval(r); }
+    }
+    return res;
+}
+
+Void classify_num(Int32 n) {
+    Int32 val = n;
+    match val {
+        0 => { print_str("zero\n"); }
+        1 => { print_str("one\n"); }
+        other => { print_int(other); }
+    }
+}
+
+Int main() {
+    Shape s0 = new Shape::Empty;
+    Shape s1 = new Shape::Circle(5);
+    Shape s2 = new Shape::Rect(4, 7);
+    Shape s3 = new Shape::Triangle(3, 4, 5);
+
+    print_int(perimeter(s0));
+    print_int(perimeter(s1));
+    print_int(perimeter(s2));
+    print_int(perimeter(s3));
+
+    // (2 + 3) * (-4) = -20
+    Expr e = new Expr::Mul(
+        box(new Expr::Add(
+            box(new Expr::Lit(2)),
+            box(new Expr::Lit(3))
+        )),
+        box(new Expr::Neg(box(new Expr::Lit(4))))
+    );
+    print_int(eval(e));
+
+    classify_num(0);
+    classify_num(1);
+    classify_num(99);
+
+    return 0;
+}

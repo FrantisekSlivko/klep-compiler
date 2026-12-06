@@ -1,0 +1,22 @@
+// TEST: ssa
+
+generic struct Pair<A, B> {
+    A first;
+    B second;
+}
+
+generic T max_val<T>(T a, T b) {
+    if a > b {
+        return a;
+    }
+    return b;
+}
+
+Int main() {
+    Pair<Int32, Int64> p = new Pair { first = 3, second = 9 };
+    Int32 f = p.first;
+    Int64 s = p.second;
+    Int32 m1 = max_val(f, 7);
+    Int64 m2 = max_val(s, cast<Int64>(4));
+    return m1 + cast<Int32>(m2);
+}

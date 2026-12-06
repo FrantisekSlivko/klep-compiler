@@ -1,0 +1,274 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+generic enum Tree<T> {
+    Leaf,
+    Node(Box<Tree<T>>, T, Box<Tree<T>>)
+}
+
+generic enum Option<T> {
+    None,
+    Some(T)
+}
+
+generic enum Result<T, E> {
+    Ok(T),
+    Err(E)
+}
+
+generic struct Pair<A, B> {
+    A first;
+    B second;
+}
+
+generic struct Bucket<T> {
+    Array<T, 4> items;
+    Uint32 count;
+}
+
+enum Filter {
+    All,
+    EvenOnly,
+    Above(Int32)
+}
+
+Int32 id32(Int32 v) { return v; }
+
+// Overloaded scoring functions: concrete, auto-deref, MutRef, generic Box<T>
+Int64 score_val(Int32 x) {
+    return cast<Int64>(x) * 2;
+}
+
+Int64 score_val(MutRef<Int32> x) {
+    x += 1;
+    Int32 xv = x;
+    return cast<Int64>(xv) * 3;
+}
+
+generic Int64 score_val<T>(Box<T> bx) {
+    T inner = bx;
+    return cast<Int64>(inner) * 10;
+}
+
+Int32 tree_depth(Ref<Tree<Int32>> t) {
+    match t {
+        Tree::Leaf => { return 0; }
+        Tree::Node(left, val, right) => {
+            Int32 dl = tree_depth(left);
+            Int32 dr = tree_depth(right);
+            if dl > dr {
+                return dl + 1;
+            } else {
+                return dr + 1;
+            }
+        }
+    }
+    return 0;
+}
+
+Int64 tree_sum_filtered(Ref<Tree<Int32>> t, Ref<Filter> f) {
+    Int64 total = 0;
+    match t {
+        Tree::Leaf => { total = 0; }
+        Tree::Node(left, val, right) => {
+            Int32 v = id32(val);
+            Int64 lsum = tree_sum_filtered(left, f);
+            Int64 rsum = tree_sum_filtered(right, f);
+            total = lsum + rsum;
+            match f {
+                Filter::All => {
+                    total += cast<Int64>(v);
+                }
+                Filter::EvenOnly => {
+                    Int32 rem = v - (v / 2) * 2;
+                    if rem == 0 {
+                        total += cast<Int64>(v);
+                    }
+                }
+                Filter::Above(limit) => {
+                    Int32 lim = id32(limit);
+                    if v > lim {
+                        total += cast<Int64>(v);
+                    }
+                }
+            }
+        }
+    }
+    return total;
+}
+
+Void push_bucket(MutRef<Bucket<Int32>> b, Int32 v) {
+    Uint idx = b.count;
+    if idx < 4 {
+        b.items[idx] = v;
+        b.count += 1;
+    }
+}
+
+Int64 process_pipeline(MutSlice<Int32> out, Slice<Result<Int32, Int32>> inputs, MutRef<Bucket<Int32>> b) {
+    Int64 acc = 0;
+    Uint i = 0;
+    while i < inputs.len && i < out.len {
+        Result<Int32, Int32> item = inputs[i];
+        match item {
+            Result::Ok(v) => {
+                Int32 val = id32(v);
+                if val < 0 {
+                    out[i] = 0;
+                    acc -= 1;
+                } else if val < 10 {
+                    Int32 tmp = val;
+                    acc += score_val(tmp);
+                    out[i] = tmp;
+                    push_bucket(b, tmp);
+                } else {
+                    Int32 doubled = val * 2;
+                    Int32 copy_d = doubled;
+                    acc += score_val(copy_d);
+                    out[i] = doubled;
+                }
+            }
+            Result::Err(code) => {
+                Int32 c = id32(code);
+                if c == 404 {
+                    out[i] = -1;
+                } else {
+                    out[i] = -2;
+                    acc += cast<Int64>(c);
+                }
+            }
+        }
+        i += 1;
+    }
+    return acc;
+}
+
+Int main() {
+    // Build tree:
+    //       10
+    //      /  \
+    //     4    15
+    //    / \     \
+    //   3   6    20
+    Tree<Int32> t = new Tree::Node(
+        box(new Tree::Node(
+            box(new Tree::Node(box(new Tree::Leaf), 3, box(new Tree::Leaf))),
+            4,
+            box(new Tree::Node(box(new Tree::Leaf), 6, box(new Tree::Leaf)))
+        )),
+        10,
+        box(new Tree::Node(
+            box(new Tree::Leaf),
+            15,
+            box(new Tree::Node(box(new Tree::Leaf), 20, box(new Tree::Leaf)))
+        ))
+    );
+
+    Filter f_all = new Filter::All;
+    Filter f_even = new Filter::EvenOnly;
+    Filter f_above = new Filter::Above(7);
+
+    print_str("depth: ");
+    print_int(tree_depth(t));
+    print_str("sum_all: ");
+    print_int(tree_sum_filtered(t, f_all));
+    print_str("sum_even: ");
+    print_int(tree_sum_filtered(t, f_even));
+    print_str("sum_above7: ");
+    print_int(tree_sum_filtered(t, f_above));
+
+    // Overloads: Box<Int32> -> generic (10x), Ref<Int32> -> Int32 (2x), MutRef -> 3*(x+1)
+    Box<Int32> bx = box(5);
+    Int32 plain = 7;
+    Ref<Int32> rplain = plain;
+    print_str("box_score: ");
+    print_int(score_val(bx));
+    print_str("ref_score: ");
+    print_int(score_val(rplain));
+
+    // Pipeline with List<Result<Int32, Int32>>, MutSlice<Int32>, MutRef<Bucket<Int32>>
+    List<Result<Int32, Int32>> inputs = [
+        new Result::Ok(-5),
+        new Result::Ok(4),
+        new Result::Err(404),
+        new Result::Ok(12),
+        new Result::Err(50),
+        new Result::Ok(9)
+    ];
+    List<Int32> out = [0, 0, 0, 0, 0, 0];
+    Bucket<Int32> bucket = new Bucket {
+        items = [0, 0, 0, 0],
+        count = 0
+    };
+
+    Int64 pipe_acc = process_pipeline(out, inputs, bucket);
+    print_str("pipe_acc: ");
+    print_int(pipe_acc);
+
+    Int64 out_sum = 0;
+    Uint j = 0;
+    while j < out.len {
+        Int32 ov = out[j];
+        out_sum += cast<Int64>(ov);
+        j += 1;
+    }
+    print_str("out_sum: ");
+    print_int(out_sum);
+
+    Int64 bucket_sum = 0;
+    Uint k = 0;
+    while k < bucket.count {
+        Int32 bv = bucket.items[k];
+        bucket_sum += cast<Int64>(bv);
+        k += 1;
+    }
+    print_str("bucket_sum: ");
+    print_int(bucket_sum);
+
+    // Nested Pair + Option in loop
+    Pair<Int32, Option<Int32>> p1 = new Pair { first = 11, second = new Option::Some(22) };
+    Pair<Int32, Option<Int32>> p2 = new Pair { first = 33, second = new Option::None };
+    List<Pair<Int32, Option<Int32>>> pairs = [p1, p2];
+    Int64 pair_total = 0;
+    Uint pi = 0;
+    while pi < pairs.len {
+        Pair<Int32, Option<Int32>> cur = pairs[pi];
+        Int32 cf = cur.first;
+        pair_total += cast<Int64>(cf);
+        match cur.second {
+            Option::Some(v) => {
+                Int32 vv = id32(v);
+                pair_total += cast<Int64>(vv);
+            }
+            Option::None => {
+                pair_total += 100;
+            }
+        }
+        pi += 1;
+    }
+    print_str("pair_total: ");
+    print_int(pair_total);
+
+    return 0;
+}

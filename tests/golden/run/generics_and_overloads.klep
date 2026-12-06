@@ -1,0 +1,57 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+generic struct Pair<A, B> {
+    A first;
+    B second;
+}
+
+generic T add<T>(T a, T b) {
+    return a + b;
+}
+
+Int32 describe() { return 10; }
+Int32 describe(Int32 a) { return 20 + a; }
+
+generic Int32 describe<T>(Slice<T> s) {
+    Uint32 len = s.len;
+    return 30 + cast<Int32>(len);
+}
+
+generic Int32 describe<T>(Box<T> b) {
+    return 40;
+}
+
+Int main() {
+    Pair<Int32, Int32> p = new Pair { first = 7, second = 35 };
+    print_int(p.first + p.second);
+
+    Int a = 12;
+    Int b = a.add(8);
+    print_int(b);
+
+    print_int(describe());
+    print_int(describe(5));
+
+    Int16 small = 3;
+    print_int(describe(small));
+
+    Ref<Int32> r = a;
+    print_int(describe(r));
+
+    print_int(describe("abc"));
+
+    Box<Int32> bx = box(a);
+    print_int(describe(bx));
+
+    return 0;
+}

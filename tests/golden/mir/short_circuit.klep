@@ -1,0 +1,10 @@
+// TEST: mir
+
+Int main() {
+    Bool a = 1 || cast<Bool>(0 / 0);
+    Bool b = 0 && cast<Bool>(1);
+    if a {
+        return 1;
+    }
+    return 0;
+}

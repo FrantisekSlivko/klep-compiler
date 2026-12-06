@@ -301,7 +301,8 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             break;
         }
         case IR_INST_TY__MAKE_ENUM: {
-            const SV variant = SV_from_identifiermap_lookup(identifier_map,instr->info.make_enum.variant);
+            // const SV variant = SV_from_identifiermap_lookup(identifier_map, instr->info.make_enum.variant);
+            const SV variant = instr->info.make_enum.variant.span.sv;
             const SV e_t_sv = format_IR_typeuse(instr->info.make_enum.type, identifier_map);
             printf("%%%lu = MAKE_ENUM '"SV_format"'::'"SV_format"' ", instr->info.make_enum.dest.val, SV_v_args(e_t_sv), SV_v_args(variant));
             if (instr->info.make_enum.args->len == 0) {

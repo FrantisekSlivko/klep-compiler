@@ -1,0 +1,92 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+generic struct Pair<A, B> {
+    A first;
+    B second;
+}
+
+generic struct Wrapper<T> {
+    T value;
+}
+
+generic enum Result<T, E> {
+    Ok(T),
+    Err(E)
+}
+
+generic T id_val<T>(T x) {
+    return x;
+}
+
+Int id64(Int v) { return v; }
+
+Int unwrap_or_int(Ref<Result<Int, Int>> r, Int fallback) {
+    Int out = fallback;
+    match r {
+        Result::Ok(v) => {
+            out = id64(v);
+        }
+        Result::Err(e) => { }
+    }
+    return out;
+}
+
+Void print_result(Ref<Result<Int, Int>> r) {
+    match r {
+        Result::Ok(v) => {
+            print_str("Ok: ");
+            print_int(v);
+        }
+        Result::Err(e) => {
+            print_str("Err: ");
+            print_int(e);
+        }
+    }
+}
+
+Int main() {
+    Pair<Int32, Int32> p = new Pair { first = 10, second = 200 };
+    Int32 pf = p.first;
+    Int32 ps = p.second;
+    print_int(id_val(pf));
+    print_int(id_val(ps));
+    Int64 big = 300;
+    print_int(id_val(big));
+
+    Wrapper<Pair<Int32, Int32>> nested = new Wrapper {
+        value = new Pair { first = 3, second = 7 }
+    };
+    print_int(nested.value.first + nested.value.second);
+
+    Result<Int, Int> ok_res = new Result::Ok(42);
+    Result<Int, Int> err_res = new Result::Err(99);
+
+    print_result(ok_res);
+    print_result(err_res);
+    print_int(unwrap_or_int(ok_res, -1));
+    print_int(unwrap_or_int(err_res, -1));
+
+    return 0;
+}

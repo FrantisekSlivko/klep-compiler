@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/non_exhaustive_match.klep:11:5: type error: non-exhaustive match: missing variant 'Blue' (or refutable sub-pattern)
+      match c {
+      ^^^^^

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/overload_no_match.klep:12:12: type error: no matching overload for function 'f'
+      return f(x);
+             ^

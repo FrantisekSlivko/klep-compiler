@@ -1,0 +1,34 @@
+// TEST: hir
+
+struct Vec2 {
+    Int32 x;
+    Int32 y;
+}
+
+enum Shape {
+    Circle(Int32),
+    Rect(Vec2)
+}
+
+Int32 double_val(Int32 v) {
+    return v * 2;
+}
+
+Int32 sum_vec(Vec2 v) {
+    return v.x + v.y;
+}
+
+Int main() {
+    Shape s1 = new Shape::Circle(5);
+    Shape s2 = new Shape::Rect(new Vec2 { x = 3, y = 4 });
+    Int32 out = 0;
+    match s1 {
+        Shape::Circle(r) => { out += double_val(r); }
+        Shape::Rect(v) => { out += sum_vec(v); }
+    }
+    match s2 {
+        Shape::Circle(r) => { out += double_val(r); }
+        Shape::Rect(v) => { out += sum_vec(v); }
+    }
+    return out;
+}

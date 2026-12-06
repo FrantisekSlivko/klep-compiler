@@ -1,0 +1,13 @@
+// TEST: error
+
+struct Foo {
+    Int32 x;
+}
+
+Int32 f(Int32 a) { return a; }
+Int32 f(Int32 a, Int32 b) { return a + b; }
+
+Int main() {
+    Foo x = new Foo { x = 1 };
+    return f(x);
+}

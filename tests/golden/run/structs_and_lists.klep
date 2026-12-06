@@ -1,0 +1,64 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+generic Void print_chars<T>(T str) {
+    Uint i = 0;
+    while i < str.len {
+        putc(str[i]);
+        i += 1;
+    }
+}
+
+struct Point {
+    Int32 x;
+    Int32 y;
+}
+
+struct Rect {
+    Point origin;
+    Point size;
+}
+
+Int main() {
+    Rect r = new Rect {
+        origin = new Point { x = 3, y = 4 },
+        size = new Point { x = 10, y = 20 }
+    };
+    r.origin.x += 2;
+    print_int(r.origin.x);
+    print_int(r.size.x * r.size.y);
+
+    Array<Int32, 4> arr = [10, 20, 30, 40];
+    arr[2] = 99;
+    print_int(arr.len);
+    print_int(arr[2]);
+
+    List<Int32> lst = [1 + 2, 4, 5];
+    lst[0] += 7;
+    print_int(lst.len);
+    print_int(lst[0]);
+
+    Slice<Char> s1 = "slice\n";
+    List<Char> s2 = "list\n";
+    s2[0] = 'L';
+    Array<Char, 6> s3 = "array\n";
+
+    print_chars(s1);
+    print_chars(s2);
+    print_chars(s3);
+
+    return 0;
+}

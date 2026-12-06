@@ -609,6 +609,8 @@ void type_inference_pass_over_fn(
                             .is_value_known = false,
                             .is_addressable = false
                         };
+                        block_id = (ptrdiff_t) fn.blocks.len;
+                        perf_jump = true;
                     }
 
                     break;
@@ -627,10 +629,25 @@ void type_inference_pass_over_fn(
                     }
 
                     const IR_temporal_block_phi_record_LIST* phi_args = instr.info.phi.args;
-                    const TC_Entry dest = temporals_map->array[instr.info.phi.dest.val];
+                    TC_Entry dest = temporals_map->array[instr.info.phi.dest.val];
                     if (!dest.known_temporal) {
-                        // printf("  PHI skipped, unknown dest, probably filled later by PHI\n");
-                        break;
+                        for (size_t n = 0; n < phi_args->len; n++) {
+                            const IR_temporal_block_phi_record arg = phi_args->array[n];
+                            if (temporals_map->array[arg.temp.val].known_temporal) {
+                                temporals_map->array[instr.info.phi.dest.val] = (TC_Entry){
+                                    .known_temporal = true,
+                                    .type = TC_typeid_deep_copy(&temporals_map->array[arg.temp.val].type),
+                                    .is_value_known = false,
+                                    .is_addressable = false
+                                };
+                                dest = temporals_map->array[instr.info.phi.dest.val];
+                                break;
+                            }
+                        }
+                        if (!dest.known_temporal) {
+                            // printf("  PHI skipped, unknown dest, probably filled later by PHI\n");
+                            break;
+                        }
                     }
 
                     // if (dest.type.ty == TC_TY_Primitive && dest.type.info.primitive == TC_Primitive__Bool) {
@@ -1289,7 +1306,7 @@ void type_inference_pass_over_fn(
 
                     // const TC_enumdef* en = &nct->enums.array[type.info.type_id];
                     for (size_t v = 0; v < en->variants.len; v++) {
-                        if (en->variants.array[v].name.identifier == instr.info.make_enum.variant && en->variants.array[
+                        if (en->variants.array[v].name.identifier == instr.info.make_enum.variant.identifier && en->variants.array[
                                 v].values_len == instr.info.make_enum.args->len) {
                             for (size_t a = 0; a < instr.info.make_enum.args->len; a++) {
                                 if (!temporals_map->array[instr.info.make_enum.args->array[a].val].known_temporal) {

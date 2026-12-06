@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/syntax_error.klep:4:13: error: failed to parse as Int
+      Int x = ;
+              ^

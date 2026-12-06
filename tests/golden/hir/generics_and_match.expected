@@ -1,0 +1,89 @@
+module 0 at '<GOLDEN_DIR>/hir/generics_and_match.klep':
+  function 'id32' (FN__M0_O0__id32) {
+    args: [
+      Int32 v
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'v' %1 }
+        VAR_DECL $v %1 {Int32}
+        %2 = MOVE %1
+        DROP $v %1 'Int32'
+        RETURN %2
+    ]
+  }
+  function 'unwrap_or_int' (FN__M0_O0__unwrap_or_int) {
+    args: [
+      Ref<Maybe<Int32>> m,
+      Int32 fallback
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'm' %1, 'fallback' %2, 'out' %3 }
+        VAR_DECL $m %1 {Ref<Maybe<Int32>>}
+        VAR_DECL $fallback %2 {Int32}
+        VAR_DECL $out %3 {Int32}
+        %3 = MOVE %2
+        %4 = REF_OF %1
+        META: MATCH: TARGET %4
+        %5 = ENUM_VARIANT_NUMBER of enum %4
+        %6 = ENUM_VARIANT_NUMBER of 'Maybe'::'Nothing'
+        %7 = CMP_EQ %5, %6
+        BR %7, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'm' %1, 'fallback' %2, 'out' %3 }
+        JUMP BLOCK<5>
+      block 2 {
+        binds: { 'm' %1, 'fallback' %2, 'out' %3 }
+        %9 = ENUM_VARIANT_NUMBER of enum %4
+        %10 = ENUM_VARIANT_NUMBER of 'Maybe'::'Just'
+        %11 = CMP_EQ %9, %10
+        BR %11, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<5>
+      block 3 {
+        binds: { 'm' %1, 'fallback' %2, 'out' %3, 'v' %12 }
+        %12 = ENUM_GET_FIELD_PTR from %4 as Maybe::Just 0-nth value
+        JUMP BLOCK<4>
+      block 4 {
+        binds: { 'm' %1, 'fallback' %2, 'out' %14, 'v' %12 }
+        %13 = CALL <id32> (%12)
+        %14 = ASSIGN .old=%3, .new=%13
+        JUMP BLOCK<5>
+      block 5 {
+        binds: { 'm' %1, 'fallback' %2, 'out' %15 }
+        %15 = PHI { %3 BLOCK<1>, %14 BLOCK<4>, %3 BLOCK<2>}
+        META: MATCH (%4) { ...patterns }
+        %16 = MOVE %15
+        DROP $out %15 'Int32'
+        DROP $fallback %2 'Int32'
+        DROP $m %1 'Ref<Maybe<Int32>>'
+        RETURN %16
+    ]
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: { 'b' %3, 'bv' %5, 'v' %7, 'm' %9 }
+        %1 = CONST_INT 10
+        %2 = MAKE_STRUCT 'Boxed' {'.val' = %1}
+        VAR_DECL $b %3 {Boxed<Int32>}
+        %3 = MOVE %2
+        %4 = GET_FIELD_PTR %3, '.val'
+        VAR_DECL $bv %5 {Int32}
+        %5 = MOVE %4
+        %6 = CALL <identity> (%5)
+        VAR_DECL $v %7 {Int32}
+        %7 = MOVE %6
+        %8 = MAKE_ENUM 'Maybe'::'Just' ( %7 )
+        VAR_DECL $m %9 {Maybe<Int32>}
+        %9 = MOVE %8
+        %10 = CONST_INT 0
+        %11 = CALL <unwrap_or_int> (%9, %10)
+        %12 = MOVE %11
+        DROP $m %9 'Maybe<Int32>'
+        DROP $v %7 'Int32'
+        DROP $bv %5 'Int32'
+        DROP $b %3 'Boxed<Int32>'
+        RETURN %12
+    ]
+  }

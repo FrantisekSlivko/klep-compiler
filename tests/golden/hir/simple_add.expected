@@ -1,0 +1,30 @@
+module 0 at '<GOLDEN_DIR>/hir/simple_add.klep':
+  function 'add' (FN__M0_O0__add) {
+    args: [
+      Int32 a,
+      Int32 b
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'a' %1, 'b' %2 }
+        VAR_DECL $a %1 {Int32}
+        VAR_DECL $b %2 {Int32}
+        %3 = ADD %1, %2
+        %4 = MOVE %3
+        DROP $b %2 'Int32'
+        DROP $a %1 'Int32'
+        RETURN %4
+    ]
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: {  }
+        %1 = CONST_INT 2
+        %2 = CONST_INT 3
+        %3 = CALL <add> (%1, %2)
+        %4 = MOVE %3
+        RETURN %4
+    ]
+  }

@@ -1,0 +1,17 @@
+// TEST: hir
+
+Int sum_up_to(Int n) {
+    Int i = 0;
+    Int sum = 0;
+    while i < n {
+        if i < 5 {
+            sum += i;
+        }
+        i += 1;
+    }
+    return sum;
+}
+
+Int main() {
+    return sum_up_to(10);
+}

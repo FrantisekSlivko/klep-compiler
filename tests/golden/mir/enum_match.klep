@@ -1,0 +1,29 @@
+// TEST: mir
+
+enum Op {
+    Zero,
+    Inc(Int32),
+    Pair(Int32, Int32)
+}
+
+Int32 id32(Int32 v) { return v; }
+
+Int32 eval_op(Ref<Op> op) {
+    Int32 res = 0;
+    match op {
+        Op::Zero => { res = 0; }
+        Op::Inc(x) => {
+            res = id32(x) + 1;
+        }
+        Op::Pair(a, b) => {
+            res = id32(a) + id32(b);
+        }
+    }
+    return res;
+}
+
+Int main() {
+    Op o1 = new Op::Inc(4);
+    Op o2 = new Op::Pair(10, 20);
+    return cast<Int>(eval_op(o1) + eval_op(o2));
+}

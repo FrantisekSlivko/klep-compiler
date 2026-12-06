@@ -1,0 +1,8 @@
+struct Vec2 {
+    Int32 x;
+    Int32 y;
+}
+
+Vec2 make_vec(Int32 x, Int32 y) {
+    return new Vec2 { x = x, y = y };
+}

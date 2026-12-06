@@ -1,0 +1,16 @@
+// TEST: ssa
+
+struct Point {
+    Int32 x;
+    Int32 y;
+}
+
+Int32 dot(Point a, Point b) {
+    return a.x * b.x + a.y * b.y;
+}
+
+Int main() {
+    Point p1 = new Point { x = 2, y = 3 };
+    Point p2 = new Point { x = 4, y = 5 };
+    return dot(p1, p2);
+}

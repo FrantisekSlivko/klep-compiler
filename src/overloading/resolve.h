@@ -9,7 +9,9 @@ typedef enum {
     OVERLOAD_MATCH_EXACT = 1,
     OVERLOAD_MATCH_WIDENING = 2,
     OVERLOAD_MATCH_CONST_NARROW = 3,
-    OVERLOAD_MATCH_AUTO_REF = 4
+    OVERLOAD_MATCH_AUTO_REF = 4,
+    OVERLOAD_MATCH_AUTO_DEREF = 5,
+    OVERLOAD_MATCH_AUTO_DEREF_CONVERT = 6
 } OverloadMatchRank;
 
 typedef enum {
@@ -33,6 +35,7 @@ typedef struct {
     OverloadResolutionStatus status;
     const IR_func* resolved_fn;
     size_t resolved_fn_idx;
+    size_t best_penalty;
     OverloadCandidate* candidates;
     size_t candidates_count;
 } OverloadResolutionResult;

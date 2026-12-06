@@ -1,0 +1,42 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void increment(MutRef<Int> x) {
+    x += 1;
+}
+
+Void zero_out(MutSlice<Int> s, Uint idx) {
+    s[idx] = 0;
+}
+
+Int read_at(Slice<Int> s, Uint idx) {
+    return s[idx];
+}
+
+Int main() {
+    Int val = 41;
+    Ref<Int> r = val;
+    Int copy = r;
+    print_int(copy);
+
+    increment(val);
+    print_int(val);
+
+    List<Int> nums = [10, 20, 30];
+    Int second = read_at(nums, 1);
+    print_int(second);
+
+    zero_out(nums, 1);
+    print_int(nums[1]);
+
+    return 0;
+}

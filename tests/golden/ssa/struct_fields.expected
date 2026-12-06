@@ -1,0 +1,46 @@
+type :t0 = align 4 { b 8 }
+
+function w $FN__M0_O0__dot(:t0 %v1, :t0 %v2) {
+@block_0
+  %v3 =l copy %v1
+  %v4 =l copy %v2
+  %v11 =w loadsw %v3
+  %v12 =w loadsw %v4
+  %v5 =w mul %v11, %v12
+  %v6 =l add %v1, 4
+  %v7 =l add %v2, 4
+  %v13 =w loadsw %v6
+  %v14 =w loadsw %v7
+  %v8 =w mul %v13, %v14
+  %v9 =w add %v5, %v8
+  %v10 =w copy %v9
+  ret %v10
+}
+
+
+export function w $main() {
+@block_0
+  %v3 =l alloc4 8
+  %v4 =l alloc4 8
+  %v7 =l alloc4 8
+  %v8 =l alloc4 8
+  %v1 =w copy 2
+  %v2 =w copy 3
+  %si3off0 =l add %v3, 0
+  storew %v1, %si3off0
+  %si3off1 =l add %v3, 4
+  storew %v2, %si3off1
+  blit %v3, %v4, 8
+  %v5 =w copy 4
+  %v6 =w copy 5
+  %si7off0 =l add %v7, 0
+  storew %v5, %si7off0
+  %si7off1 =l add %v7, 4
+  storew %v6, %si7off1
+  blit %v7, %v8, 8
+  %v9 =w call $FN__M0_O0__dot (:t0  %v4, :t0  %v8)
+  %v10 =w copy %v9
+  ret %v10
+}
+
+

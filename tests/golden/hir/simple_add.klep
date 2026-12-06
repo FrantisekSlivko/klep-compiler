@@ -1,0 +1,9 @@
+// TEST: hir
+
+Int add(Int a, Int b) {
+    return a + b;
+}
+
+Int main() {
+    return add(2, 3);
+}

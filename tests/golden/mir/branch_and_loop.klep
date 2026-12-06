@@ -1,0 +1,19 @@
+// TEST: mir
+
+Int clamp_sum(Int n) {
+    Int acc = 0;
+    Int i = 0;
+    while i < n {
+        if i < 3 {
+            acc += 1;
+        } else {
+            acc += 2;
+        }
+        i += 1;
+    }
+    return acc;
+}
+
+Int main() {
+    return clamp_sum(5);
+}

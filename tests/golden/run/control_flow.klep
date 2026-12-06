@@ -1,0 +1,79 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+Int classify(Int x) {
+    if x < 0 {
+        return -1;
+    } else if x == 0 {
+        return 0;
+    } else if x < 10 {
+        return 1;
+    } else {
+        return 2;
+    }
+}
+
+Int factorial(Int n) {
+    if n <= 1 {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+Bool fail_if_called() {
+    print_str("FAIL\n");
+    return true;
+}
+
+Int main() {
+    print_int(classify(-5));
+    print_int(classify(0));
+    print_int(classify(7));
+    print_int(classify(42));
+    print_int(factorial(6));
+
+    // Nested while loops
+    Int sum = 0;
+    Int i = 1;
+    while i <= 4 {
+        Int j = 1;
+        while j <= i {
+            sum += j;
+            j += 1;
+        }
+        i += 1;
+    }
+    print_int(sum);
+
+    // Short-circuit evaluation: right side must not be called
+    Bool sc1 = true || fail_if_called();
+    Bool sc2 = false && fail_if_called();
+    if cast<Uint8>(sc1) == 1 {
+        if cast<Uint8>(sc2) == 0 {
+            print_str("short-circuit ok\n");
+        }
+    }
+
+    return 0;
+}

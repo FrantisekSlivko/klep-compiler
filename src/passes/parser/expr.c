@@ -548,7 +548,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                            .info.make_enum = {
                                .dest = rs,
                                .type = type,
-                               .variant = variant_name,
+                               .variant = (SpannedIdentifier){ .identifier = variant_name, .span = (TokenSpan) {.sv = raw_variant_span.sv}},
                                .args = args
                            }
                        }, (IR_instr_error_info){
@@ -601,7 +601,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                            .info.make_enum = {
                                .dest = rs,
                                .type = type,
-                               .variant = variant_name,
+                               .variant = (SpannedIdentifier){ .identifier = variant_name, .span = (TokenSpan){.sv=raw_variant_span.sv}},
                                .args = args
                            }
                        }, (IR_instr_error_info){

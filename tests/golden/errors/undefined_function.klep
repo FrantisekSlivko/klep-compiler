@@ -1,0 +1,5 @@
+// TEST: error
+
+Int main() {
+    return missing_fn(1, 2);
+}

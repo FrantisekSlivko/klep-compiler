@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/type_mismatch.klep:4:13: type error: expected type Int32, but found String literal
+      Int x = "not an int";
+              ^^^^^^^^^^^^

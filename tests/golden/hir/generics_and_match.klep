@@ -1,0 +1,35 @@
+// TEST: hir
+
+generic struct Boxed<T> {
+    T val;
+}
+
+generic enum Maybe<T> {
+    Nothing,
+    Just(T)
+}
+
+generic T identity<T>(T x) {
+    return x;
+}
+
+Int32 id32(Int32 v) { return v; }
+
+Int32 unwrap_or_int(Ref<Maybe<Int32>> m, Int32 fallback) {
+    Int32 out = fallback;
+    match m {
+        Maybe::Nothing => { }
+        Maybe::Just(v) => {
+            out = id32(v);
+        }
+    }
+    return out;
+}
+
+Int main() {
+    Boxed<Int32> b = new Boxed { val = 10 };
+    Int32 bv = b.val;
+    Int32 v = identity(bv);
+    Maybe<Int32> m = new Maybe::Just(v);
+    return unwrap_or_int(m, 0);
+}
