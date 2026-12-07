@@ -211,6 +211,15 @@ static void mir_instr_alloc_to_qbe(
             fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.make_enum.dest, SV_v_args(rg), e_sa.align, e_sa.size); // ptr
             break;
         }
+        case MIR_TY__CAST: {
+            if (instr->info.cast.from_type.ty == TC_TY_Array && instr->info.cast.to_type.ty == TC_TY_Slice) {
+                const SizeAlign sa = calc_size_of(&instr->info.cast.to_type, nct, target_info);
+                const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+                fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n",
+                        instr->info.cast.dest, SV_v_args(ptr_reg), sa.align, sa.size);
+            }
+            break;
+        }
         default: {
             break;
         }
@@ -569,6 +578,16 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
                 fprintf(qbe_out, "  %%v%lu ="SV_format" copy %%v%lu\n",
                         instr->info.cast.dest, SV_v_args(ptr_reg), instr->info.cast.src);
+            } else if (instr->info.cast.from_type.ty == TC_TY_Array && instr->info.cast.to_type.ty == TC_TY_Slice) {
+                const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+                const MIR_temporal_id dest = instr->info.cast.dest;
+                const MIR_temporal_id src = instr->info.cast.src;
+                const size_t len = instr->info.cast.from_type.info.t_array.array_size;
+                fprintf(qbe_out, "  store"SV_format" %%v%lu, %%v%lu\n", SV_v_args(ptr_reg), src, dest);
+                fprintf(qbe_out, "  %%cast%lu_len_val =w copy %lu\n", dest, len);
+                fprintf(qbe_out, "  %%cast%lu_len_ptr ="SV_format" add %%v%lu, %u\n",
+                        dest, SV_v_args(ptr_reg), dest, target_info->ptr_size);
+                fprintf(qbe_out, "  storew %%cast%lu_len_val, %%cast%lu_len_ptr\n", dest, dest);
             } else {
                 INTERNAL_ERROR()
             }

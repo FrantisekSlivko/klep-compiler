@@ -71,6 +71,14 @@ typedef struct {
 
 init_prefixed_full_list_type(IR_typename_pair)
 
+typedef struct {
+    IR_typeuse type;
+    SpannedIdentifier name;
+    bool is_bound;
+} IR_fn_arg;
+
+init_prefixed_full_list_type(IR_fn_arg)
+
 
 
 
@@ -471,7 +479,7 @@ typedef struct IR_func {
     SpannedIdentifier fn_name;
     SV raw_name;
     ModulePathId module_id;
-    IR_typename_pair_LIST args;
+    IR_fn_arg_LIST args;
     IR_block_LIST blocks;
     size_t highest_temporal_number;
     IR_instr_error_info_LIST error_info_list;

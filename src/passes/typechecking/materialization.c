@@ -203,6 +203,9 @@ bool find_type_param_parallel(
             return find_type_param_parallel(t1->info.box.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
         }
         case IR_TY_Slice: {
+            if (t2->ty == TC_TY_Array) {
+                return find_type_param_parallel(t1->info.slice.contained, t2->info.t_array.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            }
             if (t2->ty != TC_TY_Slice && t2->ty != TC_TY_MutSlice && t2->ty != TC_TY_List) return false;
             return find_type_param_parallel(t1->info.slice.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
         }
@@ -496,12 +499,13 @@ size_t materialize_function(
     const IR_typeuse patched_ret_t = materialization_fn_type_patch(&gf->fn.fn_ret_t, &map, nct);
     out_fn.fn_ret_t = patched_ret_t;
 
-    out_fn.args = IR_typename_pair_LIST_new_with_capacity(gf->fn.args.len);
+    out_fn.args = IR_fn_arg_LIST_new_with_capacity(gf->fn.args.len);
     for (size_t a = 0; a < gf->fn.args.len; a++) {
         const IR_typeuse patched_t = materialization_fn_type_patch(&gf->fn.args.array[a].type, &map, nct);
-        IR_typename_pair_LIST_push(&out_fn.args, (IR_typename_pair){
+        IR_fn_arg_LIST_push(&out_fn.args, (IR_fn_arg){
                                        .type = patched_t,
-                                       .name = gf->fn.args.array[a].name
+                                       .name = gf->fn.args.array[a].name,
+                                       .is_bound = gf->fn.args.array[a].is_bound
                                    });
     }
 

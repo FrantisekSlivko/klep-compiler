@@ -1,0 +1,9 @@
+// TEST: error
+
+Int bad(bound Int a, bound Int b) {
+    return a + b;
+}
+
+Int main() {
+    return 0;
+}

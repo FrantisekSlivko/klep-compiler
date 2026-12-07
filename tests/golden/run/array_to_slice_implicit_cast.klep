@@ -1,0 +1,62 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Int32 sum(Slice<Int32> s) {
+    Int32 total = 0;
+    Uint i = 0;
+    while i < s.len {
+        total += s[i];
+        i += 1;
+    }
+    return total;
+}
+
+generic T first<T>(Slice<T> s) {
+    return s[0];
+}
+
+Int32 pick(Slice<Int32> s) {
+    Uint32 len = s.len;
+    return 100 + cast<Int32>(len);
+}
+
+generic Int32 pick<T>(T x) {
+    return 200;
+}
+
+Int32 main() {
+    Array<Int32, 3> a = [10, 20, 30];
+
+    // Direct variable initialization
+    Slice<Int32> s = a;
+    print_int(s.len);
+    print_int(s[0]);
+    print_int(s[1]);
+    print_int(s[2]);
+
+    // Function call with Slice<T> parameter
+    print_int(sum(a));
+
+    // Generic function call inferring T from Array<T, const N>
+    print_int(first(a));
+
+    // Overload resolution: Slice<Int32> beats generic T
+    print_int(pick(a));
+
+    // Auto-deref + implicit cast from Ref<Array<Int32, 3>>
+    Ref<Array<Int32, 3>> r = a;
+    Slice<Int32> s2 = r;
+    print_int(s2.len);
+    print_int(s2[2]);
+
+    return 0;
+}

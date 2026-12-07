@@ -86,10 +86,14 @@ Implemented and tested:
 ```text
 Usage: klep [options] <input.klep>
 
-Options:                                    -o <file>, --output=<file>  Set output file path (default: C compiler default)      --emit-ssa <path>           Emit QBE SSA IR to file (default: empty)                --emit-asm <path>           Emit assembly to file (default: empty)                  --emit-hir                  Dump HIR to stdout (compiler debug option)
+Options:
+  -o <file>, --output=<file>  Set output file path (default: C compiler default)
+  --emit-ssa <path>           Emit QBE SSA IR to file (default: empty)
+  --emit-asm <path>           Emit assembly to file (default: empty)
+  --emit-hir                  Dump HIR to stdout (compiler debug option)
   --emit-mir                  Dump MIR to stdout (compiler debug option)
   --qbe-bin <path>            Set QBE binary path (default: qbe)
-  --cc-bin <path>             Set C compiler binary path (default: clang)
+  --cc-bin <path>             Set C compiler binary path (default: gcc)
   --qbe-target <target>       Set QBE target (default: platform default)
   --cc-args <args>            Extra arguments passed to C compiler (default: empty)
   -h, --help                  Show this help message and exit

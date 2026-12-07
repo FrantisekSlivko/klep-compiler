@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/underscore_digit_ident.klep:4:11: error: expected 'Identifier'
+      Int64 _123 = 1;
+            ^^^^

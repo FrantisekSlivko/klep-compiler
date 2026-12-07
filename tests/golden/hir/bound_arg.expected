@@ -1,0 +1,50 @@
+module 0 at '<GOLDEN_DIR>/hir/bound_arg.klep':
+  function 'first' (FN__M0_O0__first) {
+    args: [
+      bound Slice<Int32> list,
+      Uint32 idx
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'list' %1, 'idx' %2 }
+        VAR_DECL $list %1 {Slice<Int32>}
+        VAR_DECL $idx %2 {Uint32}
+        %3 = INDEX_PTR %1 [ %2 ]
+        %4 = MOVE %3
+        DROP $idx %2 'Uint32'
+        DROP $list %1 'Slice<Int32>'
+        RETURN %4
+    ]
+  }
+  function 'second' (FN__M0_O0__second) {
+    args: [
+      Uint32 i,
+      bound Int32 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'i' %1, 'val' %2 }
+        VAR_DECL $i %1 {Uint32}
+        VAR_DECL $val %2 {Int32}
+        %3 = MOVE %2
+        DROP $val %2 'Int32'
+        DROP $i %1 'Uint32'
+        RETURN %3
+    ]
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: { 'x' %3 }
+        %1 = CONST_INT 5
+        %2 = CALL <id> (%1)
+        VAR_DECL $x %3 {Int32}
+        %3 = MOVE %2
+        %4 = CONST_INT 0
+        %5 = CALL <second> (%4, %3)
+        %6 = MOVE %5
+        DROP $x %3 'Int32'
+        RETURN %6
+    ]
+  }

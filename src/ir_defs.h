@@ -233,6 +233,7 @@ typedef struct {
     SpannedIdentifier name;
     bool has_constructor;
     SpannedIdentifier_LIST constructor;
+    bool is_bound;
     // Identifier_LIST constructor;
 } CFFI_arg;
 

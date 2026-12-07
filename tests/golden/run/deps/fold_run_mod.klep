@@ -1,0 +1,7 @@
+Int64 mul_acc(Int64 a) {
+    return a * 10;
+}
+
+Int64 mul_acc(Int64 acc, Int64 b) {
+    return acc * b;
+}

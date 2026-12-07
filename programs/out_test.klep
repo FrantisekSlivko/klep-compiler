@@ -22,14 +22,17 @@ Int main() {
     print(msg);
 
     greet::Double<Int, Char> dc = new greet::Double { v1=5, v2='@' };
-    print("dc.v1 = ");
-    print(dc.v1);
-    print(", dc.v2 = ");
+
     Char dc_v2 = dc.v2;
-    print(cast<Uint8>(dc_v2));
-    print(" = '");
-    print(dc_v2);
-    print("'\n");
+    print!("dc.v1 = ", dc.v1, ", dc.v2 = ", cast<Uint8>(dc_v2), " = '", dc.v2, "'\n");
+    // print("dc.v1 = ");
+    // print(dc.v1);
+    // print(", dc.v2 = ");
+    // Char dc_v2 = dc.v2;
+    // print(cast<Uint8>(dc_v2));
+    // print(" = '");
+    // print(dc_v2);
+    // print("'\n");
 
     greet::greet();
 

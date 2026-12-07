@@ -1,0 +1,40 @@
+// TEST: hir
+
+import deps::fold_mod;
+
+Int add() {
+    return 0;
+}
+
+Int add(Int a) {
+    return a;
+}
+
+Int add(Int a, Int b) {
+    return a + b;
+}
+
+Void sink() {
+    Int x = 0;
+}
+
+Int sink(Int a) {
+    return a;
+}
+
+Void sink(Int a, Int b) {
+    Int x = a + b;
+}
+
+Int main() {
+    Int r0 = add!();
+    Int r1 = add!(1);
+    Int r2 = add!(1, 2);
+    Int r3 = add!(1, 2, 3);
+    Int rq = deps::fold_mod::add!(1, 2);
+    sink!();
+    sink!(1);
+    sink!(1, 2);
+    deps::fold_mod::sink!(1, 2);
+    return r0 + r1 + r2 + r3 + rq;
+}

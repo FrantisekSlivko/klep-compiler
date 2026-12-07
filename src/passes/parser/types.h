@@ -111,7 +111,7 @@ typedef struct {
     IR_instr_error_info_LIST* func_error_info_list;
     uint64_t temporal_fn_cnt;
     P_compilation_scope_LIST compilation_scope;
-    IR_typename_pair_LIST* fn_args;
+    IR_fn_arg_LIST* fn_args;
 
     IR_incomplete_TypeTable type_table;
     CFFI_IR_extern_fn_LIST external_functions;

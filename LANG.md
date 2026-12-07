@@ -74,6 +74,38 @@ Box<Int> bx = box(c);
 Int ubx = bx;
 ```
 
+## implicit casts
+
+Implicit casts are applied automatically wherever a value's type differs from the expected target type (variable initialization, assignment, function arguments, and return values) without requiring an explicit `cast<T>(...)`.
+
+### supported implicit conversions
+
+1. **Primitive widening**
+   - **Signed integers**: `Int8` -> `Int16` -> `Int32` -> `Int64`
+   - **Unsigned integers**: `Uint8` -> `Uint16` -> `Uint32` -> `Uint64`
+   - **Unsigned to signed** (only when every possible value fits):
+     - `Uint8` -> `Int16`, `Int32`, `Int64`
+     - `Uint16` -> `Int32`, `Int64`
+     - `Uint32` -> `Int64`
+   - **Floating-point**: `Float32` -> `Float64`
+   - **`Char` and `Bool`**: `Char` or `Bool` -> any signed or unsigned integer (`Int8`..`Int64`, `Uint8`..`Uint64`)
+
+2. **Integer constant narrowing**
+   - A compile-time known integer value (such as an integer literal) can implicitly convert to `Int8`, `Uint8`, `Int16`, `Uint16`, `Int32`, `Uint32`, or `Char` (`0..255`) if its value is within the target type's range.
+
+3. **Mutability and reference conversions**
+   - `MutRef<T>` -> `Ref<T>`
+   - `MutSlice<T>` -> `Slice<T>`
+
+4. **Container-to-slice conversions**
+   - `List<T>` -> `Slice<T>` or `MutSlice<T>`
+   - `Array<T, const N>` -> `Slice<T>` (creates a non-owning slice `{ ptr, len }` with `len == N`; `Array<T, const N>` does not implicitly cast to `MutSlice<T>`)
+
+### interaction with auto-deref, lifetimes, and overloads
+- **Auto-deref**: `Ref<T>`, `MutRef<T>`, and `Box<T>` auto-deref before implicit cast rules are checked (for example, `Ref<Array<T, const N>>` auto-derefs to `Array<T, const N>` and then implicitly casts to `Slice<T>`).
+- **Lifetimes**: Any `Slice<T>` or `MutSlice<T>` obtained via implicit conversion from `List<T>` or `Array<T, const N>` is non-owning and must not outlive the underlying `List` or `Array` (see [general Ref/Slice rule](#general-refslice-rule)).
+- **Overload resolution**: Exact type matches take precedence over implicit casts; widening/container-to-slice conversions rank ahead of constant narrowing, auto-ref/auto-deref, and generic fallback parameters.
+
 ### structs
 
 ```text
@@ -207,6 +239,31 @@ Int32 add_offset(Int32 x, Int32 offset) {
 
 Int32 n = 10;
 Int32 r = n.add_offset(5); // equivalent to add_offset(n, 5)
+```
+
+### fold function call
+
+A function can be called with the fold call syntax `<fn>!(<args>)` (or module-qualified `<mod>::<fn>!(<args>)`), which desugars in the parser into left-associated nested function calls:
+
+- `fn!()` → `fn()`
+- `fn!(a)` → `fn(a)`
+- `fn!(a, b)` → `fn(fn(a), b)`
+- `fn!(a, b, c)` → `fn(fn(fn(a), b), c)`
+
+Note that `!(` must have no whitespace between `!` and `(`; `fn! (a)` is tokenized as `!` followed by `(` and is not a fold call.
+
+Fold calls are supported in both expression and statement positions (`fn!(a, b);`, where intermediate inner calls return values and the outermost call discards its return value). Arguments and calls are evaluated left-to-right in the exact order of the desugared nested calls: `a` is evaluated and `fn(a)` is called before `b` is evaluated, then `fn(r1, b)` is called before `c` is evaluated, and so on.
+
+```text
+Int32 add(Int32 a) {
+    return a;
+}
+
+Int32 add(Int32 a, Int32 b) {
+    return a + b;
+}
+
+Int32 sum = add!(1, 2, 3); // equivalent to add(add(add(1), 2), 3)
 ```
 
 

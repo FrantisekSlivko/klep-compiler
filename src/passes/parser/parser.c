@@ -95,9 +95,23 @@ Identifier SV_to_identifier(khash_t(sv_u64_map)* restrict identifier_map, uint64
     return id;
 }
 
+bool P_is_valid_identifier(const Token t) {
+    if (t == NULL || t->len == 0) {
+        return false;
+    }
+    size_t i = 0;
+    while (i < t->len && t->start[i] == '_') {
+        i++;
+    }
+    if (i >= t->len) {
+        return false;
+    }
+    const char c = t->start[i];
+    return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z');
+}
+
 Identifier P_to_identifier(Parser* restrict p, const Token restrict t) {
-    const char c1 = *t->start;
-    if (!(('a' <= c1 && c1 <= 'z') || ('A' <= c1 && c1 <= 'Z'))) {
+    if (!P_is_valid_identifier(t)) {
         const SV msg = SV_from_str("expected 'Identifier'");
         P_syntax_error(p, t, msg);
         exit(1);
@@ -1751,8 +1765,164 @@ void P_get_function_call_stmt(Parser* p) {
 
     P_require_having_next_token(p, TT_StartBracket);
     const Token nx = P_next_token(p);
-    if (!Token_cmp(nx, "(")) {
-        INTERNAL_ERROR("expected '(' based on fn_call_stmt being called");
+    const bool is_fold = Token_cmp(nx, "!(");
+    if (!Token_cmp(nx, "(") && !is_fold) {
+        INTERNAL_ERROR("expected '(' or '!(' based on fn_call_stmt being called");
+    }
+
+    if (is_fold) {
+        P_require_having_next_token(p, TT_EndBracket);
+        const Token kx = P_peek_token(p);
+        if (Token_cmp(kx, ")")) {
+            P_next_token(p);
+            IR_temporal_LIST* args = malloc(sizeof(IR_temporal_LIST));
+            *args = IR_temporal_LIST_new();
+            P_emit(p, (IR_instr){
+                       .ty = IR_INST_TY__FN_CALL_RETVOID,
+                       .info.fn_call_retvoid = {
+                           .path = (IR_path){ .array = path_list.array, .len = path_list.len },
+                           .span = name_span,
+                           .args = args
+                       }
+                   }, (IR_instr_error_info){
+                       .kind = IR_IEI_function_call,
+                       .info.function_call = {
+                           .name = name_span,
+                           .args = NULL,
+                           .args_cnt = 0,
+                           .whole = TS_merge(&name_span, &(TokenSpan){*kx})
+                       }
+                   });
+            P_require_semicolon();
+            return;
+        }
+
+        const IR_temporal_with_span expr1 = P_get_expr(p);
+        P_require_having_next_token(p, TT_EndBracket);
+        const Token jx = P_next_token(p);
+        if (!Token_cmp(jx, ")") && !Token_cmp(jx, ",")) {
+            P_syntax_error(p, jx, SV_from_str("expected either ',' or ')'"));
+            exit(1);
+        }
+
+        IR_temporal_LIST* args1 = malloc(sizeof(IR_temporal_LIST));
+        *args1 = IR_temporal_LIST_new();
+        IR_temporal_LIST_push(args1, expr1.temp);
+        TokenSpan_LIST args1_spans = TokenSpan_LIST_new();
+        TokenSpan_LIST_push(&args1_spans, expr1.span);
+        TokenSpan_LIST_shrink(&args1_spans);
+
+        if (Token_cmp(jx, ")")) {
+            P_emit(p, (IR_instr){
+                       .ty = IR_INST_TY__FN_CALL_RETVOID,
+                       .info.fn_call_retvoid = {
+                           .path = (IR_path){ .array = path_list.array, .len = path_list.len },
+                           .span = name_span,
+                           .args = args1
+                       }
+                   }, (IR_instr_error_info){
+                       .kind = IR_IEI_function_call,
+                       .info.function_call = {
+                           .name = name_span,
+                           .args = args1_spans.array,
+                           .args_cnt = args1_spans.len,
+                           .whole = TS_merge(&name_span, &(TokenSpan){*jx})
+                       }
+                   });
+            P_require_semicolon();
+            return;
+        }
+
+        IR_temporal acc = P_new_temporal(p);
+        TokenSpan acc_span = TS_merge(&name_span, &expr1.span);
+        SpannedIdentifier* path_copy1 = malloc(sizeof(SpannedIdentifier) * path_list.len);
+        memcpy(path_copy1, path_list.array, sizeof(SpannedIdentifier) * path_list.len);
+
+        P_emit(p, (IR_instr){
+                   .ty = IR_INST_TY__FN_CALL_RETVAL,
+                   .info.fn_call_retval = {
+                       .dest = acc,
+                       .path = (IR_path){ .array = path_copy1, .len = path_list.len },
+                       .span = name_span,
+                       .args = args1
+                   }
+               }, (IR_instr_error_info){
+                   .kind = IR_IEI_function_call,
+                   .info.function_call = {
+                       .name = name_span,
+                       .args = args1_spans.array,
+                       .args_cnt = args1_spans.len,
+                       .whole = acc_span
+                   }
+               });
+
+        while (1) {
+            const IR_temporal_with_span expr_k = P_get_expr(p);
+            P_require_having_next_token(p, TT_EndBracket);
+            const Token del = P_next_token(p);
+            if (!Token_cmp(del, ")") && !Token_cmp(del, ",")) {
+                P_syntax_error(p, del, SV_from_str("expected either ',' or ')'"));
+                exit(1);
+            }
+
+            const bool is_last = Token_cmp(del, ")");
+            IR_temporal_LIST* args_k = malloc(sizeof(IR_temporal_LIST));
+            *args_k = IR_temporal_LIST_new();
+            IR_temporal_LIST_push(args_k, acc);
+            IR_temporal_LIST_push(args_k, expr_k.temp);
+
+            TokenSpan_LIST args_k_spans = TokenSpan_LIST_new();
+            TokenSpan_LIST_push(&args_k_spans, acc_span);
+            TokenSpan_LIST_push(&args_k_spans, expr_k.span);
+            TokenSpan_LIST_shrink(&args_k_spans);
+
+            SpannedIdentifier* path_copy_k = malloc(sizeof(SpannedIdentifier) * path_list.len);
+            memcpy(path_copy_k, path_list.array, sizeof(SpannedIdentifier) * path_list.len);
+
+            if (is_last) {
+                P_emit(p, (IR_instr){
+                           .ty = IR_INST_TY__FN_CALL_RETVOID,
+                           .info.fn_call_retvoid = {
+                               .path = (IR_path){ .array = path_copy_k, .len = path_list.len },
+                               .span = name_span,
+                               .args = args_k
+                           }
+                       }, (IR_instr_error_info){
+                           .kind = IR_IEI_function_call,
+                           .info.function_call = {
+                               .name = name_span,
+                               .args = args_k_spans.array,
+                               .args_cnt = args_k_spans.len,
+                               .whole = TS_merge(&name_span, &(TokenSpan){*del})
+                           }
+                       });
+                SpannedIdentifier_LIST_free(&path_list);
+                P_require_semicolon();
+                return;
+            }
+
+            const IR_temporal next_acc = P_new_temporal(p);
+            const TokenSpan next_span = TS_merge(&name_span, &expr_k.span);
+            P_emit(p, (IR_instr){
+                       .ty = IR_INST_TY__FN_CALL_RETVAL,
+                       .info.fn_call_retval = {
+                           .dest = next_acc,
+                           .path = (IR_path){ .array = path_copy_k, .len = path_list.len },
+                           .span = name_span,
+                           .args = args_k
+                       }
+                   }, (IR_instr_error_info){
+                       .kind = IR_IEI_function_call,
+                       .info.function_call = {
+                           .name = name_span,
+                           .args = args_k_spans.array,
+                           .args_cnt = args_k_spans.len,
+                           .whole = next_span
+                       }
+                   });
+            acc = next_acc;
+            acc_span = next_span;
+        }
     }
 
     IR_temporal_LIST* args = malloc(sizeof(IR_temporal_LIST));
@@ -2494,7 +2664,7 @@ void P_get_stmt(Parser* p) {
         return;
     }
 
-    if (Token_cmp(t2, "(")) {
+    if (Token_cmp(t2, "(") || Token_cmp(t2, "!(")) {
         // function call
         P_get_function_call_stmt(p);
         return;
@@ -2512,7 +2682,7 @@ void P_get_stmt(Parser* p) {
                 break;
             }
         }
-        if (P_has_next(p) && Token_cmp(P_peek_token(p), "(")) {
+        if (P_has_next(p) && (Token_cmp(P_peek_token(p), "(") || Token_cmp(P_peek_token(p), "!("))) {
             is_fn_call = true;
         }
         p->positioner.pos = scan_pos;
@@ -2523,7 +2693,7 @@ void P_get_stmt(Parser* p) {
     }
 
     // <name>.<fn>(<args>)
-    if (Token_cmp(t2, ".") && (Token_cmp(t4, "<") || Token_cmp(t4, "(")) && t3->len > 0 && isalpha(t3->start[0])) {
+    if (Token_cmp(t2, ".") && (Token_cmp(t4, "<") || Token_cmp(t4, "(")) && P_is_valid_identifier(t3)) {
         P_get_expr(p);
         P_require_semicolon()
         return;
@@ -2672,25 +2842,29 @@ void P_get_top_struct(Parser* p) {
 }
 
 
-void P_get_top_fn(Parser* p) {
-    p->temporal_fn_cnt = 0;
-    p->compilation_scope = P_compilation_scope_LIST_new();
-
-    const IR_typeuse fn_ret_t = P_get_typeuse(p, true);
-
-    P_require_having_next_token(p, TT_Identifier);
-    const Token raw_fn_name = P_next_token(p);
-    const Identifier fn_name = P_to_identifier(p, raw_fn_name);
-
+IR_fn_arg_LIST P_parse_fn_args(Parser* restrict p) {
     P_require_next_be(p, TT_StartBracket, SV_from_str_len("(", 1));
 
-    IR_typename_pair_LIST args = IR_typename_pair_LIST_new();
+    IR_fn_arg_LIST args = IR_fn_arg_LIST_new();
+    bool has_bound_arg = false;
 
     while (1) {
         P_require_having_next_token(p, TT_EndBracket);
         if (Token_cmp(P_peek_token(p), ")")) {
             break;
         }
+
+        bool is_bound = false;
+        if (Token_cmp(P_peek_token(p), "bound")) {
+            const Token bound_tok = P_next_token(p);
+            if (has_bound_arg) {
+                P_syntax_error(p, bound_tok, SV_from_str("at most one argument per function may be marked 'bound'"));
+                exit(1);
+            }
+            has_bound_arg = true;
+            is_bound = true;
+        }
+
         const IR_typeuse ty = P_get_typeuse(p, false);
 
         P_require_having_next_token(p, TT_Identifier);
@@ -2703,7 +2877,7 @@ void P_get_top_fn(Parser* p) {
 
         const Identifier id_name = P_to_identifier(p, name);
 
-        IR_typename_pair_LIST_push(&args, (IR_typename_pair){.type = ty, .name = {id_name, (TokenSpan){*name}}});
+        IR_fn_arg_LIST_push(&args, (IR_fn_arg){.type = ty, .name = {id_name, (TokenSpan){*name}}, .is_bound = is_bound});
 
         if (Token_cmp(P_peek_token(p), ")")) {
             break;
@@ -2711,8 +2885,21 @@ void P_get_top_fn(Parser* p) {
         P_require_next_be(p, TT_Comma, SV_from_str_len(",", 1));
     }
 
-
     P_require_next_be(p, TT_EndBracket, SV_from_str_len(")", 1));
+    return args;
+}
+
+void P_get_top_fn(Parser* p) {
+    p->temporal_fn_cnt = 0;
+    p->compilation_scope = P_compilation_scope_LIST_new();
+
+    const IR_typeuse fn_ret_t = P_get_typeuse(p, true);
+
+    P_require_having_next_token(p, TT_Identifier);
+    const Token raw_fn_name = P_next_token(p);
+    const Identifier fn_name = P_to_identifier(p, raw_fn_name);
+
+    IR_fn_arg_LIST args = P_parse_fn_args(p);
 
     // -------------------------------------------------------------
 
@@ -2819,7 +3006,7 @@ void P_get_top_fn(Parser* p) {
 
         const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
         for (size_t n = args.len; n-- > 0;) {
-            const IR_typename_pair a = args.array[n];
+            const IR_fn_arg a = args.array[n];
             for (size_t b = 0; b < bindings->len; b++) {
                 if (bindings->array[b].variable.identifier != a.name.identifier) continue;
 
@@ -3361,13 +3548,14 @@ void P_get_top_extern_fn(Parser* p) {
     const Identifier fn_name = P_to_identifier(p, raw_fn_name);
 
     const CFFI_arg ret = (CFFI_arg){
-        ret_type, {fn_name, (TokenSpan){*raw_fn_name}}, has_ret_type_constructor, ret_type_constructor
+        ret_type, {fn_name, (TokenSpan){*raw_fn_name}}, has_ret_type_constructor, ret_type_constructor, false
     };
 
 
     P_require_next_be(p, TT_StartBracket, SV_from_str_len("(", 1));
 
     CFFI_arg_LIST args = CFFI_arg_LIST_new();
+    bool has_bound_arg = false;
 
     while (1) {
         P_require_having_next_token(p, TT_EndBracket);
@@ -3375,6 +3563,17 @@ void P_get_top_extern_fn(Parser* p) {
         if (Token_cmp(t, ")")) {
             P_next_token(p);
             break;
+        }
+
+        bool is_bound = false;
+        if (Token_cmp(t, "bound")) {
+            const Token bound_tok = P_next_token(p);
+            if (has_bound_arg) {
+                P_syntax_error(p, bound_tok, SV_from_str("at most one argument per function may be marked 'bound'"));
+                exit(1);
+            }
+            has_bound_arg = true;
+            is_bound = true;
         }
 
         const IR_typeuse type = P_get_typeuse(p, false);
@@ -3387,7 +3586,7 @@ void P_get_top_extern_fn(Parser* p) {
         const bool has_type_constructor = P_get_extern_fn_type_constructor(p, &type_constructor);
 
         CFFI_arg_LIST_push(&args, (CFFI_arg){
-                               type, {name, (TokenSpan){*raw_name}}, has_type_constructor, type_constructor
+                               type, {name, (TokenSpan){*raw_name}}, has_type_constructor, type_constructor, is_bound
                            });
 
         P_require_having_next_token(p, TT_EndBracket);
@@ -3537,37 +3736,7 @@ void P_get_top_generic_function(Parser* restrict p) {
     P_get_generic_def_args(p, &generic_args);
     P_require_next_be(p, TT_Greater, SV_from_str_len(">", 1));
 
-    P_require_next_be(p, TT_StartBracket, SV_from_str_len("(", 1));
-
-    IR_typename_pair_LIST args = IR_typename_pair_LIST_new();
-
-    while (1) {
-        P_require_having_next_token(p, TT_EndBracket);
-        if (Token_cmp(P_peek_token(p), ")")) {
-            break;
-        }
-        const IR_typeuse ty = P_get_typeuse(p, false);
-
-        P_require_having_next_token(p, TT_Identifier);
-        const Token pre_name_token = &p->positioner.ref->array[p->positioner.pos - 1];
-        const Token name = P_next_token(p);
-        if (Token_cmp(name, ",")) {
-            expected_token_error(&p->source, &p->source_filename, pre_name_token, "argument name");
-            exit(1);
-        }
-
-        const Identifier id_name = P_to_identifier(p, name);
-
-        IR_typename_pair_LIST_push(&args, (IR_typename_pair){.type = ty, .name = {id_name, (TokenSpan){*name}}});
-
-        if (Token_cmp(P_peek_token(p), ")")) {
-            break;
-        }
-        P_require_next_be(p, TT_Comma, SV_from_str_len(",", 1));
-    }
-
-
-    P_require_next_be(p, TT_EndBracket, SV_from_str_len(")", 1));
+    IR_fn_arg_LIST args = P_parse_fn_args(p);
 
     // check if this generic function is a redefinition
 
@@ -3687,7 +3856,7 @@ void P_get_top_generic_function(Parser* restrict p) {
     } else {
         const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
         for (size_t n = args.len; n-- > 0;) {
-            const IR_typename_pair a = args.array[n];
+            const IR_fn_arg a = args.array[n];
             for (size_t b = 0; b < bindings->len; b++) {
                 if (bindings->array[b].variable.identifier != a.name.identifier) continue;
 

@@ -1,0 +1,95 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_tag(Int64 tag) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], tag);
+}
+
+Int64 arg(Int64 tag, Int64 val) {
+    print_tag(tag);
+    return val;
+}
+
+Int64 step(Int64 a) {
+    print_tag(100 + a);
+    return a * 10;
+}
+
+Int64 step(Int64 acc, Int64 b) {
+    print_tag(200 + b);
+    return acc + b;
+}
+
+generic T combine<T>(T a) {
+    return a;
+}
+
+generic T combine<T>(T a, T b) {
+    return a + b;
+}
+
+struct Pair {
+    Int64 sum;
+}
+
+Pair make_pair(Int64 a) {
+    return new Pair { sum = a };
+}
+
+Pair make_pair(Pair acc, Int64 b) {
+    return new Pair { sum = acc.sum + b };
+}
+
+Int64 zero() {
+    return 42;
+}
+
+Void emit_seq(Int64 a) {
+    print_tag(300 + a);
+}
+
+Int64 emit_seq_val(Int64 a) {
+    print_tag(400 + a);
+    return a;
+}
+
+Void emit_seq(Int64 a, Int64 b) {
+    print_tag(500 + a + b);
+}
+
+Int64 emit_stmt(Int64 a) {
+    print_tag(600 + a);
+    return a;
+}
+
+Void emit_stmt(Int64 acc, Int64 b) {
+    print_tag(700 + acc + b);
+}
+
+Int main() {
+    // Evaluation order: arg(1,1) -> step(1) -> arg(2,2) -> step(10,2) -> arg(3,3) -> step(12,3)
+    Int64 r_order = step!(arg(1, 1), arg(2, 2), arg(3, 3));
+    print_tag(r_order);
+
+    // 0-arg fold call
+    print_tag(zero!());
+
+    // Generic + overload fold call
+    Int64 r_gen = combine!(10, 20, 30);
+    print_tag(r_gen);
+
+    // Struct fold call
+    Pair p = make_pair!(5, 7, 8);
+    print_tag(p.sum);
+
+    // Statement-level fold calls
+    emit_seq!(1);
+    emit_stmt!(4, 5);
+
+    return 0;
+}

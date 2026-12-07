@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/multiple_bound_args.klep:3:22: error: at most one argument per function may be marked 'bound'
+  Int bad(bound Int a, bound Int b) {
+                       ^^^^^

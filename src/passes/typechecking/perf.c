@@ -600,6 +600,11 @@ bool can_be_implicit_casted(const TC_typeid* from, const TC_typeid* to) {
         is_type_eq(from->info.contained, to->info.contained)) {
         return true;
     }
+    if (from->ty == TC_TY_Array &&
+        to->ty == TC_TY_Slice &&
+        is_type_eq(from->info.t_array.contained, to->info.contained)) {
+        return true;
+    }
     return false;
 }
 

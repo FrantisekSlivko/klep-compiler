@@ -1,0 +1,20 @@
+// TEST: hir
+
+extern int abs(int x) into Int32 my_abs(bound Int32 x);
+
+Int first(bound Slice<Int> list, Uint idx) {
+    return list[idx];
+}
+
+Int second(Uint i, bound Int val) {
+    return val;
+}
+
+generic T id<T>(bound T x) {
+    return x;
+}
+
+Int main() {
+    Int x = id(5);
+    return second(0, x);
+}

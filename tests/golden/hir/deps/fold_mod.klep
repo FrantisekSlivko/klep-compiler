@@ -1,0 +1,15 @@
+Int add(Int a) {
+    return a;
+}
+
+Int add(Int a, Int b) {
+    return a + b;
+}
+
+Int sink(Int a) {
+    return a;
+}
+
+Void sink(Int a, Int b) {
+    Int x = a + b;
+}

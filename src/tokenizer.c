@@ -35,6 +35,7 @@ static inline bool p_is_word_char(const char c) {
 static inline bool p_is_double_char_token(const char a, const char b) {
     return (a == '=' && b == '=') ||
            (a == '!' && b == '=') ||
+           (a == '!' && b == '(') ||
            (a == '<' && b == '=') ||
            (a == '>' && b == '=') ||
            (a == '&' && b == '&') ||

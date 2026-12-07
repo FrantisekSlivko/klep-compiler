@@ -1,0 +1,105 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import deps::fold_run_mod;
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_val(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Int64 arg(Int64 tag, Int64 val) {
+    print_val(tag);
+    return val;
+}
+
+Int64 next_arg(MutRef<Int64> counter, Int64 tag) {
+    counter += 1;
+    Int64 v = counter;
+    print_val(tag * 100 + v);
+    return v;
+}
+
+Int64 step(Int64 a) {
+    print_val(1000 + a);
+    return a * 10;
+}
+
+Int64 step(Int64 acc, Int64 b) {
+    print_val(2000 + acc * 10 + b);
+    return acc + b;
+}
+
+Int64 stmt_step(Int64 a) {
+    print_val(3000 + a);
+    return a * 10;
+}
+
+Int64 stmt_step(Int64 acc, Int64 b) {
+    print_val(4000 + acc + b);
+    return acc + b;
+}
+
+struct Pair {
+    Int64 sum;
+}
+
+Pair make_pair(Int64 a) {
+    return new Pair { sum = a };
+}
+
+Pair make_pair(Pair acc, Int64 b) {
+    return new Pair { sum = acc.sum + b };
+}
+
+Int64 get_sum(Pair p) {
+    return p.sum;
+}
+
+Int main() {
+    // 1. Fold call vs explicit desugared nested call
+    Int64 r_fold = step!(arg(1, 1), arg(2, 2), arg(3, 3));
+    print_val(r_fold);
+    Int64 r_manual = step(step(step(arg(1, 1)), arg(2, 2)), arg(3, 3));
+    print_val(r_manual);
+
+    // 2. Shared mutable counter proves interleaved argument & call evaluation
+    Int64 counter = 0;
+    MutRef<Int64> counter_ref = counter;
+    Int64 r_counter = step!(next_arg(counter_ref, 1), next_arg(counter_ref, 2), next_arg(counter_ref, 3));
+    print_val(r_counter);
+
+    // 3. Nested fold calls (left-nested and right-nested) vs manual
+    Int64 r_left_fold = step!(step!(arg(1, 1), arg(2, 2)), arg(3, 3));
+    print_val(r_left_fold);
+    Int64 r_left_manual = step(step(step(step(arg(1, 1)), arg(2, 2))), arg(3, 3));
+    print_val(r_left_manual);
+
+    Int64 r_right_fold = step!(arg(1, 1), step!(arg(2, 2), arg(3, 3)));
+    print_val(r_right_fold);
+    Int64 r_right_manual = step(step(arg(1, 1)), step(step(arg(2, 2)), arg(3, 3)));
+    print_val(r_right_manual);
+
+    // 4. 1-argument fold call
+    Int64 r_one = step!(arg(4, 9));
+    print_val(r_one);
+
+    // 5. 3-argument statement-level fold call (outermost return value discarded)
+    stmt_step!(arg(5, 1), arg(6, 2), arg(7, 3));
+
+    // 6. Trailing UFCS accessor and binary expression
+    Int64 direct_field = make_pair!(5, 7, 8).get_sum();
+    print_val(direct_field);
+    Int64 expr_sum = step!(1, 2) + step!(3, 4);
+    print_val(expr_sum);
+
+    // 7. Module-qualified fold call execution
+    Int64 mod_res = deps::fold_run_mod::mul_acc!(2, 3, 4);
+    print_val(mod_res);
+
+    return 0;
+}

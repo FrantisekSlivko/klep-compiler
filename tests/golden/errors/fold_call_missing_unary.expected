@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/fold_call_missing_unary.klep:8:13: type error: no overload of function 'add' takes 1 arguments
+      Int x = add!(1, 2);
+              ^^^

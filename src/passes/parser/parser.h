@@ -45,6 +45,7 @@ Identifier SV_to_identifier(
 void P_syntax_error(const Parser* restrict p, const Token restrict t, SV msg);
 void P_require_having_next_token(Parser* p, const TokenType t);
 Token P_require_next_be(Parser* p, const TokenType t, const SV cmp);
+bool P_is_valid_identifier(const Token t);
 Identifier P_to_identifier(Parser* restrict p, const Token restrict t);
 IR_typeuse P_get_typeuse(Parser* p, bool allow_void);
 

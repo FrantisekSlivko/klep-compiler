@@ -1,0 +1,66 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+struct _Box {
+    Int64 __val;
+}
+
+enum __Choice {
+    _First(Int64),
+    ___Second(Int64)
+}
+
+Int64 _add(Int64 _x, Int64 __y) {
+    return _x + __y;
+}
+
+Int64 _bump(MutRef<_Box> _b, Int64 ___delta) {
+    _b.__val += ___delta;
+    return _b.__val;
+}
+
+Int64 __get(Ref<_Box> _b) {
+    return _b.__val;
+}
+
+Int main() {
+    Int64 _a = 10;
+    Int64 __b = 20;
+    Int64 ___C = _add(_a, __b);
+    print_int(___C);
+
+    _Box _box = new _Box { __val = 5 };
+    _box._bump(7);
+    print_int(_box.__get());
+
+    __Choice _c1 = new __Choice::_First(42);
+    match _c1 {
+        __Choice::_First(__v) => {
+            print_int(__v);
+        }
+        _ => {
+            print_int(0);
+        }
+    }
+
+    __Choice _c2 = new __Choice::___Second(99);
+    match _c2 {
+        __Choice::_First(_ignored) => {
+            print_int(_ignored);
+        }
+        _ => {
+            print_int(1);
+        }
+    }
+
+    return 0;
+}

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.12)
-set(CMAKE_C_COMPILER clang)
+# set(CMAKE_C_COMPILER clang)
 
 project(KlepCompiler C)
 
@@ -35,11 +35,12 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID MATCHES "Clang")
             -Wno-error=unused-result
             -Wno-error=unused-function
             -Werror=missing-field-initializers
+            -Wnewline-eof
     )
 
     target_compile_options(main PRIVATE
             $<$<CONFIG:Debug>:   -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer>
-            $<$<CONFIG:Release>: -O2 -DNDEBUG -static>
+            $<$<CONFIG:Release>: -O2 -DNDEBUG>
     )
 endif()
 

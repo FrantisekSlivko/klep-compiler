@@ -275,8 +275,11 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                 if (fn->args.len > 0) {
                     printf("    args: [\n");
                     for (size_t a = 0; a < fn->args.len; a++) {
-                        const IR_typename_pair arg = fn->args.array[a];
+                        const IR_fn_arg arg = fn->args.array[a];
                         printf("      ");
+                        if (arg.is_bound) {
+                            printf("bound ");
+                        }
                         print_IR_typeuse(&arg.type, identifier_map);
                         printf(" "SV_format, SV_v_args(arg.name.span.sv));
                         if (a + 1 != fn->args.len) {
@@ -379,11 +382,12 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             const CFFI_IR_extern_fn ef = mod->parser.external_functions.array[n];
             const SV mangled_name = mangle_function_name(&ef.kelp_fn_name, mod->id, 0);
 
-            IR_typename_pair_LIST args = IR_typename_pair_LIST_new_with_capacity(ef.args.len);
+            IR_fn_arg_LIST args = IR_fn_arg_LIST_new_with_capacity(ef.args.len);
             for (size_t a = 0; a < ef.args.len; a++) {
-                IR_typename_pair_LIST_push(&args, (IR_typename_pair) {
+                IR_fn_arg_LIST_push(&args, (IR_fn_arg) {
                     .type = ef.args.array[a].type,
-                    .name = ef.args.array[a].name
+                    .name = ef.args.array[a].name,
+                    .is_bound = ef.args.array[a].is_bound
                 });
             }
             const IR_func stub_fn = (IR_func) {
@@ -469,7 +473,8 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     FILE* qbe_in = backend_open(compiler_args);
 
     if (qbe_in == NULL) {
-        perror("fopen");
+        perror("backend_open");
+        exit(1);
     }
 
     TC_typeid_LIST qbe_type_table = TC_typeid_LIST_new();
@@ -495,9 +500,11 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     }
 
 
-    backend_close(qbe_in, compiler_args);
+    if (!backend_close(qbe_in, compiler_args)) {
+        exit(1);
+    }
 
-    printf("DONE\n");
+    // printf("DONE\n");
 
 
     // if (type_needing_destructor.len > 0) {
