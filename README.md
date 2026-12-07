@@ -1,46 +1,102 @@
 # klep compiler
 
-**Klep** is a statically typed programming language and multi-stage SSA compiler written in C targeting the [QBE](https://c9x.me) compiler backend. *(In Progress)*
+**Klep** is a statically typed programming language and multi-stage SSA compiler written in C targeting the [QBE](https://c9x.me) compiler backend.
+
+The project is actively developed and includes a growing language implementation with regression-tested support for generics, overloads, enums, pattern matching, modules, references, and multiple IR stages.
+
+
+The repository contains golden tests covering successful compilation, runtime execution, compiler diagnostics, and IR generation.
+
 
 ## Architecture
 - Frontend & IR: Emits SSA HIR directly during parsing without building an AST or resolving types.
 - HIR Analysis: Type inference on temporals and stack slot materialization for address taken or oversized values.
-- Middle-End: Progressive lowering from SSA HIR to SSA MIR with static type checking, lazy monomorphization for generics, and an RAII verification pass.
+- Middle-End: Progressive lowering from SSA HIR to SSA MIR with static type checking and lazy monomorphization for generics.
 - Backend: Lowers verified SSA MIR to QBE IR.
 
-## in progress
-not implemented:
-- RAII verification pass
-- partial QBE IR emission
-- partial implementation of storage built-in types
-- partial extern functionality 
 
-### road map
-- [X] imports
-- [X] hoist stack allocations to start of function
-- [X] add mutable types for referencing built-ins
-- [ ] finish QBE IR emission
-- [ ] add built-in functions for built-in usage (e.g. push for lists)
-- [ ] RAII verification
+## Compiler Pipeline
+
+```text
+Source
+  ↓
+Tokenizer
+  ↓
+Parser
+  ↓
+SSA HIR
+  ↓
+Type Inference
+  ↓
+Type Checking
+  ↓
+SSA MIR
+  ↓
+Monomorphization
+  ↓
+QBE IR
+  ↓
+Machine Code
+```
+
+## Language Features
+
+- Structs
+- Enums with payloads
+- Pattern matching
+- References and mutable references
+- Arrays and slices
+- Modules and imports
+- Function overloading
+- Generic functions and types
+- Method-style calls
+- Type inference
+
+
+## Current Status
+
+Implemented and tested:
+
+- Modules and imports
+- Generic types and functions
+- Function overloading
+- Method-style calls
+- Structs
+- References and mutable references
+- Arrays and slices
+- Enums with payloads
+- Pattern matching
+- Type inference
+- Monomorphization
+- HIR generation
+- MIR generation
+- Golden test suite covering runtime, diagnostics, and IR output
+
+## Roadmap
+
+- Complete QBE backend coverage
+- RAII verification pass
+- Additional built-in collection functionality
+- Create a standard library
+- Improved extern interoperability
+- Better diagnostics
 
 ## usage
 
 ```text
 Usage: klep [options] <input.klep>
 
-Options:
--o <file>, --output=<file>  Set output file path (default: C compiler default)
---emit-ssa <path>           Emit QBE SSA IR to file (default: empty)
---emit-asm <path>           Emit assembly to file (default: empty)
---qbe-bin <path>            Set QBE binary path (default: qbe)
---cc-bin <path>             Set C compiler binary path (default: gcc)
---qbe-target <target>       Set QBE target (default: platform default)
---cc-args <args>            Extra arguments passed to C compiler (default: empty)
--h, --help                  Show this help message and exit
--v, --version               Show compiler version and exit
+Options:                                    -o <file>, --output=<file>  Set output file path (default: C compiler default)      --emit-ssa <path>           Emit QBE SSA IR to file (default: empty)                --emit-asm <path>           Emit assembly to file (default: empty)                  --emit-hir                  Dump HIR to stdout (compiler debug option)
+  --emit-mir                  Dump MIR to stdout (compiler debug option)
+  --qbe-bin <path>            Set QBE binary path (default: qbe)
+  --cc-bin <path>             Set C compiler binary path (default: clang)
+  --qbe-target <target>       Set QBE target (default: platform default)
+  --cc-args <args>            Extra arguments passed to C compiler (default: empty)
+  -h, --help                  Show this help message and exit
+  -v, --version               Show compiler version and exit
 
 Arguments:
-<input.klep>                The Klep source file to compile (required)
+  <input.klep>                The Klep source file to compile (required)
 ```
 
 example of cross-platform compilation:
@@ -48,9 +104,8 @@ example of cross-platform compilation:
 klep programs/out_test.klep --cc-bin="x86_64-w64-mingw32-cc" --qbe-target="amd64_win" -o out.exe
 ```
 
-## example program that compiles
-> Prints 'Hello World!' and
-> returns with exit number 26.
+## example program
+> Prints 'Hello World!' and returns with exit number 26.
 
 ```
 struct A {
