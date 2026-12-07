@@ -164,32 +164,42 @@ generic enum Result<T, E> {
 
 ### extern
 
-#### external functions:
+#### external functions
+
+General syntax:
 ```text
-extern Int32 external_fn(Int32* array, Uint32 len)
-  into
-  Int32 external_fn(Slice<Int32> array { array, len });
-
-extern Int32* alloc_fn(Uint32 len)
-  into
-  List<Int32> alloc_fn(Uint32 len);
-
-extern void read_fn(Int32* buf, Uint32* out_len)
-  into
-  Slice<Int32> { buf, out_len } read_fn();
+extern <c_ret_type> <c_fn>(<c_args>) into <klep_ret_type> <klep_fn>(<klep_args>);
 ```
 
+- **Supported C-side types**:
+  - `void` / `Void` (return type only)
+  - C primitive names: `char`, `bool`, `int`, `int8_t`, `int16_t`, `int32_t`, `int64_t`, `uint8_t`, `uint16_t`, `uint32_t`, `uint64_t`, `float32_t`, `float64_t`
+  - Klep primitive type names (`Int8`..`Int64`, `Uint8`..`Uint64`, `Float32`, `Float64`, `Char`, `Bool`, etc.)
+  - Pointer and array suffixes on non-`void` types: `*`, `[]`, and `[N]`
+- **Parameter mapping**: Each C parameter must match a Klep parameter 1-to-1 by parameter name. C primitives map to Klep primitive types, and C pointer/array types (`*`, `[]`, `[N]`) map to `Ref<T>` or `MutRef<T>`.
+- **`bound` modifier**: At most one Klep parameter in an `extern` function signature may be marked `bound`.
+- **Not yet supported**: `void*` / `void[]`, named C types (including `extern type` names in C signatures), and type constructors such as `{ array, len }` or `Slice`/`List` conversions.
 
+examples:
+```text
+extern void putchar(char c)
+  into Void putc(Char c);
+
+extern void printf(char* s, int64_t v)
+  into Void printf_int(Ref<Char> s, Int64 v);
+
+extern int abs(int x)
+  into Int32 my_abs(Int32 x);
+```
 
 #### external types:
 > an extern type cannot be dereferenced, constructed, or sized — because the layout is unknown
-Useful when value needs to be passed only as a reference from and to external functions. (e.g. window object)  
+
+`extern type <Name>;` declares an opaque external type. Because its size and layout are unknown, it cannot be used directly by value and must be used behind `Ref<T>` or `MutRef<T>`.
 ```text
 extern type Ctx;
-
-extern void* create_ctx()
-  into Ref<Ctx> create_ctx();
 ```
+> Note: `void*` and named C types (including `extern type` names) are not yet supported in C-side `extern` function signatures.
 
 ## functions
 

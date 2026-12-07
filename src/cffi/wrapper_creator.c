@@ -2,16 +2,22 @@
 
 #include "overloading/resolve.h"
 #include "typeresolve/type_resolve.h"
+#include "passes/type_utils.h"
+#include "passes/typechecking/utils.h"
 
 void translate_in_arg(const CFFI_c_fn_arg c_arg,
     MIR_temporal_id* restrict out,
     TC_typeid* restrict out_tt,
     MIR_instr_LIST* restrict instrs,
     const CFFI_arg_LIST* args,
-    const TC_typeid_LIST* tc_typeids,
+    const MIR_func_arg_LIST* tc_typeids,
     size_t* highest_temporal_number,
     const TargetInfo* target_info
 ) {
+    (void)instrs;
+    (void)tc_typeids;
+    (void)highest_temporal_number;
+    (void)target_info;
     const CFFI_c_typeuse ct = c_arg.c_type;
     switch (ct.kind) {
         case CFFI_TY_INVALID: {
@@ -78,22 +84,43 @@ MIR_func create_wrap_cffi_fn(
     const CompilationModule_LIST* restrict modules
 ) {
     MIR_block_LIST blocks = MIR_block_LIST_new();
-    MIR_temporal_LIST temporals = MIR_temporal_LIST_new();
-    TC_typeid_LIST args = TC_typeid_LIST_new();
+    MIR_func_arg_LIST args = MIR_func_arg_LIST_new_with_capacity(fn.args.len);
 
     for (size_t a = 0; a < fn.args.len; a++) {
-        TC_typeid_LIST_push(&args, resolve_tc_type(&fn.args.array[a].type, nct, target_info, source_info, identifier_map, current_module_id, modules));
+        MIR_func_arg_LIST_push(&args, (MIR_func_arg){
+            .type = resolve_tc_type(&fn.args.array[a].type, nct, target_info, source_info, identifier_map, current_module_id, modules),
+            .is_bound = fn.args.array[a].is_bound,
+        });
     }
     size_t highest_temporal_number = fn.args.len + 1;
 
     const bool has_ret = fn.ret.type.tt_ty != IR_TY_Void;
     const TC_typeid ret_tc_type = resolve_tc_type(&fn.ret.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
 
+    MIR_temporal_LIST temporals = MIR_temporal_LIST_new_with_capacity(highest_temporal_number + 1);
+    MIR_temporal_LIST_push(&temporals, (MIR_temporal){
+        .type = (TC_typeid){.ty = TC_TY_Void},
+        .is_addressable = false,
+        .sz = (SizeAlign){0, 0},
+    });
+    for (size_t a = 0; a < args.len; a++) {
+        const TC_typeid* at = &args.array[a].type;
+        const SizeAlign sa = (at->ty == TC_TY_Void || at->ty == TC_TY_External_Type)
+            ? (SizeAlign){0, 0}
+            : calc_size_of(at, nct, target_info);
+        MIR_temporal_LIST_push(&temporals, (MIR_temporal){
+            .type = TC_typeid_deep_copy(at),
+            .is_addressable = false,
+            .sz = sa,
+        });
+    }
+
     {
         MIR_instr_LIST instrs = MIR_instr_LIST_new();
 
         TC_typeid_LIST call_args_types = TC_typeid_LIST_new_with_capacity(fn.c_args.len);
         MIR_temporal_id_LIST call_args = MIR_temporal_id_LIST_new_with_capacity(fn.c_args.len);
+        bool_LIST call_arg_is_bound = bool_LIST_new_with_capacity(fn.c_args.len);
 
         for (size_t a = 0; a < fn.c_args.len; a++) {
             MIR_temporal_id out;
@@ -101,11 +128,24 @@ MIR_func create_wrap_cffi_fn(
             translate_in_arg(fn.c_args.array[a], &out, &out_tt, &instrs, &fn.args, &args, &highest_temporal_number, target_info);
             MIR_temporal_id_LIST_push(&call_args, out);
             TC_typeid_LIST_push(&call_args_types, out_tt);
+            const bool is_b = (out >= 1 && out <= args.len) ? args.array[out - 1].is_bound : false;
+            bool_LIST_push(&call_arg_is_bound, is_b);
         }
 
         const uint64_t dest = highest_temporal_number++;
+        const SizeAlign ret_sa = (has_ret && ret_tc_type.ty != TC_TY_Void && ret_tc_type.ty != TC_TY_External_Type)
+            ? calc_size_of(&ret_tc_type, nct, target_info)
+            : (SizeAlign){0, 0};
+        while (temporals.len < highest_temporal_number) {
+            MIR_temporal_LIST_push(&temporals, (MIR_temporal){
+                .type = has_ret ? TC_typeid_deep_copy(&ret_tc_type) : (TC_typeid){.ty = TC_TY_Void},
+                .is_addressable = false,
+                .sz = ret_sa,
+            });
+        }
         mir_emit(&instrs, (MIR_instr) {
             .type = MIR_TY__CALL,
+            .span = fn.kelp_fn_name.span,
             .info.call = {
                 .dest = dest,
                 .has_dest = has_ret,
@@ -113,6 +153,7 @@ MIR_func create_wrap_cffi_fn(
                 .raw_name = fn.c_fn_name.span.sv,
                 .args = call_args,
                 .arg_types = call_args_types,
+                .arg_is_bound = call_arg_is_bound,
                 .ret_type = ret_tc_type
             }
         });
@@ -120,11 +161,13 @@ MIR_func create_wrap_cffi_fn(
         if (has_ret) {
             mir_emit(&instrs, (MIR_instr) {
                 .type = MIR_TY__RETURN,
+                .span = fn.kelp_fn_name.span,
                 .info.return_val = { .val = dest }
             });
         } else {
             mir_emit(&instrs, (MIR_instr) {
-                .type = MIR_TY__RETURN_VOID
+                .type = MIR_TY__RETURN_VOID,
+                .span = fn.kelp_fn_name.span,
             });
         }
 

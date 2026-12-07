@@ -3,8 +3,12 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
     args: [
       Int32 %1
     ]
+    temporals: [
+      %1: Int32 (addr=1, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+    ]
       block 0 {
-        %2 = MOVE %1
+        %2 = COPY %1
         DROP %1 (inside)
         RETURN %2
   }
@@ -12,82 +16,137 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
     args: [
       Ref<Op{0}> %1
     ]
+    temporals: [
+      %1: Ref<Op{0}> (addr=1, size=8, align=8)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=1, size=4, align=4)
+      %4: Ref<Op{0}> (addr=0, size=8, align=8)
+      %5: Uint8 (addr=0, size=1, align=1)
+      %6: Int32 (addr=0, size=4, align=4)
+      %7: Bool (addr=0, size=1, align=1)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Int32 (addr=0, size=4, align=4)
+      %10: Ref<Int32> (addr=0, size=8, align=8)
+      %11: Uint8 (addr=0, size=1, align=1)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Bool (addr=0, size=1, align=1)
+      %14: Ref<Int32> (addr=0, size=8, align=8)
+      %15: Int32 (addr=0, size=4, align=4)
+      %16: Int32 (addr=0, size=4, align=4)
+      %17: Int32 (addr=0, size=4, align=4)
+      %18: Int32 (addr=0, size=4, align=4)
+      %19: Ref<Int32> (addr=0, size=8, align=8)
+      %20: Ref<Int32> (addr=0, size=8, align=8)
+      %21: Uint8 (addr=0, size=1, align=1)
+      %22: Int32 (addr=0, size=4, align=4)
+      %23: Bool (addr=0, size=1, align=1)
+      %24: Ref<Int32> (addr=0, size=8, align=8)
+      %25: Ref<Int32> (addr=0, size=8, align=8)
+      %26: Int32 (addr=0, size=4, align=4)
+      %27: Int32 (addr=0, size=4, align=4)
+      %28: Int32 (addr=0, size=4, align=4)
+      %29: Int32 (addr=0, size=4, align=4)
+      %30: Int32 (addr=0, size=4, align=4)
+      %31: Int32 (addr=0, size=4, align=4)
+      %32: Uint8 (addr=0, size=1, align=1)
+      %33: Uint8 (addr=0, size=1, align=1)
+      %34: Int32 (addr=1, size=4, align=4)
+      %35: Uint8 (addr=0, size=1, align=1)
+      %36: Int32 (addr=1, size=4, align=4)
+      %37: Int32 (addr=1, size=4, align=4)
+    ]
       block 0 {
         %2 = CONST_INT 0
-        %3 = MOVE %2
-        %4 = MOVE %1
-        %5 = READ_PTR %4 (offset=0, size=1)
+        %3 = COPY %2
+        %4 = COPY %1
+        %5 = READ_PTR_COPY %4 (offset=0, size=1)
         %6 = CONST_INT 0
         %32 = CAST(%6) IMPLICIT
         %7 = CMP_EQ %5, %32
         BR %7, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
       block 1 {
         %8 = CONST_INT 0
-        %9 = MOVE %8
+        %9 = COPY %8
         DROP %3 (inside)
         JUMP BLOCK<8>
       block 2 {
-        %11 = READ_PTR %4 (offset=0, size=1)
+        %11 = READ_PTR_COPY %4 (offset=0, size=1)
         %12 = CONST_INT 1
         %33 = CAST(%12) IMPLICIT
         %13 = CMP_EQ %11, %33
         BR %13, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<5>
       block 3 {
-        %14 = CALC_PTR %4 + 4
+        %14 = CALC_PTR[ENUM_PAYLOAD#1] %4 + 4
         JUMP BLOCK<4>
       block 4 {
-        %34 = READ_PTR %14 (offset=0, size=4)
+        %34 = READ_PTR_COPY %14 (offset=0, size=4)
         %15 = CALL <id32> (%34)
         %16 = CONST_INT 1
         %17 = ADD %15, %16
-        %18 = MOVE %17
+        %18 = COPY %17
         DROP %3 (inside)
         JUMP BLOCK<8>
       block 5 {
-        %21 = READ_PTR %4 (offset=0, size=1)
+        %21 = READ_PTR_COPY %4 (offset=0, size=1)
         %22 = CONST_INT 2
         %35 = CAST(%22) IMPLICIT
         %23 = CMP_EQ %21, %35
         BR %23, (TRUE)->BLOCK<6>, (FALSE)->BLOCK<8>
       block 6 {
-        %24 = CALC_PTR %4 + 4
-        %25 = CALC_PTR %4 + 8
+        %24 = CALC_PTR[ENUM_PAYLOAD#2] %4 + 4
+        %25 = CALC_PTR[ENUM_PAYLOAD#2] %4 + 8
         JUMP BLOCK<7>
       block 7 {
-        %36 = READ_PTR %24 (offset=0, size=4)
+        %36 = READ_PTR_COPY %24 (offset=0, size=4)
         %26 = CALL <id32> (%36)
-        %37 = READ_PTR %25 (offset=0, size=4)
+        %37 = READ_PTR_COPY %25 (offset=0, size=4)
         %27 = CALL <id32> (%37)
         %28 = ADD %26, %27
-        %29 = MOVE %28
+        %29 = COPY %28
         DROP %3 (inside)
         JUMP BLOCK<8>
       block 8 {
         %30 = PHI { %9 BLOCK<1>, %18 BLOCK<4>, %29 BLOCK<7>, %3 BLOCK<5>}
-        %31 = MOVE %30
+        %31 = COPY %30
         DROP %30 (inside)
         DROP %1 (inside)
         RETURN %31
   }
   function 'main' (FN__M0_O0__main) {
     args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Op{0} (addr=0, size=12, align=4)
+      %3: Op{0} (addr=1, size=12, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: Op{0} (addr=0, size=12, align=4)
+      %7: Op{0} (addr=1, size=12, align=4)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Int32 (addr=0, size=4, align=4)
+      %10: Int32 (addr=0, size=4, align=4)
+      %11: Int32 (addr=0, size=4, align=4)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Ref<Op{0}> (addr=0, size=8, align=8)
+      %14: Ref<Op{0}> (addr=0, size=8, align=8)
+    ]
       block 0 {
         %1 = CONST_INT 4
         %2 = MAKE_ENUM #0::variant#1 ( %1 )
         %3 = ALLOC_STACK
-        STORE INTO %3 VALUE %2 (STACK)
+        STORE_INIT INTO %3 VALUE %2 (STACK)
         %4 = CONST_INT 10
         %5 = CONST_INT 20
         %6 = MAKE_ENUM #0::variant#2 ( %4, %5 )
         %7 = ALLOC_STACK
-        STORE INTO %7 VALUE %6 (STACK)
-        %13 = REF_OF %3
+        STORE_INIT INTO %7 VALUE %6 (STACK)
+        %13 = REF_OF<Ref> %3
         %8 = CALL <eval_op> (%13)
-        %14 = REF_OF %7
+        %14 = REF_OF<Ref> %7
         %9 = CALL <eval_op> (%14)
         %10 = ADD %8, %9
         %11 = CAST(%10) EXPLICIT
-        %12 = MOVE %11
+        %12 = COPY %11
         DROP %7
         DROP %3
         RETURN %12

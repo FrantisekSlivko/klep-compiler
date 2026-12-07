@@ -1297,7 +1297,10 @@ void P_get_return_stmt(Parser* p) {
                                        .dest = bindings->array[b].bind,
                                        .type = ttype
                                    }
-                               }, (IR_instr_error_info){.kind = IR_IEI_none});
+                               }, (IR_instr_error_info){
+                                   .kind = IR_IEI_drop,
+                                   .info.drop = {.span = (TokenSpan){*ret_kw}}
+                               });
                         break;
                     }
                 }
@@ -1330,7 +1333,10 @@ void P_get_return_stmt(Parser* p) {
         P_next_token(p);
         P_emit(p, (IR_instr){
                    .ty = IR_INST_TY__RETURN_VOID,
-               }, (IR_instr_error_info){.kind = IR_IEI_none});
+               }, (IR_instr_error_info){
+                   .kind = IR_IEI_return_void,
+                   .info.return_void = {.span = (TokenSpan){*ret_kw}}
+               });
         return;
     }
 
@@ -1372,7 +1378,10 @@ void P_get_return_stmt(Parser* p) {
                                    .dest = bindings->array[b].bind,
                                    .type = ttype
                                }
-                           }, (IR_instr_error_info){.kind = IR_IEI_none});
+                           }, (IR_instr_error_info){
+                               .kind = IR_IEI_drop,
+                               .info.drop = {.span = (TokenSpan){*ret_kw}}
+                           });
                     break;
                 }
             }
@@ -2759,7 +2768,10 @@ void P_get_code_section(Parser* p) {
                                .dest = bindings->array[b].bind,
                                .type = ttype
                            }
-                       }, (IR_instr_error_info){.kind = IR_IEI_none});
+                       }, (IR_instr_error_info){
+                           .kind = IR_IEI_drop,
+                           .info.drop = {.span = (TokenSpan){*P_peek_token(p)}}
+                       });
                 break;
             }
         }
@@ -3004,6 +3016,7 @@ void P_get_top_fn(Parser* p) {
     ) {
     } else {
 
+        const Token end_tok = &p->positioner.ref->array[p->positioner.pos - 1];
         const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
         for (size_t n = args.len; n-- > 0;) {
             const IR_fn_arg a = args.array[n];
@@ -3020,13 +3033,19 @@ void P_get_top_fn(Parser* p) {
                                .dest = bindings->array[b].bind,
                                .type = ttype
                            }
-                       }, (IR_instr_error_info){.kind = IR_IEI_none});
+                       }, (IR_instr_error_info){
+                           .kind = IR_IEI_drop,
+                           .info.drop = {.span = (TokenSpan){*end_tok}}
+                       });
                 break;
             }
         }
         P_emit(p, (IR_instr) {
             .ty = IR_INST_TY__RETURN_VOID
-        }, (IR_instr_error_info) { .kind = IR_IEI_none });
+        }, (IR_instr_error_info){
+            .kind = IR_IEI_return_void,
+            .info.return_void = {.span = (TokenSpan){*end_tok}}
+        });
     }
 
     p->func_scope_blocks = original_blocks;
@@ -3854,6 +3873,7 @@ void P_get_top_generic_function(Parser* restrict p) {
          IR_INST_TY__RETURN_VOID)
     ) {
     } else {
+        const Token end_tok = &p->positioner.ref->array[p->positioner.pos - 1];
         const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
         for (size_t n = args.len; n-- > 0;) {
             const IR_fn_arg a = args.array[n];
@@ -3870,13 +3890,19 @@ void P_get_top_generic_function(Parser* restrict p) {
                                .dest = bindings->array[b].bind,
                                .type = ttype
                            }
-                       }, (IR_instr_error_info){.kind = IR_IEI_none});
+                       }, (IR_instr_error_info){
+                           .kind = IR_IEI_drop,
+                           .info.drop = {.span = (TokenSpan){*end_tok}}
+                       });
                 break;
             }
         }
         P_emit(p, (IR_instr) {
             .ty = IR_INST_TY__RETURN_VOID
-        }, (IR_instr_error_info) { .kind = IR_IEI_none });
+        }, (IR_instr_error_info){
+            .kind = IR_IEI_return_void,
+            .info.return_void = {.span = (TokenSpan){*end_tok}}
+        });
     }
 
     p->func_scope_blocks = original_blocks;

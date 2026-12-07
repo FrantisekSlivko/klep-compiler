@@ -2,6 +2,7 @@
 #define KLEPCOMPILER_LIST_H
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define init_const_list_type(NAME,PREFIX) typedef struct PREFIX { \
     NAME* array; \
@@ -63,8 +64,12 @@ __attribute__((unused)) static inline void PREFIX ## _shrink(PREFIX* instance) {
 } \
 \
 __attribute__((unused)) static inline void PREFIX ## _inflate(PREFIX* instance, size_t to_size) { \
+    const size_t old_len = instance->len; \
     NAME* new_array = realloc(instance->array, sizeof(NAME)*to_size); \
     if (!new_array) abort(); \
+    if (to_size > old_len) { \
+        memset(new_array + old_len, 0, sizeof(NAME) * (to_size - old_len)); \
+    } \
     instance->len = to_size; \
     instance->array = new_array; \
     instance->cap = instance->len; \

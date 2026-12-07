@@ -119,7 +119,10 @@ typedef enum {
     IR_IEI__MATCH_META__match,
     IR_IEI_enum_get_field_ptr,
     IR_IEI_ref_of,
-    IR_IEI_make_box
+    IR_IEI_make_box,
+    IR_IEI_drop,
+    IR_IEI_read_ptr,
+    IR_IEI_return_void
 } IR_instr_error_info_kind;
 
 typedef struct {
@@ -210,6 +213,15 @@ typedef struct {
             TokenSpan expr;
             TokenSpan whole;
         } make_box;
+        struct {
+            TokenSpan span;
+        } drop;
+        struct {
+            TokenSpan span;
+        } read_ptr;
+        struct {
+            TokenSpan span;
+        } return_void;
 
         void* null;
     } info;

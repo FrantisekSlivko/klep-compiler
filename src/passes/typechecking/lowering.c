@@ -241,6 +241,63 @@ IR_instr instr_rewrite_process(const IR_instr instr, const IR_rewrite_LIST* rest
 
 
 
+static void ensure_temporal_entry(
+    TC_Entry_LIST* restrict temporals_map,
+    const uint64_t id,
+    const TC_typeid* restrict type,
+    const bool is_addressable
+) {
+    if (id + 1 > temporals_map->cap) {
+        TC_Entry_LIST_inflate(temporals_map, id + 5);
+    }
+    while (temporals_map->len <= id) {
+        TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+    }
+    temporals_map->array[id] = (TC_Entry){
+        .known_temporal = true,
+        .type = TC_typeid_deep_copy(type),
+        .is_value_known = false,
+        .is_addressable = is_addressable,
+    };
+}
+
+static TokenSpan ir_error_info_to_span(const IR_func* fn, const IR_instr* instr) {
+    if (instr->error_info_index >= fn->error_info_list.len) {
+        return (TokenSpan){0};
+    }
+    const IR_instr_error_info* iei = &fn->error_info_list.array[instr->error_info_index];
+    switch (iei->kind) {
+        case IR_IEI_none: return (TokenSpan){0};
+        case IR_IEI_math_operation: return iei->info.math_operation.whole;
+        case IR_IEI_literal: return iei->info.literal;
+        case IR_IEI_explicit_cast: return iei->info.explicit_cast.whole;
+        case IR_IEI_make_array: return iei->info.make_array.whole;
+        case IR_IEI_make_enum: return iei->info.make_enum.whole;
+        case IR_IEI_function_call: return iei->info.function_call.whole;
+        case IR_IEI_struct_constructor: return iei->info.make_struct.whole;
+        case IR_IEI_get_struct_field: return iei->info.get_struct_field.whole;
+        case IR_IEI_index_array: return iei->info.index_array.whole;
+        case IR_IEI_variable_declaration:
+            return iei->info.variable_declaration.whole.sv.len > 0
+                ? iei->info.variable_declaration.whole
+                : iei->info.variable_declaration.name;
+        case IR_IEI_phi: return iei->info.phi.trigger;
+        case IR_IEI_branch: return iei->info.branch.cmp_expr;
+        case IR_IEI_return_value: return iei->info.return_value.expr;
+        case IR_IEI_store_ptr: return iei->info.store_ptr.to;
+        case IR_IEI_move: return iei->info.move.value;
+        case IR_IEI__MATCH_META__target: return iei->info.match_meta__target.expr;
+        case IR_IEI__MATCH_META__match: return iei->info.match_meta__match.match_kw;
+        case IR_IEI_enum_get_field_ptr: return iei->info.enum_get_field_ptr.whole;
+        case IR_IEI_ref_of: return iei->info.ref_of.value;
+        case IR_IEI_make_box: return iei->info.make_box.whole;
+        case IR_IEI_drop: return iei->info.drop.span;
+        case IR_IEI_read_ptr: return iei->info.read_ptr.span;
+        case IR_IEI_return_void: return iei->info.return_void.span;
+    }
+    return (TokenSpan){0};
+}
+
 MIR_func lowering_and_emission_pass_over_fn(
     const IR_func fn,
     const khash_t(sv_u64_map)* restrict identifier_map,
@@ -287,6 +344,7 @@ MIR_func lowering_and_emission_pass_over_fn(
             const IR_instr instr_original = block.instructions.array[instr_nth];
 
             const IR_instr instr = instr_rewrite_process(instr_original, &rewrite_map);
+            const size_t mir_start_idx = mir_instrs.len;
 
 
             switch (instr.ty) {
@@ -327,7 +385,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             }
                         });
                         mir_emit(&mir_instrs, (MIR_instr) {
-                            .type = MIR_TY__STORE,
+                            .type = MIR_TY__STORE_ASSIGN,
                             .info.store = {
                                 .ptr = instr.info.assign.old.val,
                                 .val = coerced_val.val,
@@ -367,7 +425,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     }
                     if (is_value) {
                         mir_emit(&mir_instrs, (MIR_instr) {
-                            .type = MIR_TY__MOVE,
+                            .type = tc_type_is_copy(&expected_ty, nct) ? MIR_TY__COPY : MIR_TY__MOVE,
                             .info.move = {
                                 .dest = instr.info.assign.dest.val,
                                 .src = coerced_val.val,
@@ -392,7 +450,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             }
                         });
                         mir_emit(&mir_instrs, (MIR_instr) {
-                            .type = MIR_TY__STORE,
+                            .type = MIR_TY__STORE_ASSIGN,
                             .info.store = {
                                 .ptr = instr.info.assign.old.val,
                                 .val = coerced_val.val,
@@ -660,7 +718,7 @@ MIR_func lowering_and_emission_pass_over_fn(
 
                     if (is_reg_val) {
                         mir_emit(&mir_instrs, (MIR_instr) {
-                            .type = MIR_TY__MOVE,
+                            .type = tc_type_is_copy(&dest_t, nct) ? MIR_TY__COPY : MIR_TY__MOVE,
                             .info.move = {
                                 .dest = instr.info.move.dest.val,
                                 .src = out.val,
@@ -674,7 +732,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             || dest_t.ty == TC_TY_Struct
                             || dest_t.ty == TC_TY_Enum;
                         mir_emit(&mir_instrs, (MIR_instr) {
-                            .type = MIR_TY__STORE,
+                            .type = MIR_TY__STORE_INIT,
                             .info.store = {
                                 .ptr = instr.info.move.dest.val,
                                 .val = out.val,
@@ -704,9 +762,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                             target_info,
                             &mir_instrs
                         );
-                        // emit MOVE
+                        // emit COPY
                         mir_emit(&mir_instrs, (MIR_instr) {
-                            .type = MIR_TY__MOVE,
+                            .type = tc_type_is_copy(&dest_t, nct) ? MIR_TY__COPY : MIR_TY__MOVE,
                             .info.move = {
                                 .dest = instr.info.ref_of.dest.val,
                                 .src = src_val.val,
@@ -740,7 +798,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                         .type = MIR_TY__REF_OF,
                         .info.ref_of = {
                             .dest = instr.info.ref_of.dest.val,
-                            .src = instr.info.ref_of.src.val
+                            .src = instr.info.ref_of.src.val,
+                            .type = TC_typeid_deep_copy(&dest_t)
                         }
                     });
                     // printf("   %%%lu = REF_OF %%%lu\n", instr.info.ref_of.dest.val, instr.info.ref_of.src.val);
@@ -805,7 +864,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             }
                             temporals_map->array[incoming_val] = entry_copy;
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__MOVE,
+                                .type = tc_type_is_copy(&t, nct) ? MIR_TY__COPY : MIR_TY__MOVE,
                                 .info.move = {
                                     .dest = incoming_val,
                                     .src = instr.info.var_decl.dest.val,
@@ -820,7 +879,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 }
                             });
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = instr.info.var_decl.dest.val,
                                     .val = incoming_val,
@@ -872,7 +931,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     );
 
                     mir_emit(&mir_instrs, (MIR_instr) {
-                        .type = MIR_TY__STORE,
+                        .type = MIR_TY__STORE_ASSIGN,
                         .info.store = {
                             .ptr = instr.info.store_ptr.ptr.val,
                             .val = coerced_val.val,
@@ -914,15 +973,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     uint64_t out_temporal = instr.info.explicit_cast.dest.val;
                     if (!is_type_eq(&dest_t, &cast_t)) {
                         out_temporal = highest_temporal++;
-                        if (out_temporal + 1 > temporals_map->cap) {
-                            TC_Entry_LIST_inflate(temporals_map, out_temporal + 5);
-                            temporals_map->array[out_temporal] = (TC_Entry) {
-                                .known_temporal = true,
-                                .type = TC_typeid_deep_copy(&cast_t),
-                                .is_value_known = false,
-                                .is_addressable = false
-                            };
-                        }
+                        ensure_temporal_entry(temporals_map, out_temporal, &cast_t, false);
                         if (!can_be_implicit_casted(&cast_t, &dest_t)) {
                             const SV whole = fn.error_info_list.array[instr.error_info_index].info.explicit_cast.whole.
                                     sv;
@@ -1109,16 +1160,22 @@ MIR_func lowering_and_emission_pass_over_fn(
                         case TC_TY_Slice:
                         case TC_TY_MutSlice: {
                             const uint64_t dest = instr.info.const_string.dest.val;
+                            const TC_typeid u32_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Uint32 };
+                            const TC_typeid char_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Char };
+                            const TC_typeid char_ptr_ty = (TC_typeid){ .ty = TC_TY_Ref, .info.contained = TC_typeid_new_copy(&char_ty) };
+                            const TC_typeid u32_mutref_ty = (TC_typeid){ .ty = TC_TY_MutRef, .info.contained = TC_typeid_new_copy(&u32_ty) };
                             const uint64_t len_val = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, len_val, &u32_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__CONST_INT,
                                 .info.const_int = {
                                     .dest = len_val,
                                     .val = (int64_t)val.len,
-                                    .type = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Uint32 }
+                                    .type = u32_ty
                                 }
                             });
                             const uint64_t raw_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, raw_ptr_temp, &char_ptr_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__LOAD_PTR_TO_CONST_STRING,
                                 .info.load_ptr_const_string = {
@@ -1135,10 +1192,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 }
                             });
                             // Store ptr (Ref<Char>) at offset 0
-                            TC_typeid char_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Char };
-                            TC_typeid char_ptr_ty = (TC_typeid){ .ty = TC_TY_Ref, .info.contained = TC_typeid_new_copy(&char_ty) };
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = dest,
                                     .val = raw_ptr_temp,
@@ -1148,6 +1203,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             });
                             // Calculate pointer to .len field at offset ptr_size (8)
                             const uint64_t len_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, len_ptr_temp, &u32_mutref_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__CALC_PTR,
                                 .info.calc_ptr = {
@@ -1156,24 +1212,30 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .offset = target_info->ptr_size,
                                     .scale = 4,
                                     .index = 0,
-                                    .has_index = false
+                                    .has_index = false,
+                                    .result_type = TC_typeid_deep_copy(&u32_mutref_ty),
+                                    .origin = MIR_PTR_STRUCT_FIELD,
+                                    .field_or_variant_idx = 1
                                 }
                             });
                             // store len (Uint32) at offset ptr_size
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = len_ptr_temp,
                                     .val = len_val,
                                     .is_val_stack = false,
-                                    .val_type = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Uint32 }
+                                    .val_type = u32_ty
                                 }
                             });
                             break;
                         }
                         case TC_TY_Array: {
                             const uint64_t dest = instr.info.const_string.dest.val;
+                            const TC_typeid char_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Char };
+                            const TC_typeid char_ptr_ty = (TC_typeid){ .ty = TC_TY_Ref, .info.contained = TC_typeid_new_copy(&char_ty) };
                             const uint64_t raw_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, raw_ptr_temp, &char_ptr_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__LOAD_PTR_TO_CONST_STRING,
                                 .info.load_ptr_const_string = {
@@ -1190,7 +1252,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             });
                             // blit N bytes from $strN (raw_ptr_temp) into dest stack buffer
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = dest,
                                     .val = raw_ptr_temp,
@@ -1204,8 +1266,11 @@ MIR_func lowering_and_emission_pass_over_fn(
                             const uint64_t dest = instr.info.const_string.dest.val;
                             const TC_typeid char_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Char };
                             const TC_typeid u32_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Uint32 };
+                            const TC_typeid char_ptr_ty = (TC_typeid){ .ty = TC_TY_Ref, .info.contained = TC_typeid_new_copy(&char_ty) };
+                            const TC_typeid u32_mutref_ty = (TC_typeid){ .ty = TC_TY_MutRef, .info.contained = TC_typeid_new_copy(&u32_ty) };
                             // len_val = val.len (Uint32)
                             const uint64_t len_val = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, len_val, &u32_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__CONST_INT,
                                 .info.const_int = {
@@ -1216,6 +1281,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             });
                             // raw_ptr_temp = $strN
                             const uint64_t raw_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, raw_ptr_temp, &char_ptr_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__LOAD_PTR_TO_CONST_STRING,
                                 .info.load_ptr_const_string = {
@@ -1232,6 +1298,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .array_size = (uint32_t)val.len
                                 }
                             };
+                            const TC_typeid arr_ptr_ty = (TC_typeid){ .ty = TC_TY_MutRef, .info.contained = TC_typeid_new_copy(&arr_ty) };
+                            ensure_temporal_entry(temporals_map, heap_ptr_temp, &arr_ptr_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__ALLOC_HEAP,
                                 .info.alloc_heap = {
@@ -1242,7 +1310,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 }
                             });
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = heap_ptr_temp,
                                     .val = raw_ptr_temp,
@@ -1259,9 +1327,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 }
                             });
                             // store heap_ptr_temp at offset 0 (ptr)
-                            TC_typeid char_ptr_ty = (TC_typeid){ .ty = TC_TY_Ref, .info.contained = TC_typeid_new_copy(&char_ty) };
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = dest,
                                     .val = heap_ptr_temp,
@@ -1271,6 +1338,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             });
                             // store len_val at offset ptr_size (len)
                             const uint64_t len_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, len_ptr_temp, &u32_mutref_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__CALC_PTR,
                                 .info.calc_ptr = {
@@ -1279,11 +1347,14 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .offset = target_info->ptr_size,
                                     .scale = 4,
                                     .index = 0,
-                                    .has_index = false
+                                    .has_index = false,
+                                    .result_type = TC_typeid_deep_copy(&u32_mutref_ty),
+                                    .origin = MIR_PTR_STRUCT_FIELD,
+                                    .field_or_variant_idx = 1
                                 }
                             });
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = len_ptr_temp,
                                     .val = len_val,
@@ -1293,6 +1364,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             });
                             // store len_val at offset ptr_size + 4 (cap)
                             const uint64_t cap_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, cap_ptr_temp, &u32_mutref_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr) {
                                 .type = MIR_TY__CALC_PTR,
                                 .info.calc_ptr = {
@@ -1301,11 +1373,14 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .offset = target_info->ptr_size + 4, //* 2,
                                     .scale = 4,
                                     .index = 0,
-                                    .has_index = false
+                                    .has_index = false,
+                                    .result_type = TC_typeid_deep_copy(&u32_mutref_ty),
+                                    .origin = MIR_PTR_STRUCT_FIELD,
+                                    .field_or_variant_idx = 2
                                 }
                             });
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_INIT,
                                 .info.store = {
                                     .ptr = cap_ptr_temp,
                                     .val = len_val,
@@ -1546,12 +1621,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     // printf(" <"SV_format"> %%%lu, %%%lu\n", SV_v_args(res_t_sv), res.a.val, res.b.val);
 
                     if (out_temporal != instr.info.math_cmp_boolean_op.dest.val) {
-
-                        if (out_temporal + 1 > temporals_map->cap) {
-                            TC_Entry_LIST_inflate(temporals_map, out_temporal+5);
-                        }
-
-                        temporals_map->array[out_temporal].type = TC_typeid_deep_copy(&res.t);
+                        ensure_temporal_entry(temporals_map, out_temporal, &res.t, false);
 
                         // printf("   %%%lu = CAST<", instr.info.math_cmp_boolean_op.dest.val);
                         // print_TC_typeid(&temporals_map->array[instr.info.math_cmp_boolean_op.dest.val].type, identifier_map, nct);
@@ -1582,7 +1652,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         if ((dest_t.ty == TC_TY_Ref || dest_t.ty == TC_TY_MutRef) && is_type_eq(&res.t, dest_t.info.contained)) {
                             // printf("   STORE_PTR INTO %%%lu VALUE %%%lu\n", instr.info.math_cmp_boolean_op.dest.val, out_temporal);
                             mir_emit(&mir_instrs, (MIR_instr) {
-                                .type = MIR_TY__STORE,
+                                .type = MIR_TY__STORE_ASSIGN,
                                 .info.store = {
                                     .ptr = instr.info.math_cmp_boolean_op.dest.val,
                                     .val = out_temporal,
@@ -1807,15 +1877,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                    SV_v_args(res_t_sv), SV_v_args(dest_t_sv));
 
 
-                            if (temporals_map->cap < out_temporal + 1) {
-                                TC_Entry_LIST_inflate(temporals_map, out_temporal + 5);
-                            }
-                            temporals_map->array[out_temporal] = (TC_Entry){
-                                .known_temporal = true,
-                                .type = dest_t, //temporals_map->array[instr.info.math_cmp_boolean_op.dest.val].type,
-                                .is_value_known = false,
-                                .is_addressable = false,
-                            };
+                            ensure_temporal_entry(temporals_map, out_temporal, &dest_t, false);
                             // print_TC_typeid(&res_t, identifier_map, nct);
                             // printf(" to ");
                             // print_TC_typeid(&temporals_map->array[instr.info.math_cmp_boolean_op.dest.val].type, identifier_map, nct);
@@ -2031,7 +2093,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         if (inner->ty == TC_TY_Ref || inner->ty == TC_TY_MutRef || inner->ty == TC_TY_Box) {
                             const uint64_t new_temporal = highest_temporal++;
                             mir_emit(&mir_instrs, (MIR_instr){
-                                .type = MIR_TY__READ_PTR,
+                                .type = tc_type_is_copy(inner, nct) ? MIR_TY__READ_PTR_COPY : MIR_TY__READ_PTR_MOVE,
                                 .info.read_ptr = {
                                     .dest = new_temporal,
                                     .ptr = cur_temp,
@@ -2147,7 +2209,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             .is_addressable = false
                         };
                         mir_emit(&mir_instrs, (MIR_instr){
-                            .type = MIR_TY__READ_PTR,
+                            .type = MIR_TY__READ_PTR_COPY,
                             .info.read_ptr = {
                                 .dest = data_ptr_temp,
                                 .ptr = list.temporal.val,
@@ -2168,22 +2230,26 @@ MIR_func lowering_and_emission_pass_over_fn(
                             .offset = 0,
                             .scale = sz.size,
                             .index = index_temp.val,
-                            .has_index = true
+                            .has_index = true,
+                            .result_type = TC_typeid_deep_copy(&ref_ty),
+                            .origin = MIR_PTR_INDEX,
+                            .field_or_variant_idx = 0
                         }
                     });
                     break;
                 }
                 case IR_INST_TY__READ_PTR: {
                     // printf("   %%%lu = READ_PTR %%%lu\n", instr.info.read_ptr.dest.val, instr.info.read_ptr.ptr.val);
-                    SizeAlign sz = calc_size_of(&temporals_map->array[instr.info.read_ptr.dest.val].type, nct, target_info);
+                    const TC_typeid* val_t = &temporals_map->array[instr.info.read_ptr.dest.val].type;
+                    SizeAlign sz = calc_size_of(val_t, nct, target_info);
                     mir_emit(&mir_instrs, (MIR_instr) {
-                        .type = MIR_TY__READ_PTR,
+                        .type = tc_type_is_copy(val_t, nct) ? MIR_TY__READ_PTR_COPY : MIR_TY__READ_PTR_MOVE,
                         .info.read_ptr = {
                             .dest = instr.info.read_ptr.dest.val,
                             .ptr = instr.info.read_ptr.ptr.val,
                             .offset = 0,
                             .read_size = sz.size,
-                            .value_type = TC_typeid_deep_copy(&temporals_map->array[instr.info.read_ptr.dest.val].type)
+                            .value_type = TC_typeid_deep_copy(val_t)
                         }
                     });
                     break;
@@ -2517,6 +2583,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     } else if (new_src.type.ty == TC_TY_Primitive) {
 
                         const size_t c_zero = highest_temporal++;
+                        ensure_temporal_entry(temporals_map, c_zero, &new_src.type, false);
                         mir_emit(&mir_instrs, (MIR_instr){
                             .type = MIR_TY__CONST_INT,
                             .info.const_int = {
@@ -2786,6 +2853,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .scale = field_sz.size,
                                     .index = 0,
                                     .has_index = false,
+                                    .result_type = TC_typeid_deep_copy(&field_t),
+                                    .origin = MIR_PTR_STRUCT_FIELD,
+                                    .field_or_variant_idx = (uint32_t)n,
                                 }
                             });
 
@@ -2956,8 +3026,10 @@ MIR_func lowering_and_emission_pass_over_fn(
                         // printf("   %%%lu <"SV_format"> = ", instr.info.fn_call_retval.dest.val, SV_v_args(expected_ret_t_sv));
 
                         MIR_temporal_id_LIST args = MIR_temporal_id_LIST_new_with_capacity(coerced_args.len);
+                        bool_LIST arg_is_bound = bool_LIST_new_with_capacity(coerced_args.len);
                         for (size_t n = 0; n < coerced_args.len; n++) {
                             MIR_temporal_id_LIST_push(&args, coerced_args.array[n].val);
+                            bool_LIST_push(&arg_is_bound, (n < target_fn->args.len) ? target_fn->args.array[n].is_bound : false);
                         }
                         mir_emit(&mir_instrs, (MIR_instr){
                             .type = MIR_TY__CALL,
@@ -2968,13 +3040,16 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .raw_name = target_fn->raw_name,
                                 .args = args,
                                 .arg_types = coerced_args_types,
+                                .arg_is_bound = arg_is_bound,
                                 .ret_type = TC_typeid_deep_copy(&fn_ret_t)
                             }
                         });
                     } else {
                         MIR_temporal_id_LIST args = MIR_temporal_id_LIST_new_with_capacity(coerced_args.len);
+                        bool_LIST arg_is_bound = bool_LIST_new_with_capacity(coerced_args.len);
                         for (size_t n = 0; n < coerced_args.len; n++) {
                             MIR_temporal_id_LIST_push(&args, coerced_args.array[n].val);
+                            bool_LIST_push(&arg_is_bound, (n < target_fn->args.len) ? target_fn->args.array[n].is_bound : false);
                         }
                         mir_emit(&mir_instrs, (MIR_instr){
                             .type = MIR_TY__CALL,
@@ -2985,6 +3060,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .raw_name = target_fn->raw_name,
                                 .args = args,
                                 .arg_types = coerced_args_types,
+                                .arg_is_bound = arg_is_bound,
                                 .ret_type = (TC_typeid){.ty = TC_TY_Void}
                             }
                         });
@@ -3229,7 +3305,10 @@ MIR_func lowering_and_emission_pass_over_fn(
                             .offset = val_offset,
                             .scale = sz.size,
                             .index = 0,
-                            .has_index = false
+                            .has_index = false,
+                            .result_type = TC_typeid_deep_copy(&extracted_val_t),
+                            .origin = MIR_PTR_ENUM_PAYLOAD,
+                            .field_or_variant_idx = (uint32_t)v_nth
                         }
                     });
                     // printf("   %%%lu = CALC_PTR (%%%lu + %lu) {read size = %lu bytes}\n",
@@ -3293,7 +3372,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     }
 
                     mir_emit(&mir_instrs, (MIR_instr) {
-                        .type = MIR_TY__READ_PTR,
+                        .type = MIR_TY__READ_PTR_COPY,
                         .info.read_ptr = {
                             .dest = instr.info.enum_variant_number_extract.dest.val,
                             .ptr = instr.info.enum_variant_number_extract.enum_src.val,
@@ -3351,6 +3430,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                     }
 
                     const size_t heap_ptr_temp = is_dest_promoted ? highest_temporal++ : instr.info.make_box.dest.val;
+                    if (is_dest_promoted) {
+                        ensure_temporal_entry(temporals_map, heap_ptr_temp, &dest_t, false);
+                    }
 
                     mir_emit(&mir_instrs, (MIR_instr) {
                         .type = MIR_TY__ALLOC_HEAP,
@@ -3363,7 +3445,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     });
 
                     mir_emit(&mir_instrs, (MIR_instr) {
-                        .type = MIR_TY__STORE,
+                        .type = MIR_TY__STORE_INIT,
                         .info.store = {
                             .ptr = heap_ptr_temp,
                             .val = out.val,
@@ -3374,7 +3456,7 @@ MIR_func lowering_and_emission_pass_over_fn(
 
                     if (is_dest_promoted) {
                         mir_emit(&mir_instrs, (MIR_instr) {
-                            .type = MIR_TY__STORE,
+                            .type = MIR_TY__STORE_INIT,
                             .info.store = {
                                 .ptr = instr.info.make_box.dest.val,
                                 .val = heap_ptr_temp,
@@ -3387,6 +3469,13 @@ MIR_func lowering_and_emission_pass_over_fn(
                     break;
                 }
             }
+
+            const TokenSpan instr_span = ir_error_info_to_span(&fn, &instr);
+            for (size_t mi = mir_start_idx; mi < mir_instrs.len; mi++) {
+                if (mir_instrs.array[mi].span.sv.start == NULL) {
+                    mir_instrs.array[mi].span = instr_span;
+                }
+            }
         }
 
         const MIR_block mir_block = (MIR_block){
@@ -3395,17 +3484,40 @@ MIR_func lowering_and_emission_pass_over_fn(
         MIR_block_LIST_push(&mir_blocks, mir_block);
     }
 
-    TC_typeid_LIST fn_args = TC_typeid_LIST_new_with_capacity(fn.args.len);
+    for (size_t t = 0; t < highest_temporal; t++) {
+        if (t < temporals_map->len && temporals_map->array[t].known_temporal) {
+            const TC_Entry* e = &temporals_map->array[t];
+            const SizeAlign sa = (e->type.ty == TC_TY_Void || e->type.ty == TC_TY_External_Type)
+                ? (SizeAlign){0, 0}
+                : calc_size_of(&e->type, nct, target_info);
+            MIR_temporal_LIST_push(&mir_temporals, (MIR_temporal){
+                .type = TC_typeid_deep_copy(&e->type),
+                .is_addressable = e->is_addressable,
+                .sz = sa,
+            });
+        } else {
+            MIR_temporal_LIST_push(&mir_temporals, (MIR_temporal){
+                .type = (TC_typeid){.ty = TC_TY_Void},
+                .is_addressable = false,
+                .sz = (SizeAlign){0, 0},
+            });
+        }
+    }
+
+    MIR_func_arg_LIST fn_args = MIR_func_arg_LIST_new_with_capacity(fn.args.len);
     for (size_t n = 0; n < fn.args.len; n++) {
-        TC_typeid_LIST_push(&fn_args, resolve_tc_type(
-            &fn.args.array[n].type,
-            nct,
-            target_info,
-            source_info,
-            identifier_map,
-            current_module_id,
-            modules
-        ));
+        MIR_func_arg_LIST_push(&fn_args, (MIR_func_arg){
+            .type = resolve_tc_type(
+                &fn.args.array[n].type,
+                nct,
+                target_info,
+                source_info,
+                identifier_map,
+                current_module_id,
+                modules
+            ),
+            .is_bound = fn.args.array[n].is_bound,
+        });
     }
 
     IR_temporal_LIST_free(&promoted_temps);

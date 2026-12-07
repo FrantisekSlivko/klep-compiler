@@ -60,3 +60,64 @@ TC_typeid* TC_typeid_new_copy(const TC_typeid* src) {
     *t = TC_typeid_deep_copy(src);
     return t;
 }
+
+bool tc_type_is_copy(const TC_typeid* t, const TC_TypeTable* nct) {
+    (void)nct;
+    if (t == NULL) return false;
+    switch (t->ty) {
+        case TC_TY_Void:
+        case TC_TY_Primitive:
+        case TC_TY_Ref:
+        case TC_TY_MutRef:
+        case TC_TY_Slice:
+        case TC_TY_MutSlice:
+            return true;
+        case TC_TY_Struct:
+        case TC_TY_Enum:
+        case TC_TY_Array:
+        case TC_TY_List:
+        case TC_TY_Box:
+        case TC_TY_External_Type:
+            return false;
+    }
+    UNREACHABLE()
+}
+
+bool tc_type_needs_drop(const TC_typeid* t, const TC_TypeTable* nct) {
+    if (t == NULL) return false;
+    switch (t->ty) {
+        case TC_TY_Void:
+        case TC_TY_Primitive:
+        case TC_TY_Ref:
+        case TC_TY_MutRef:
+        case TC_TY_Slice:
+        case TC_TY_MutSlice:
+        case TC_TY_External_Type:
+            return false;
+        case TC_TY_Box:
+        case TC_TY_List:
+            return true;
+        case TC_TY_Array:
+            return tc_type_needs_drop(t->info.t_array.contained, nct);
+        case TC_TY_Struct: {
+            if (nct == NULL || t->info.type_id >= nct->structs.len) return false;
+            const TC_structdef* sd = &nct->structs.array[t->info.type_id];
+            for (size_t i = 0; i < sd->fields.len; i++) {
+                if (tc_type_needs_drop(&sd->fields.array[i].type, nct)) return true;
+            }
+            return false;
+        }
+        case TC_TY_Enum: {
+            if (nct == NULL || t->info.type_id >= nct->enums.len) return false;
+            const TC_enumdef* ed = &nct->enums.array[t->info.type_id];
+            for (size_t v = 0; v < ed->variants.len; v++) {
+                const TC_enumdef_variant* var = &ed->variants.array[v];
+                for (size_t i = 0; i < var->values_len; i++) {
+                    if (tc_type_needs_drop(&var->values[i], nct)) return true;
+                }
+            }
+            return false;
+        }
+    }
+    UNREACHABLE()
+}

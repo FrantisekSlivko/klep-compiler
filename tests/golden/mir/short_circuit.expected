@@ -1,6 +1,30 @@
 module 0 at '<GOLDEN_DIR>/mir/short_circuit.klep':
   function 'main' (FN__M0_O0__main) {
     args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Bool (addr=0, size=1, align=1)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: Bool (addr=0, size=1, align=1)
+      %7: Bool (addr=0, size=1, align=1)
+      %8: Bool (addr=0, size=1, align=1)
+      %9: Bool (addr=1, size=1, align=1)
+      %10: Int32 (addr=0, size=4, align=4)
+      %11: Bool (addr=0, size=1, align=1)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Bool (addr=0, size=1, align=1)
+      %14: Bool (addr=0, size=1, align=1)
+      %15: Bool (addr=0, size=1, align=1)
+      %16: Bool (addr=1, size=1, align=1)
+      %17: Int32 (addr=0, size=4, align=4)
+      %18: Int32 (addr=0, size=4, align=4)
+      %19: Int32 (addr=0, size=4, align=4)
+      %20: Int32 (addr=0, size=4, align=4)
+      %21: Int32 (addr=0, size=4, align=4)
+      %22: Int32 (addr=0, size=4, align=4)
+    ]
       block 0 {
         %1 = CONST_INT 1
         %21 = CONST_INT 0
@@ -14,7 +38,7 @@ module 0 at '<GOLDEN_DIR>/mir/short_circuit.klep':
         JUMP BLOCK<2>
       block 2 {
         %8 = PHI { %2 BLOCK<0>, %6 BLOCK<1>}
-        %9 = MOVE %8
+        %9 = COPY %8
         %10 = CONST_INT 0
         %22 = CONST_INT 0
         %11 = CMP_NOT_EQ %10, %22
@@ -25,17 +49,17 @@ module 0 at '<GOLDEN_DIR>/mir/short_circuit.klep':
         JUMP BLOCK<4>
       block 4 {
         %15 = PHI { %11 BLOCK<2>, %13 BLOCK<3>}
-        %16 = MOVE %15
+        %16 = COPY %15
         BR %9, (TRUE)->BLOCK<5>, (FALSE)->BLOCK<6>
       block 5 {
         %17 = CONST_INT 1
-        %18 = MOVE %17
+        %18 = COPY %17
         DROP %16 (inside)
         DROP %9 (inside)
         RETURN %18
       block 6 {
         %19 = CONST_INT 0
-        %20 = MOVE %19
+        %20 = COPY %19
         DROP %16 (inside)
         DROP %9 (inside)
         RETURN %20

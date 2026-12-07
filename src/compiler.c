@@ -435,7 +435,10 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                     printf("    args: [\n");
                     for (size_t a = 0; a < fn->args.len; a++) {
                         printf("      ");
-                        print_TC_typeid(&fn->args.array[a], identifier_map, &nct);
+                        if (fn->args.array[a].is_bound) {
+                            printf("bound ");
+                        }
+                        print_TC_typeid(&fn->args.array[a].type, identifier_map, &nct);
                         printf(" %%%lu", a+1);
                         if (a + 1 != fn->args.len) {
                             printf(",");
@@ -446,6 +449,23 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                 } else {
                     printf("    args: []\n");
                 }
+
+                if (fn->temporals.len > 0) {
+                    const MIR_temporal* mt0 = &fn->temporals.array[0];
+                    if (mt0->type.ty != TC_TY_Void || mt0->is_addressable || mt0->sz.size != 0 || mt0->sz.align != 0) {
+                        fprintf(stderr, "Internal error: MIR temporal %%0 in function '"SV_format"' is not null\n", SV_v_args(fn->fn_raw_name));
+                        exit(1);
+                    }
+                }
+
+                printf("    temporals: [\n");
+                for (size_t t = 1; t < fn->temporals.len; t++) {
+                    const MIR_temporal* mt = &fn->temporals.array[t];
+                    printf("      %%%lu: ", t);
+                    print_TC_typeid(&mt->type, identifier_map, &nct);
+                    printf(" (addr=%d, size=%zu, align=%zu)\n", mt->is_addressable ? 1 : 0, mt->sz.size, mt->sz.align);
+                }
+                printf("    ]\n");
 
 
                 for (size_t b = 0; b < fn->blocks.len; b++) {

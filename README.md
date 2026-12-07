@@ -51,6 +51,7 @@ Machine Code
 - Generic functions and types
 - Method-style calls
 - Type inference
+- Basic C FFI (`extern` functions for primitives/references and opaque `extern type` declarations)
 
 
 ## Current Status
@@ -70,6 +71,7 @@ Implemented and tested:
 - Monomorphization
 - HIR generation
 - MIR generation
+- Basic C FFI (`extern` functions for primitives/references and opaque `extern type` declarations)
 - Golden test suite covering runtime, diagnostics, and IR output
 
 ## Roadmap

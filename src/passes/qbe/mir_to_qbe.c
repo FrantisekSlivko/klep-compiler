@@ -127,7 +127,7 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
 
 
     for (size_t n = 0; n < fn->args.len; n++) {
-        write_type(&fn->args.array[n], qbe_mat_needing_types, qbe_out, target_info);
+        write_type(&fn->args.array[n].type, qbe_mat_needing_types, qbe_out, target_info);
         fprintf(qbe_out, "%%v%lu", n+1);
         if (n + 1 != fn->args.len) {
             fprintf(qbe_out, ", ");
@@ -179,7 +179,8 @@ static void mir_instr_alloc_to_qbe(
             fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.alloc_stack.dest, SV_v_args(val_st_sz), sa.align, sa.size);
             break;
         }
-        case MIR_TY__READ_PTR: {
+        case MIR_TY__READ_PTR_COPY:
+        case MIR_TY__READ_PTR_MOVE: {
             if (is_aggregate(instr->info.read_ptr.read_size, instr->info.read_ptr.value_type.ty)) {
                 const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
                 fprintf(qbe_out, "  %%v%lu =l alloc%lu %lu\n",
@@ -272,7 +273,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             SVList_push(string_const_data, instr->info.load_ptr_const_string.str_val);
             break;
         }
-        case MIR_TY__MOVE: {
+        case MIR_TY__MOVE:
+        case MIR_TY__COPY: {
             const char val_ty = qbe_val_type(&instr->info.move.type, target_info);
             fprintf(qbe_out, "  %%v%lu =%c copy %%v%lu\n", instr->info.move.dest, val_ty, instr->info.move.src);
             break;
@@ -291,7 +293,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                     instr->info.load.dest, val_ty, SV_v_args(rs), instr->info.load.slot);
             break;
         }
-        case MIR_TY__STORE: {
+        case MIR_TY__STORE_INIT:
+        case MIR_TY__STORE_ASSIGN: {
             const SizeAlign sa = calc_size_of(&instr->info.store.val_type, nct, target_info);
             const bool is_aggregate_v = is_aggregate(sa.size, instr->info.store.val_type.ty);
             if (instr->info.store.is_val_stack && is_aggregate_v) { // instr->info.store.is_val_stack
@@ -309,7 +312,8 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 
             break;
         }
-        case MIR_TY__READ_PTR: {
+        case MIR_TY__READ_PTR_COPY:
+        case MIR_TY__READ_PTR_MOVE: {
             // load or blit
             if (is_aggregate(instr->info.read_ptr.read_size, instr->info.read_ptr.value_type.ty)) {
                 // const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);

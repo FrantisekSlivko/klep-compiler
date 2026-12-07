@@ -52,19 +52,38 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             printf("%%%lu = MOVE %%%lu", instr->info.move.dest, instr->info.move.src);
             break;
         }
+        case MIR_TY__COPY: {
+            printf("%%%lu = COPY %%%lu", instr->info.move.dest, instr->info.move.src);
+            break;
+        }
         case MIR_TY__LOAD: {
             printf("%%%lu = LOAD %%%lu", instr->info.load.dest, instr->info.load.slot);
             break;
         }
-        case MIR_TY__STORE: {
-            printf("STORE INTO %%%lu VALUE %%%lu%s",
+        case MIR_TY__STORE_INIT: {
+            printf("STORE_INIT INTO %%%lu VALUE %%%lu%s",
                 instr->info.store.ptr,
                 instr->info.store.val,
                 instr->info.store.is_val_stack ? " (STACK)" : "");
             break;
         }
-        case MIR_TY__READ_PTR: {
-            printf("%%%lu = READ_PTR %%%lu (offset=%lu, size=%lu)",
+        case MIR_TY__STORE_ASSIGN: {
+            printf("STORE_ASSIGN INTO %%%lu VALUE %%%lu%s",
+                instr->info.store.ptr,
+                instr->info.store.val,
+                instr->info.store.is_val_stack ? " (STACK)" : "");
+            break;
+        }
+        case MIR_TY__READ_PTR_COPY: {
+            printf("%%%lu = READ_PTR_COPY %%%lu (offset=%lu, size=%lu)",
+                instr->info.read_ptr.dest,
+                instr->info.read_ptr.ptr,
+                instr->info.read_ptr.offset,
+                instr->info.read_ptr.read_size);
+            break;
+        }
+        case MIR_TY__READ_PTR_MOVE: {
+            printf("%%%lu = READ_PTR_MOVE %%%lu (offset=%lu, size=%lu)",
                 instr->info.read_ptr.dest,
                 instr->info.read_ptr.ptr,
                 instr->info.read_ptr.offset,
@@ -72,12 +91,22 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__REF_OF: {
-            printf("%%%lu = REF_OF %%%lu", instr->info.ref_of.dest, instr->info.ref_of.src);
+            const char* ref_kind = instr->info.ref_of.type.ty == TC_TY_MutRef ? "MutRef" : "Ref";
+            printf("%%%lu = REF_OF<%s> %%%lu", instr->info.ref_of.dest, ref_kind, instr->info.ref_of.src);
             break;
         }
         case MIR_TY__CALC_PTR: {
-            printf("%%%lu = CALC_PTR %%%lu + %lu",
+            const char* origin_str = "RAW";
+            switch (instr->info.calc_ptr.origin) {
+                case MIR_PTR_RAW: origin_str = "RAW"; break;
+                case MIR_PTR_STRUCT_FIELD: origin_str = "FIELD"; break;
+                case MIR_PTR_INDEX: origin_str = "INDEX"; break;
+                case MIR_PTR_ENUM_PAYLOAD: origin_str = "ENUM_PAYLOAD"; break;
+            }
+            printf("%%%lu = CALC_PTR[%s#%u] %%%lu + %lu",
                 instr->info.calc_ptr.dest,
+                origin_str,
+                instr->info.calc_ptr.field_or_variant_idx,
                 instr->info.calc_ptr.base,
                 instr->info.calc_ptr.offset);
             if (instr->info.calc_ptr.has_index) {
@@ -194,6 +223,9 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 : instr->info.call.raw_name;
             printf("CALL <"SV_format"> (", SV_v_args(fn_name));
             for (size_t i = 0; i < instr->info.call.args.len; i++) {
+                if (i < instr->info.call.arg_is_bound.len && instr->info.call.arg_is_bound.array[i]) {
+                    printf("bound ");
+                }
                 printf("%%%lu", instr->info.call.args.array[i]);
                 if (i + 1 != instr->info.call.args.len) {
                     printf(", ");
@@ -208,6 +240,9 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             }
             printf("INDIRECT_CALL %%%lu (", instr->info.indirect_call.fn_ptr);
             for (size_t i = 0; i < instr->info.indirect_call.args.len; i++) {
+                if (i < instr->info.indirect_call.arg_is_bound.len && instr->info.indirect_call.arg_is_bound.array[i]) {
+                    printf("bound ");
+                }
                 printf("%%%lu", instr->info.indirect_call.args.array[i]);
                 if (i + 1 != instr->info.indirect_call.args.len) {
                     printf(", ");

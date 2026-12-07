@@ -101,7 +101,7 @@ IR_temporal_and_TC_type perf_auto_deref(
         // printf("   %%%lu = READ_PTR %%%lu\n", new_temporal, te);
         const SizeAlign sa = calc_size_of(t.info.contained, nct, target_info);
         mir_emit(mir_instrs, (MIR_instr) {
-            .type = MIR_TY__READ_PTR,
+            .type = tc_type_is_copy(t.info.contained, nct) ? MIR_TY__READ_PTR_COPY : MIR_TY__READ_PTR_MOVE,
             .info.read_ptr = {
                 .dest = new_temporal,
                 .ptr = te,
@@ -115,6 +115,9 @@ IR_temporal_and_TC_type perf_auto_deref(
         t = TC_typeid_deep_copy(t.info.contained);
         if (new_temporal + 1 > temporals_map->cap) {
             TC_Entry_LIST_inflate(temporals_map, new_temporal + 5);
+        }
+        while (temporals_map->len <= new_temporal) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
         }
         temporals_map->array[new_temporal] = (TC_Entry){
             .type = t,
@@ -761,6 +764,9 @@ DoubleIR_temporal_and_TC_typeid perf_numeric_promotion(
         const TC_Entry prev_entry = temporals_map->array[derefered_a.temporal.val];
 
         if (temporals_map->cap < new_temporal + 1) TC_Entry_LIST_inflate(temporals_map, new_temporal + 5);
+        while (temporals_map->len <= new_temporal) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+        }
 
         // temporals_map->array[new_temporal] = temporals_map->array[derefered_a.temporal.val];
         // temporals_map->array[new_temporal].type = target_op_type;
@@ -795,6 +801,9 @@ DoubleIR_temporal_and_TC_typeid perf_numeric_promotion(
         const TC_Entry prev_entry = temporals_map->array[derefered_b.temporal.val];
 
         if (temporals_map->cap < new_temporal + 1) TC_Entry_LIST_inflate(temporals_map, new_temporal + 1);
+        while (temporals_map->len <= new_temporal) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+        }
 
 
         // temporals_map->array[new_temporal] = temporals_map->array[derefered_b.temporal.val];
@@ -831,6 +840,18 @@ IR_temporal perf_bool(
         // emit check not zero
         // OP_CMP_NOT_EQ
         const uint64_t zero_val = (*highest_temporal)++;
+        if (zero_val + 1 > temporals_map->cap) {
+            TC_Entry_LIST_inflate(temporals_map, zero_val + 5);
+        }
+        while (temporals_map->len <= zero_val) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+        }
+        temporals_map->array[zero_val] = (TC_Entry){
+            .type = TC_typeid_deep_copy(&derefd.type),
+            .known_temporal = true,
+            .is_value_known = false,
+            .is_addressable = false,
+        };
         mir_emit(mir_instrs, (MIR_instr){
             .type = MIR_TY__CONST_INT,
             .info.const_int = {
@@ -855,6 +876,9 @@ IR_temporal perf_bool(
 
         if (new_temporal + 1 > temporals_map->cap) {
             TC_Entry_LIST_inflate(temporals_map, new_temporal + 5);
+        }
+        while (temporals_map->len <= new_temporal) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
         }
         temporals_map->array[new_temporal] = (TC_Entry){
             .type = (TC_typeid){
@@ -882,24 +906,27 @@ IR_temporal_and_TC_type perf_auto_ref(
     MIR_instr_LIST* restrict mir_instrs
 ) {
     const uint64_t new_temporal = (*highest_temporal)++;
-    // printf("   %%%lu = REF_OF %%%lu\n", new_temporal, intake->val);
-    mir_emit(mir_instrs, (MIR_instr) {
-        .type = MIR_TY__REF_OF,
-        .info.ref_of = {
-            .dest = new_temporal,
-            .src = intake->val
-        }
-    });
-
-
     const TC_typeid nt = (TC_typeid){
         .ty = TC_TY_Ref,
         .info.contained = TC_typeid_new_copy(intake_type), // (TC_typeid *) intake_type
         // .full_typeuse_span = (TokenSpan){.sv = intake_type->full_typeuse_span.sv}
     };
 
+    // printf("   %%%lu = REF_OF %%%lu\n", new_temporal, intake->val);
+    mir_emit(mir_instrs, (MIR_instr) {
+        .type = MIR_TY__REF_OF,
+        .info.ref_of = {
+            .dest = new_temporal,
+            .src = intake->val,
+            .type = TC_typeid_deep_copy(&nt)
+        }
+    });
+
     if (new_temporal + 1 > temporals_map->cap) {
         TC_Entry_LIST_inflate(temporals_map, new_temporal + 5);
+    }
+    while (temporals_map->len <= new_temporal) {
+        TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
     }
     temporals_map->array[new_temporal] = (TC_Entry){
         .type = TC_typeid_deep_copy(&nt),
@@ -965,7 +992,7 @@ IR_temporal perf_autos(
         const SizeAlign sa = calc_size_of(current_type.info.contained, nct, target_info);
         // printf("   %%%lu = READ_PTR %%%lu\n", new_temporal, current_temp);
         mir_emit(mir_instrs, (MIR_instr) {
-            .type = MIR_TY__READ_PTR,
+            .type = tc_type_is_copy(current_type.info.contained, nct) ? MIR_TY__READ_PTR_COPY : MIR_TY__READ_PTR_MOVE,
             .info.read_ptr = {
                 .dest = new_temporal,
                 .ptr = current_temp,
@@ -979,6 +1006,9 @@ IR_temporal perf_autos(
         current_type = *current_type.info.contained;
         if (temporals_map->cap < current_temp + 1) {
             TC_Entry_LIST_inflate(temporals_map, current_temp + 5);
+        }
+        while (temporals_map->len <= current_temp) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
         }
         temporals_map->array[current_temp] = (TC_Entry){
             .known_temporal = true,
@@ -1052,6 +1082,9 @@ IR_temporal perf_autos(
         if (temporals_map->cap < new_temp + 1) {
             TC_Entry_LIST_inflate(temporals_map, new_temp + 1);
         }
+        while (temporals_map->len <= new_temp) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+        }
 
         if (temporals_map_values->cap < new_temp + 1) {
             TC_Value_LIST_inflate(temporals_map_values, new_temp + 1);
@@ -1103,7 +1136,8 @@ IR_temporal perf_autos(
             .type = MIR_TY__REF_OF,
             .info.ref_of = {
                 .dest = new_temporal,
-                .src = current_temp
+                .src = current_temp,
+                .type = TC_typeid_deep_copy(&output_type_s)
             }
         });
 
@@ -1112,6 +1146,9 @@ IR_temporal perf_autos(
 
         if (temporals_map->cap < current_temp + 1) {
             TC_Entry_LIST_inflate(temporals_map, current_temp + 5);
+        }
+        while (temporals_map->len <= current_temp) {
+            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
         }
         temporals_map->array[current_temp] = (TC_Entry){
             .known_temporal = true,

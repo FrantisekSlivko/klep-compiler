@@ -12,6 +12,21 @@ typedef struct {
 
 init_prefixed_full_list_type(MIR_temporal)
 
+typedef struct {
+    TC_typeid type;
+    bool is_bound;
+} MIR_func_arg;
+init_prefixed_full_list_type(MIR_func_arg)
+
+init_prefixed_full_list_type(bool)
+
+typedef enum {
+    MIR_PTR_RAW = 0,
+    MIR_PTR_STRUCT_FIELD,
+    MIR_PTR_INDEX,
+    MIR_PTR_ENUM_PAYLOAD,
+} MIR_ptr_origin;
+
 typedef uint64_t MIR_temporal_id;
 init_prefixed_full_list_type(MIR_temporal_id)
 
@@ -23,9 +38,12 @@ typedef enum {
     MIR_TY__CONST_FLOAT,
     MIR_TY__LOAD_PTR_TO_CONST_STRING,
     MIR_TY__MOVE,
+    MIR_TY__COPY,
     MIR_TY__LOAD,
-    MIR_TY__STORE,
-    MIR_TY__READ_PTR,
+    MIR_TY__STORE_INIT,
+    MIR_TY__STORE_ASSIGN,
+    MIR_TY__READ_PTR_COPY,
+    MIR_TY__READ_PTR_MOVE,
     MIR_TY__REF_OF,
     MIR_TY__CALC_PTR,
     MIR_TY__STRUCT_INIT,
@@ -88,6 +106,7 @@ typedef enum {
 
 typedef struct {
     MIR_instr_ty type;
+    TokenSpan span;
     union {
         struct {
             MIR_temporal_id dest;
@@ -129,6 +148,7 @@ typedef struct {
         struct {
             MIR_temporal_id dest;
             MIR_temporal_id src;
+            TC_typeid type;
         } ref_of;
         struct {
             MIR_temporal_id dest;
@@ -137,6 +157,9 @@ typedef struct {
             uint64_t scale;
             MIR_temporal_id index;
             bool has_index;
+            TC_typeid result_type;
+            MIR_ptr_origin origin;
+            uint32_t field_or_variant_idx;
         } calc_ptr;
         struct {
             MIR_temporal_id dest;
@@ -196,6 +219,7 @@ typedef struct {
             SV raw_name;
             MIR_temporal_id_LIST args;
             TC_typeid_LIST arg_types;
+            bool_LIST arg_is_bound;
             TC_typeid ret_type;
         } call;
         struct {
@@ -203,6 +227,8 @@ typedef struct {
             bool has_dest;
             MIR_temporal_id fn_ptr;
             MIR_temporal_id_LIST args;
+            TC_typeid_LIST arg_types;
+            bool_LIST arg_is_bound;
             TC_typeid ret_type;
         } indirect_call;
         struct {
@@ -249,7 +275,7 @@ typedef struct {
     MIR_block_LIST blocks;
     size_t highest_temporal_number;
     MIR_temporal_LIST temporals;
-    TC_typeid_LIST args;
+    MIR_func_arg_LIST args;
     bool has_ret;
     TC_typeid ret_type;
     ModulePathId module_id;
