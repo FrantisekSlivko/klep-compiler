@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/overload_ambiguous_const_narrow.klep:7:12: type error: ambiguous call to function 'f'
+      return f(5);
+             ^

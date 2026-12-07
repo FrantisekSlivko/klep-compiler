@@ -11,7 +11,7 @@ typedef struct {
     SpannedIdentifier name;
 } TC_arg;
 
-init_prefixed_list_type(TC_arg)
+init_prefixed_full_list_type(TC_arg)
 
 
 typedef struct {
@@ -19,7 +19,7 @@ typedef struct {
     size_t instr_nth;
 } TC_InstrPos;
 
-init_prefixed_list_type(TC_InstrPos)
+init_prefixed_full_list_type(TC_InstrPos)
 
 typedef enum {
     TC_VK_Int,
@@ -41,7 +41,7 @@ typedef struct TC_Value {
     };
 } TC_Value;
 
-init_prefixed_list_type(TC_Value)
+init_prefixed_full_list_type(TC_Value)
 
 
 typedef struct {
@@ -60,7 +60,7 @@ typedef struct {
     // };
 } TC_Entry;
 
-init_prefixed_list_type(TC_Entry)
+init_prefixed_full_list_type(TC_Entry)
 
 
 typedef struct {
@@ -84,7 +84,7 @@ typedef struct {
     IR_temporal rewrite;
 } IR_rewrite;
 
-init_prefixed_list_type(IR_rewrite)
+init_prefixed_full_list_type(IR_rewrite)
 
 
 typedef struct {
@@ -92,7 +92,7 @@ typedef struct {
     IR_temporal to;
 } IR_temp_map;
 
-init_prefixed_list_type(IR_temp_map)
+init_prefixed_full_list_type(IR_temp_map)
 
 typedef struct {
     bool is_resolved;

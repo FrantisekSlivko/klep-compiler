@@ -1120,17 +1120,35 @@ IR_temporal_with_span P_get_expr(Parser* p);
 /// returns IR handle to value that the expr produced
 IR_temporal_with_span P_get_expr_and_base(Parser* p) {
     const IR_temporal_with_span first = P_get_expr_base(p);
-    IR_temporal_with_span left = first;
+    IR_temporal_with_span r_left = first;
     while (Token_cmp(P_peek_token(p), "&&")) {
         const Token op_token = P_next_token(p); // &&
         const TokenSpan op_span = (TokenSpan) {*op_token};
+
+        const IR_temporal_with_span left = (IR_temporal_with_span) { P_new_temporal(p), r_left.span };
+        P_emit(p, (IR_instr) {
+            .ty = IR_INST_TY__TO_BOOL,
+            .info.to_bool = {
+                .dest = left.temp,
+                .src = r_left.temp
+            }
+        }, (IR_instr_error_info){});
 
         const size_t left_end_block = P_get_current_block_index(p);
         const IR_SSA_binding_LIST left_bindings = IR_SSA_bindings_deep_clone(P_get_current_block_bindings(p));
 
         P_append_block_with_bindings(p, IR_SSA_bindings_deep_clone(&left_bindings));
         const size_t right_start_block = P_get_current_block_index(p);
-        const IR_temporal_with_span right = P_get_expr_base(p);
+        const IR_temporal_with_span r_right = P_get_expr_base(p);
+
+        const IR_temporal_with_span right = (IR_temporal_with_span) {P_new_temporal(p), r_right.span};
+        P_emit(p, (IR_instr){
+            .ty = IR_INST_TY__TO_BOOL,
+            .info.to_bool = {
+                .dest = right.temp,
+                .src = r_right.temp
+            }
+        },(IR_instr_error_info){});
 
         const size_t right_end_block = P_get_current_block_index(p);
         const IR_SSA_binding_LIST right_bindings = IR_SSA_bindings_deep_clone(P_get_current_block_bindings(p));
@@ -1191,13 +1209,13 @@ IR_temporal_with_span P_get_expr_and_base(Parser* p) {
         }
 
 
-        left = (IR_temporal_with_span) {
+        r_left = (IR_temporal_with_span) {
             .temp = out_rs,
             .span = TS_merge(&left.span, &right.span),
         };
     }
 
-    return left;
+    return r_left;
 }
 
 IR_temporal_with_span P_get_expr(Parser* p) {

@@ -10,10 +10,10 @@ typedef struct {
     SizeAlign sz;
 } MIR_temporal;
 
-init_prefixed_list_type(MIR_temporal)
+init_prefixed_full_list_type(MIR_temporal)
 
 typedef uint64_t MIR_temporal_id;
-init_prefixed_list_type(MIR_temporal_id)
+init_prefixed_full_list_type(MIR_temporal_id)
 
 typedef enum {
     MIR_TY__INVALID = 0,
@@ -49,13 +49,13 @@ typedef struct {
     uint32_t offset;
     MIR_temporal_id temp;
 } MIR_struct_init_field;
-init_prefixed_list_type(MIR_struct_init_field)
+init_prefixed_full_list_type(MIR_struct_init_field)
 
 typedef struct {
     uint64_t block_id;
     MIR_temporal_id temp;
 } MIR_phi_arg;
-init_prefixed_list_type(MIR_phi_arg)
+init_prefixed_full_list_type(MIR_phi_arg)
 
 typedef enum {
     MIR_CMP_EQ = 0,
@@ -233,14 +233,14 @@ typedef struct {
     } info;
 } MIR_instr;
 
-init_prefixed_list_type(MIR_instr)
+init_prefixed_full_list_type(MIR_instr)
 
 
 typedef struct {
     MIR_instr_LIST instructions;
 } MIR_block;
 
-init_prefixed_list_type(MIR_block)
+init_prefixed_full_list_type(MIR_block)
 
 typedef struct {
     SpannedIdentifier fn_name;
@@ -255,7 +255,7 @@ typedef struct {
     ModulePathId module_id;
 } MIR_func;
 
-init_prefixed_list_type(MIR_func)
+init_prefixed_full_list_type(MIR_func)
 
 // ------------------------------------
 

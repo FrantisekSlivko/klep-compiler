@@ -28,7 +28,7 @@ typedef struct {
     bool source_loaded;
 } CompilationModule;
 
-init_prefixed_list_type(CompilationModule)
+init_prefixed_full_list_type(CompilationModule)
 
 
 #endif //KLEPCOMPILER_COMPILER_H

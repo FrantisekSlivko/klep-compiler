@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/overload_ambiguous_concrete.klep:9:12: type error: ambiguous call to function 'f'
+      return f(x, y);
+             ^

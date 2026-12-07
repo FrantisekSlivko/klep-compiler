@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/unknown_type.klep:4:5: error: unknown type
+      NoSuchType value;
+      ^^^^^^^^^^

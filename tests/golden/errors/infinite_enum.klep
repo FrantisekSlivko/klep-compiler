@@ -1,0 +1,10 @@
+// TEST: error
+
+enum InfEnum {
+    Done,
+    Next(InfEnum)
+}
+
+Int main() {
+    return 0;
+}

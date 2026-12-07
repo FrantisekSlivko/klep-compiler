@@ -1,0 +1,67 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+// 1. Concrete widening vs bare generic
+Int64 wprint(Int64 x) { return 100 + x; }
+generic Int64 wprint<T>(T x) { return 200; }
+
+// 2. Structured generic (Box<T>) vs concrete auto-ref / auto-deref
+Int64 score_val(MutRef<Int32> r) { return 301; }
+Int64 score_val(Int32 v) { return 302; }
+generic Int64 score_val<T>(Box<T> b) { return 303; }
+
+// 3. Auto-deref vs bare generic
+Int64 deref_vs_bare(Int32 v) { return 401; }
+generic Int64 deref_vs_bare<T>(T v) { return 402; }
+
+// 4. Multi-argument widening vs generic
+Int64 pair_sum(Int64 a, Int64 b) { return 500 + a + b; }
+generic Int64 pair_sum<T>(T a, T b) { return 600; }
+
+// 5. Generic depth ranking: Ref<Opt<T>> > Ref<T> > T (declared least-specific first)
+generic enum Opt<T> {
+    None,
+    Some(T)
+}
+
+generic Int64 inspect<T>(T x) { return 701; }
+generic Int64 inspect<T>(Ref<T> x) { return 702; }
+generic Int64 inspect<T>(Ref<Opt<T>> x) { return 703; }
+
+// 6. Concrete inside generic signature beats generic param: Ref<Int32> > Ref<T>
+generic Int64 ref_spec<T>(Ref<T> r, T tag) { return 801; }
+generic Int64 ref_spec<T>(Ref<Int32> r, T tag) { return 802; }
+
+Int main() {
+    Int32 i32 = 7;
+    Uint8 u8 = 3;
+    print_int(wprint(i32));
+    print_int(wprint(u8));
+    print_int(wprint("hi"));
+
+    Box<Int32> bx = box(10);
+    print_int(score_val(bx));
+    print_int(deref_vs_bare(bx));
+
+    print_int(pair_sum(i32, i32));
+
+    Opt<Int32> o = new Opt<Int32>::Some(1);
+    Ref<Opt<Int32>> ro = o;
+    Ref<Int32> ri = i32;
+    print_int(inspect(ro));
+    print_int(inspect(ri));
+    print_int(inspect(i32));
+
+    print_int(ref_spec(ri, i32));
+
+    return 0;
+}

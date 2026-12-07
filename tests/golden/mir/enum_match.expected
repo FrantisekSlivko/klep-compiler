@@ -83,10 +83,8 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
         STORE INTO %7 VALUE %6 (STACK)
         %13 = REF_OF %3
         %8 = CALL <eval_op> (%13)
-        DROP %8
         %14 = REF_OF %7
         %9 = CALL <eval_op> (%14)
-        DROP %9
         %10 = ADD %8, %9
         %11 = CAST(%10) EXPLICIT
         %12 = MOVE %11

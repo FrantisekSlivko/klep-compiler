@@ -1,0 +1,8 @@
+// TEST: error
+
+import deps::mod_a::{calc};
+import deps::mod_b::{calc};
+
+Int main() {
+    return calc(5);
+}

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/type_name_collision.klep:3:8: error: type name collision
+  struct Item {
+         ^^^^

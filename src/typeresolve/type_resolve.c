@@ -188,7 +188,7 @@ static TC_typeid resolve_tc_type2_inner_env(
             ModulePathId out_m;
             Identifier out_i;
             if (!resolve_name_path(&type->info.named.path, current_module_id, modules, &out_m, &out_i)) {
-                goto unknow_type_error;
+                goto unknown_type_error;
             }
             for (size_t n = 0; n < nct->enums.len; n++) {
                 if (cmp__module_spanned_identifier_vs(&nct->enums.array[n].name, &out_i, &out_m)) {
@@ -214,9 +214,9 @@ static TC_typeid resolve_tc_type2_inner_env(
                     };
                 }
             }
-            goto unknow_type_error;
-        unknow_type_error:
-            const SV msg = SV_from_str_len("unknow type", 11);
+            goto unknown_type_error;
+        unknown_type_error:
+            const SV msg = SV_from_str_len("unknown type", 12);
             syntax_error(&source_info->source, &source_info->source_filename, &type->info.named.span.sv, &msg);
             if (SV_pv_cmp_eq(&type->info.named.span.sv, "String", 6)) {
                 const SV msg2 = SV_from_str(
@@ -287,7 +287,7 @@ static TC_typeid resolve_tc_type2_inner_env(
             ModulePathId out_m;
             Identifier out_i;
             if (!resolve_name_path(&type->info.generic.path, current_module_id, modules, &out_m, &out_i)) {
-                goto unknow_type_error_generic;
+                goto unknown_type_error_generic;
             }
 
             TC_index_record_kind materialize_kind;
@@ -382,11 +382,11 @@ static TC_typeid resolve_tc_type2_inner_env(
                     goto materialize;
                 }
             }
-            goto unknow_type_error_generic;
+            goto unknown_type_error_generic;
 
-        unknow_type_error_generic:
+        unknown_type_error_generic:
             {
-                const SV msg = SV_from_str("unknow generic");
+                const SV msg = SV_from_str("unknown generic");
                 const TokenSpan err_span = TS_merge(&type->info.generic.path.array[0].span, &type->info.generic.path.array[type->info.generic.path.len - 1].span);
                 syntax_error(&source_info->source, &source_info->source_filename, &err_span.sv, &msg);
                 exit(1);

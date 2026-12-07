@@ -1,0 +1,15 @@
+// TEST: error
+
+struct A {
+    Int32 x;
+    B b;
+}
+
+struct B {
+    Int32 y;
+    A a;
+}
+
+Int main() {
+    return 0;
+}

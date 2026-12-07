@@ -1,0 +1,10 @@
+// TEST: error
+
+struct Node {
+    Int32 val;
+    Node next;
+}
+
+Int main() {
+    return 0;
+}

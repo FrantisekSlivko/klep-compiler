@@ -10,7 +10,7 @@ typedef struct {
     TC_index_record_kind kind;
 } TC_incomplete;
 
-init_prefixed_list_type(TC_incomplete)
+init_prefixed_full_list_type(TC_incomplete)
 
 const CompilationModule* find_module_by_id(const CompilationModule_LIST* restrict modules, ModulePathId id);
 

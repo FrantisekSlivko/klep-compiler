@@ -9,16 +9,19 @@ typedef enum {
     OVERLOAD_MATCH_EXACT = 1,
     OVERLOAD_MATCH_WIDENING = 2,
     OVERLOAD_MATCH_CONST_NARROW = 3,
-    OVERLOAD_MATCH_AUTO_REF = 4,
-    OVERLOAD_MATCH_AUTO_DEREF = 5,
-    OVERLOAD_MATCH_AUTO_DEREF_CONVERT = 6
+    OVERLOAD_MATCH_GENERIC_STRUCTURED = 4,
+    OVERLOAD_MATCH_AUTO_REF = 5,
+    OVERLOAD_MATCH_AUTO_DEREF = 6,
+    OVERLOAD_MATCH_AUTO_DEREF_CONVERT = 7,
+    OVERLOAD_MATCH_GENERIC_BARE = 8
 } OverloadMatchRank;
 
 typedef enum {
     OVERLOAD_RESULT_NO_MATCH,
     OVERLOAD_RESULT_SUCCESS,
     OVERLOAD_RESULT_AMBIGUOUS,
-    OVERLOAD_RESULT_ARITY_MISMATCH
+    OVERLOAD_RESULT_ARITY_MISMATCH,
+    OVERLOAD_RESULT_UNDEFINED_FUNCTION
 } OverloadResolutionStatus;
 
 typedef struct {
@@ -29,7 +32,7 @@ typedef struct {
     bool is_viable;
 } OverloadCandidate;
 
-init_prefixed_list_type(OverloadCandidate)
+init_prefixed_full_list_type(OverloadCandidate)
 
 typedef struct {
     OverloadResolutionStatus status;

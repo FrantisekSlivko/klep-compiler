@@ -10,13 +10,13 @@
 
 
 typedef uint64_t Identifier;
-init_prefixed_list_type(Identifier)
+init_prefixed_full_list_type(Identifier)
 
 typedef struct {
     SV sv;
     // todo: add file_id
 } TokenSpan;
-init_prefixed_list_type(TokenSpan)
+init_prefixed_full_list_type(TokenSpan)
 
 
 static inline TokenSpan TS_merge(const TokenSpan* start, const TokenSpan* end) {
@@ -36,7 +36,7 @@ typedef struct {
     TokenSpan span;
 } SpannedIdentifier;
 
-init_prefixed_list_type(SpannedIdentifier)
+init_prefixed_full_list_type(SpannedIdentifier)
 
 typedef struct {
     Identifier identifier;
@@ -44,7 +44,7 @@ typedef struct {
     ModulePathId module_id;
 } ModuleSpannedIdentifier;
 
-init_prefixed_list_type(ModuleSpannedIdentifier)
+init_prefixed_full_list_type(ModuleSpannedIdentifier)
 
 typedef enum {
     TC_Primitive__Int8 = 1,
@@ -122,21 +122,21 @@ typedef struct IR_typeuse {
     IR_typeuse_type tt_ty;
 } IR_typeuse;
 
-init_prefixed_list_type(IR_typeuse)
+init_prefixed_full_list_type(IR_typeuse)
 
 typedef struct {
     SpannedIdentifier name;
     IR_typeuse type;
 } IR_field;
 
-init_prefixed_list_type(IR_field)
+init_prefixed_full_list_type(IR_field)
 
 typedef struct {
     SpannedIdentifier name;
     IR_field_LIST fields;
 } IR_structdef;
 
-init_prefixed_list_type(IR_structdef)
+init_prefixed_full_list_type(IR_structdef)
 
 
 typedef struct {
@@ -146,14 +146,14 @@ typedef struct {
     size_t values_len;
 } IR_enumdef_variant;
 
-init_prefixed_list_type(IR_enumdef_variant)
+init_prefixed_full_list_type(IR_enumdef_variant)
 
 typedef struct {
     SpannedIdentifier name;
     IR_enumdef_variant_LIST variants;
 } IR_enumdef;
 
-init_prefixed_list_type(IR_enumdef)
+init_prefixed_full_list_type(IR_enumdef)
 
 typedef struct {
     ModuleSpannedIdentifier name;
@@ -161,7 +161,7 @@ typedef struct {
     IR_field_LIST fields;
 } IR_generic_structdef;
 
-init_prefixed_list_type(IR_generic_structdef)
+init_prefixed_full_list_type(IR_generic_structdef)
 
 typedef struct {
     ModuleSpannedIdentifier name;
@@ -169,7 +169,7 @@ typedef struct {
     IR_enumdef_variant_LIST variants;
 } IR_generic_enumdef;
 
-init_prefixed_list_type(IR_generic_enumdef)
+init_prefixed_full_list_type(IR_generic_enumdef)
 
 
 
@@ -193,7 +193,7 @@ typedef struct {
     ModulePathId resolved_module_id;
 } IR_import;
 
-init_prefixed_list_type(IR_import)
+init_prefixed_full_list_type(IR_import)
 
 
 
@@ -226,7 +226,7 @@ typedef struct {
     SpannedIdentifier arg_name;
 } CFFI_c_fn_arg;
 
-init_prefixed_list_type(CFFI_c_fn_arg)
+init_prefixed_full_list_type(CFFI_c_fn_arg)
 
 typedef struct {
     IR_typeuse type;
@@ -236,7 +236,7 @@ typedef struct {
     // Identifier_LIST constructor;
 } CFFI_arg;
 
-init_prefixed_list_type(CFFI_arg)
+init_prefixed_full_list_type(CFFI_arg)
 
 typedef struct {
     CFFI_c_typeuse c_ret_type;
@@ -250,7 +250,7 @@ typedef struct {
     CFFI_arg_LIST args;
 } CFFI_IR_extern_fn;
 
-init_prefixed_list_type(CFFI_IR_extern_fn)
+init_prefixed_full_list_type(CFFI_IR_extern_fn)
 
 
 

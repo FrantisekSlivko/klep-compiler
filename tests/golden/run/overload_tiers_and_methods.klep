@@ -1,0 +1,97 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+generic struct Pair<A, B> {
+    A first;
+    B second;
+}
+
+generic enum Opt<T> {
+    None,
+    Some(T)
+}
+
+// 1. Const narrowing vs bare generic (literal 5 -> Int8 beats T)
+Int64 narrow_vs_gen(Int8 x) { return 100 + cast<Int64>(x); }
+generic Int64 narrow_vs_gen<T>(T x) { return 199; }
+
+// 2. Exact vs widening vs const-narrowing for literal 5:
+// Int64 (widening=1) vs Int8 (const-narrow=2) vs T (generic-bare=7)
+Int64 lit_tier(Int64 x) { return 201; }
+Int64 lit_tier(Int8 x) { return 202; }
+generic Int64 lit_tier<T>(T x) { return 299; }
+
+// 3. MutRef<T> -> Ref<T> (widening=1) vs generic MutRef<T> (structured=3) vs T (bare=7)
+Int64 ref_widen(Ref<Int32> r) { return 301; }
+generic Int64 ref_widen<T>(MutRef<T> r) { return 302; }
+generic Int64 ref_widen<T>(T x) { return 399; }
+
+// 4. Auto-ref (4) vs auto-deref (5) vs auto-deref+convert (6) vs bare generic (7)
+// Concrete auto-ref (4) beats generic Ref<T> with auto-ref (3+4=7)
+Int64 ref_or_gen(Ref<Int32> r) { return 401; }
+generic Int64 ref_or_gen<T>(Ref<T> r) { return 402; }
+
+// Auto-deref (5) beats auto-deref+convert (6) and bare generic (7)
+Int64 deref_tier(Int32 v) { return 501; }
+Int64 deref_tier(Int64 v) { return 502; }
+generic Int64 deref_tier<T>(T v) { return 599; }
+
+// Auto-deref+convert (6) beats bare generic (7)
+Int64 deref_conv(Int64 v) { return 600 + v; }
+generic Int64 deref_conv<T>(T v) { return 699; }
+
+// 5. Generic with concrete parameter vs all-generic parameters
+generic Int64 mix_gen<T>(T a, T b) { return 701; }
+generic Int64 mix_gen<T>(Int64 a, T b) { return 702; }
+
+// 6. UFCS method-call syntax with overload tiers and generic depth
+Int64 m_pick(Int64 v) { return 801; }
+generic Int64 m_pick<T>(T v) { return 802; }
+generic Int64 m_pick<T>(Box<T> b) { return 803; }
+generic Int64 m_pick<T>(Box<Opt<T>> b) { return 804; }
+
+// 7. Pair<A, B> and Slice<T> structured generic depth (most specific declared first)
+generic Int64 deep_pair<A, B>(Pair<A, B> p) { return 902; }
+generic Int64 deep_pair<T>(T x) { return 901; }
+
+generic Int64 deep_slice<T>(Slice<T> s) { return 912; }
+generic Int64 deep_slice<T>(T x) { return 911; }
+
+Int main() {
+    Int32 i32 = 12;
+    MutRef<Int32> mr = i32;
+    Ref<Int32> r = i32;
+    Box<Int32> bx = box(9);
+
+    print_int(narrow_vs_gen(5));
+    print_int(lit_tier(5));
+    print_int(ref_widen(mr));
+    print_int(ref_or_gen(i32));
+    print_int(deref_tier(r));
+    print_int(deref_conv(bx));
+    print_int(mix_gen(i32, i32));
+
+    print_int(i32.m_pick());
+    print_int(bx.m_pick());
+    Box<Opt<Int32>> bo = box(new Opt<Int32>::Some(1));
+    print_int(bo.m_pick());
+    Slice<Char> s = "hi";
+    print_int(s.m_pick());
+
+    Pair<Int32, Bool> p = new Pair<Int32, Bool> { first = 1, second = true };
+    print_int(deep_pair(p));
+    print_int(deep_pair(i32));
+    print_int(deep_slice("abc"));
+    print_int(deep_slice(i32));
+
+    return 0;
+}

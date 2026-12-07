@@ -22,7 +22,7 @@ bool SV_to_int64_copybased(SV sv, int64_t *out);
 bool SV_to_float64_copybased(const SV sv, float64_t *out);
 
 
-init_list_type(SV, SVList)
+init_full_list_type(SV, SVList)
 
 #define SV_format "%.*s"
 #define SV_p_args(X) ((int)((X)->len)), ((X)->start)

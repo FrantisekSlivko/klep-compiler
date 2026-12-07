@@ -1,0 +1,15 @@
+// TEST: error
+
+struct Holder {
+    Int32 id;
+    Choice choice;
+}
+
+enum Choice {
+    Empty,
+    Wrap(Holder)
+}
+
+Int main() {
+    return 0;
+}

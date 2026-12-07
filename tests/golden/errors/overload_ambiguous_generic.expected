@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/overload_ambiguous_generic.klep:9:12: type error: ambiguous call to function 'g'
+      return g(rx, rx);
+             ^

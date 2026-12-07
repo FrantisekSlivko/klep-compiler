@@ -484,30 +484,35 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 
                 if (from.is_float_primitive && to.is_float_primitive) {
                     if (from.primitive_byte_size == 8 && to.primitive_byte_size == 4) {
-                        fprintf(qbe_out, "=s truncd %%v%lu\n", instr->info.cast.src);
+                        fprintf(qbe_out, "s truncd %%v%lu\n", instr->info.cast.src);
                     } else if (from.primitive_byte_size == 4 && to.primitive_byte_size == 8) {
-                        fprintf(qbe_out, "=d exts %%v%lu\n", instr->info.cast.src);
+                        fprintf(qbe_out, "d exts %%v%lu\n", instr->info.cast.src);
                     } else if (from.primitive_byte_size == to.primitive_byte_size) {
-                        fprintf(qbe_out, "=%c copy %%v%lu\n", qbe_val_type(&instr->info.cast.to_type, target_info), instr->info.cast.src);
+                        fprintf(qbe_out, "%c copy %%v%lu\n", qbe_val_type(&instr->info.cast.to_type, target_info), instr->info.cast.src);
                     } else {
                         INTERNAL_ERROR()
                     }
                 } else if (instr->info.cast.to_type.info.primitive == TC_Primitive__Bool) {
                     const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
-
-                    fprintf(qbe_out, "=w cne%c %%v%lu\n", tc, instr->info.cast.src);
+                    if (tc == 's') {
+                        fprintf(qbe_out, "w cnes %%v%lu, s_0\n", instr->info.cast.src);
+                    } else if (tc == 'd') {
+                        fprintf(qbe_out, "w cned %%v%lu, d_0\n", instr->info.cast.src);
+                    } else {
+                        fprintf(qbe_out, "w cne%c %%v%lu, 0\n", tc, instr->info.cast.src);
+                    }
                 } else if (!from.is_float_primitive && to.is_float_primitive) {
                     const char singed = from.is_signed_int_primitive ? 's' : 'u';
                     const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
                     const char to_c = qbe_val_type(&instr->info.cast.to_type, target_info);
 
-                    fprintf(qbe_out, "=%c %c%ctof %%v%lu\n", to_c, singed, tc, instr->info.cast.src);
+                    fprintf(qbe_out, "%c %c%ctof %%v%lu\n", to_c, singed, tc, instr->info.cast.src);
                 } else if (from.is_float_primitive && !to.is_float_primitive) {
                     const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
                     const char to_c = qbe_val_type(&instr->info.cast.to_type, target_info);
                     const char singed = to.is_signed_int_primitive ? 's' : 'u';
 
-                    fprintf(qbe_out, "=%c %cto%ci %%v%lu\n", to_c, tc, singed, instr->info.cast.src);
+                    fprintf(qbe_out, "%c %cto%ci %%v%lu\n", to_c, tc, singed, instr->info.cast.src);
                 } else { // into to int
 
                     // narrowing

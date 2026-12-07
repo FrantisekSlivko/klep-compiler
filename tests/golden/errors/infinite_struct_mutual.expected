@@ -1,0 +1,9 @@
+
+<GOLDEN_DIR>/errors/infinite_struct_mutual.klep:3:8: error: infinitely sized type
+  struct A {
+         ^
+ = cycle
+  └── A
+      └── field `b`: B
+          └── field `a`: A
+hint: use Box<T> to introduce indirection

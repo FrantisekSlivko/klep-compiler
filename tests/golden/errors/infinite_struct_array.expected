@@ -1,0 +1,9 @@
+
+<GOLDEN_DIR>/errors/infinite_struct_array.klep:3:8: error: infinitely sized type
+  struct TreeNode {
+         ^^^^^^^^
+ = cycle
+  └── TreeNode
+      └── field `children`: Array<TreeNode, 2>
+          └── array type
+hint: use Box<T> to introduce indirection

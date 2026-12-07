@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/overload_ambiguous_cross_module.klep:7:12: type error: ambiguous call to function 'calc'
+      return calc(5);
+             ^^^^

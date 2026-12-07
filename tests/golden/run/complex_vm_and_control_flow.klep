@@ -258,7 +258,7 @@ Int main() {
     print_str("sumsq6: ");
     print_int(vm.regs[0]);
 
-    // Re-run Program 2 with DoubleAdd mode -> 2 * 91 = 182
+    // Re-run Program 2 with DoubleAdd mode -> 4 * 91 = 364
     reset_vm(vm);
     run_vm(vm, sq_prog, double_add, 500);
     print_str("double_sumsq6: ");

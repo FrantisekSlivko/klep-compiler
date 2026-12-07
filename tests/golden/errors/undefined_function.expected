@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/undefined_function.klep:4:12: type error: no matching overload for function 'missing_fn'
+<GOLDEN_DIR>/errors/undefined_function.klep:4:12: type error: undefined function 'missing_fn'
       return missing_fn(1, 2);
              ^^^^^^^^^^

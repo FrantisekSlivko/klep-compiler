@@ -1,0 +1,14 @@
+// TEST: error
+
+struct Item {
+    Int32 x;
+}
+
+enum Item {
+    A,
+    B
+}
+
+Int main() {
+    return 0;
+}

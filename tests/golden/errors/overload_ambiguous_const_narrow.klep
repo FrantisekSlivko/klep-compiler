@@ -1,0 +1,8 @@
+// TEST: error
+
+Int32 f(Int8 a) { return cast<Int32>(a); }
+Int32 f(Int16 a) { return cast<Int32>(a); }
+
+Int main() {
+    return f(5);
+}

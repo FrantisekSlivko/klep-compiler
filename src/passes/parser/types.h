@@ -41,7 +41,7 @@ typedef struct {
     TokenSpan span;
 } IR_temporal_with_span;
 
-init_prefixed_list_type(IR_temporal_with_span)
+init_prefixed_full_list_type(IR_temporal_with_span)
 
 typedef struct {
     Pattern* pat;
@@ -59,7 +59,7 @@ typedef struct {
     bool terminated;
 } P_match_arm_info;
 
-init_prefixed_list_type(P_match_arm_info)
+init_prefixed_full_list_type(P_match_arm_info)
 
 typedef struct {
     size_t block;
@@ -68,7 +68,7 @@ typedef struct {
     size_t true_block;
 } P_match_branch_patch;
 
-init_prefixed_list_type(P_match_branch_patch)
+init_prefixed_full_list_type(P_match_branch_patch)
 
 
 typedef struct {
@@ -77,13 +77,13 @@ typedef struct {
     bool is_pattern_binding;
 } P_variable_record;
 
-init_list_type(P_variable_record, P_variable_record_LIST)
+init_full_list_type(P_variable_record, P_variable_record_LIST)
 
 typedef struct {
     P_variable_record_LIST variables;
 } P_compilation_scope;
 
-init_list_type(P_compilation_scope, P_compilation_scope_LIST)
+init_full_list_type(P_compilation_scope, P_compilation_scope_LIST)
 
 
 
@@ -138,6 +138,6 @@ typedef enum {
     // P_OP__AND,
 } P_OP;
 
-init_list_type(P_OP, P_OP_LIST)
+init_full_list_type(P_OP, P_OP_LIST)
 
 #endif //KLEPCOMPILER_P_TYPES_H

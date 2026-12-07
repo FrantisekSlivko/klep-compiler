@@ -15,7 +15,7 @@
 #include "source_info.h"
 #include "compiler.h"
 
-init_list_type(size_t, size_t_LIST)
+init_full_list_type(size_t, size_t_LIST)
 
 typedef struct { size_t size; size_t align; } SizeAlign;
 
@@ -63,7 +63,7 @@ typedef struct TC_typeid {
     } info;
 } TC_typeid;
 
-init_prefixed_list_type(TC_typeid)
+init_prefixed_full_list_type(TC_typeid)
 
 
 
@@ -72,7 +72,7 @@ typedef struct {
     TC_typeid type; // IR_TY_Named for structs, IR_TY_Primitive for builtins, etc.
 } TC_field;
 
-init_list_type(TC_field, TC_field_LIST)
+init_full_list_type(TC_field, TC_field_LIST)
 
 
 typedef struct {
@@ -91,7 +91,7 @@ typedef struct {
     size_t generic_cache_index;
 } TC_structdef;
 
-init_prefixed_list_type(TC_structdef)
+init_prefixed_full_list_type(TC_structdef)
 
 
 typedef struct {
@@ -100,7 +100,7 @@ typedef struct {
     /// =0 if without values
     size_t values_len;
 } TC_enumdef_variant;
-init_prefixed_list_type(TC_enumdef_variant)
+init_prefixed_full_list_type(TC_enumdef_variant)
 
 typedef struct {
     ModuleSpannedIdentifier name;
@@ -113,7 +113,7 @@ typedef struct {
     size_t generic_cache_index;
 } TC_enumdef;
 
-init_prefixed_list_type(TC_enumdef)
+init_prefixed_full_list_type(TC_enumdef)
 
 
 // typedef struct {
@@ -150,7 +150,7 @@ typedef struct {
     /// kind + nth -> nct->{kind:struct/enum} [nth]
     uint32_t nth;
 } TC_materialized_generic_index_record;
-init_prefixed_list_type(TC_materialized_generic_index_record)
+init_prefixed_full_list_type(TC_materialized_generic_index_record)
 
 
 typedef struct {
@@ -158,7 +158,7 @@ typedef struct {
     TC_typeid generic_name_t;
 } TC_GenericArgMap;
 
-init_prefixed_list_type(TC_GenericArgMap)
+init_prefixed_full_list_type(TC_GenericArgMap)
 
 typedef struct {
     Identifier fn_name;
@@ -168,7 +168,7 @@ typedef struct {
     const IR_generic_function* original_gf;
 } IR_materialized_generic_function;
 
-init_prefixed_list_type(IR_materialized_generic_function)
+init_prefixed_full_list_type(IR_materialized_generic_function)
 
 typedef struct TC_TypeTable {
     TC_structdef_LIST structs;
@@ -235,7 +235,7 @@ typedef struct {
     } dependency_info;
 } TC_layout_dependency;
 
-init_prefixed_list_type(TC_layout_dependency)
+init_prefixed_full_list_type(TC_layout_dependency)
 
 
 SizeAlign calc_type_size(

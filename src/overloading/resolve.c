@@ -131,14 +131,20 @@ static size_t rank_to_penalty(const OverloadMatchRank rank) {
         case OVERLOAD_MATCH_CONST_NARROW: {
             return 2;
         }
-        case OVERLOAD_MATCH_AUTO_REF: {
+        case OVERLOAD_MATCH_GENERIC_STRUCTURED: {
             return 3;
         }
-        case OVERLOAD_MATCH_AUTO_DEREF: {
+        case OVERLOAD_MATCH_AUTO_REF: {
             return 4;
         }
-        case OVERLOAD_MATCH_AUTO_DEREF_CONVERT: {
+        case OVERLOAD_MATCH_AUTO_DEREF: {
             return 5;
+        }
+        case OVERLOAD_MATCH_AUTO_DEREF_CONVERT: {
+            return 6;
+        }
+        case OVERLOAD_MATCH_GENERIC_BARE: {
+            return 7;
         }
         case OVERLOAD_MATCH_INCOMPATIBLE: {
             return SIZE_MAX;
@@ -175,7 +181,7 @@ void free_overload_resolution_result(const OverloadResolutionResult* restrict re
 
 
 
-init_prefixed_list_type(ModulePathId)
+init_prefixed_full_list_type(ModulePathId)
 
 static void push_unique_module_id(ModulePathId_LIST* restrict list, const ModulePathId id) {
     for (size_t i = 0; i < list->len; i++) {
@@ -457,29 +463,81 @@ OverloadResolutionResult resolve_function_overload_concreate(
 }
 
 
-/// basicly depth of specification
-uint64_t calc_type_specificity(const IR_typeuse* t) {
-    switch (t->tt_ty) {
-        case IR_TY_Void: {
-            return 1;
+static bool is_generic_type_param(const IR_typeuse* type, const SpannedIdentifier_LIST* generic_args) {
+    if (type->tt_ty != IR_TY_Named || type->info.named.path.len != 1) {
+        return false;
+    }
+    const Identifier id = type->info.named.path.array[0].identifier;
+    for (size_t i = 0; i < generic_args->len; i++) {
+        if (generic_args->array[i].identifier == id) {
+            return true;
         }
+    }
+    return false;
+}
+
+static bool typeuse_uses_generic_param(const IR_typeuse* type, const SpannedIdentifier_LIST* generic_args) {
+    switch (type->tt_ty) {
+        case IR_TY_Void:
         case IR_TY_Primitive:
-        case IR_TY_Named: {
-            return 1;
-        }
+            return false;
+        case IR_TY_Named:
+            return is_generic_type_param(type, generic_args);
         case IR_TY_Ref:
         case IR_TY_MutRef:
+            return typeuse_uses_generic_param(type->info.ref.contained, generic_args);
         case IR_TY_Box:
+            return typeuse_uses_generic_param(type->info.box.contained, generic_args);
         case IR_TY_Slice:
         case IR_TY_MutSlice:
+            return typeuse_uses_generic_param(type->info.slice.contained, generic_args);
         case IR_TY_List:
+            return typeuse_uses_generic_param(type->info.list.contained, generic_args);
+        case IR_TY_Array:
+            return typeuse_uses_generic_param(type->info.array.contained, generic_args);
+        case IR_TY_Generic: {
+            for (size_t i = 0; i < type->info.generic.contained_len; i++) {
+                if (typeuse_uses_generic_param(&type->info.generic.contained[i], generic_args)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+    UNREACHABLE()
+}
+
+/// basicly depth of specification
+uint64_t calc_type_specificity(const IR_typeuse* t, const SpannedIdentifier_LIST* generic_args) {
+    switch (t->tt_ty) {
+        case IR_TY_Void:
+        case IR_TY_Primitive: {
+            return 2;
+        }
+        case IR_TY_Named: {
+            return is_generic_type_param(t, generic_args) ? 1 : 2;
+        }
+        case IR_TY_Ref:
+        case IR_TY_MutRef: {
+            return 1 + calc_type_specificity(t->info.ref.contained, generic_args);
+        }
+        case IR_TY_Box: {
+            return 1 + calc_type_specificity(t->info.box.contained, generic_args);
+        }
+        case IR_TY_Slice:
+        case IR_TY_MutSlice: {
+            return 1 + calc_type_specificity(t->info.slice.contained, generic_args);
+        }
+        case IR_TY_List: {
+            return 1 + calc_type_specificity(t->info.list.contained, generic_args);
+        }
         case IR_TY_Array: {
-            return 1 + calc_type_specificity(t->info.array.contained);
+            return 1 + calc_type_specificity(t->info.array.contained, generic_args);
         }
         case IR_TY_Generic: {
             uint64_t max = 0;
             for (size_t n = 0; n < t->info.generic.contained_len; n++) {
-                const uint64_t v = calc_type_specificity(&t->info.generic.contained[n]);
+                const uint64_t v = calc_type_specificity(&t->info.generic.contained[n], generic_args);
                 if (v > max) {
                     max = v;
                 }
@@ -490,19 +548,31 @@ uint64_t calc_type_specificity(const IR_typeuse* t) {
     UNREACHABLE()
 }
 
-static bool generic_candidate_dominates(const IR_generic_function* a, const IR_generic_function* b, const khash_t(sv_u64_map)* restrict identifier_map) {
-    bool one_less = false;
-    for (size_t n = 0; n < a->fn.args.len; n++) {
-        const uint64_t as = calc_type_specificity(&a->fn.args.array[n].type);
-        const uint64_t bs = calc_type_specificity(&b->fn.args.array[n].type);
+typedef struct {
+    IR_generic_function* gf;
+    size_t auto_refs;
+    size_t penalty;
+} ViableGenericCandidate;
+
+static bool generic_candidate_dominates(const ViableGenericCandidate* a, const ViableGenericCandidate* b) {
+    if (a->auto_refs < b->auto_refs) {
+        return true;
+    }
+    if (a->auto_refs > b->auto_refs) {
+        return false;
+    }
+    bool one_greater = false;
+    for (size_t n = 0; n < a->gf->fn.args.len; n++) {
+        const uint64_t as = calc_type_specificity(&a->gf->fn.args.array[n].type, &a->gf->generic_args);
+        const uint64_t bs = calc_type_specificity(&b->gf->fn.args.array[n].type, &b->gf->generic_args);
         if (as < bs) {
             return false;
         }
         if (as > bs) {
-            one_less = true;
+            one_greater = true;
         }
     }
-    return one_less;
+    return one_greater;
 }
 
 OverloadResolutionResult resolve_function_overload(
@@ -560,10 +630,9 @@ OverloadResolutionResult resolve_function_overload(
     size_t_LIST generic_rejected_candidates_arity = size_t_LIST_new();
     size_t_LIST generic_rejected_candidates_match = size_t_LIST_new();
 
-    bool has_best_bound = false;
-    // TC_GenericArgMap_LIST best_bound_map;
-    IR_generic_function* best_found_fn = NULL;
-    size_t best_auto_refs = 0;
+    ViableGenericCandidate* viable_generics = NULL;
+    size_t viable_generics_len = 0;
+    size_t viable_generics_cap = 0;
 
     for (size_t g = 0; g < nct->generic_functions.len; g++) {
         IR_generic_function* gf = &nct->generic_functions.array[g];
@@ -593,40 +662,116 @@ OverloadResolutionResult resolve_function_overload(
             cand_source_info,
             identifier_map
         );
+        TC_GenericArgMap_LIST_free(&map);
         if (b) {
             size_t cand_auto_refs = 0;
+            size_t cand_penalty = 0;
             for (size_t a = 0; a < args.len; a++) {
-                if ((gf->fn.args.array[a].type.tt_ty == IR_TY_Ref || gf->fn.args.array[a].type.tt_ty == IR_TY_MutRef) &&
+                const IR_typeuse* param_type = &gf->fn.args.array[a].type;
+                size_t arg_penalty = 0;
+                const bool uses_generic = typeuse_uses_generic_param(param_type, &gf->generic_args);
+                if (is_generic_type_param(param_type, &gf->generic_args)) {
+                    arg_penalty = rank_to_penalty(OVERLOAD_MATCH_GENERIC_BARE);
+                } else if (uses_generic) {
+                    arg_penalty = rank_to_penalty(OVERLOAD_MATCH_GENERIC_STRUCTURED);
+                } else {
+                    const TC_typeid param_t = resolve_tc_type(
+                        param_type,
+                        nct,
+                        target_info,
+                        cand_source_info,
+                        identifier_map,
+                        gf->fn.module_id,
+                        modules
+                    );
+                    const OverloadMatchRank rank = score_argument_compatibility(
+                        raw_args->array[a],
+                        &args.array[a],
+                        &param_t,
+                        temporals_map,
+                        temporals_map_values
+                    );
+                    if (rank != OVERLOAD_MATCH_INCOMPATIBLE) {
+                        arg_penalty = rank_to_penalty(rank);
+                    }
+                }
+                if ((param_type->tt_ty == IR_TY_Ref || param_type->tt_ty == IR_TY_MutRef) &&
                     args.array[a].ty != TC_TY_Ref &&
                     args.array[a].ty != TC_TY_MutRef &&
                     args.array[a].ty != TC_TY_Box) {
                     cand_auto_refs++;
+                    if (uses_generic) {
+                        arg_penalty += rank_to_penalty(OVERLOAD_MATCH_AUTO_REF);
+                    }
                 }
+                cand_penalty += arg_penalty;
             }
-            // look at `map` and compare if more specific than current best match
-            if (!has_best_bound) {
-                // best_bound_map = map;
-                best_found_fn = gf;
-                best_auto_refs = cand_auto_refs;
-                has_best_bound = true;
-            } else {
-                // compare what is more specific, this or `best_bound_map`
-                if (cand_auto_refs < best_auto_refs ||
-                    (cand_auto_refs == best_auto_refs && generic_candidate_dominates(gf, best_found_fn, identifier_map))) {
-                    best_found_fn = gf;
-                    best_auto_refs = cand_auto_refs;
-                    // best_bound_map = map;
-                }
+            if (viable_generics_len == viable_generics_cap) {
+                viable_generics_cap = (viable_generics_cap == 0) ? 4 : viable_generics_cap * 2;
+                viable_generics = realloc(viable_generics, sizeof(ViableGenericCandidate) * viable_generics_cap);
+                if (viable_generics == NULL) INTERNAL_ERROR("NULL REALLOC")
             }
+            viable_generics[viable_generics_len++] = (ViableGenericCandidate){
+                .gf = gf,
+                .auto_refs = cand_auto_refs,
+                .penalty = cand_penalty
+            };
         } else {
-            TC_GenericArgMap_LIST_free(&map);
             size_t_LIST_push(&generic_rejected_candidates_match, g);
         }
     }
     ModulePathId_LIST_free(&candidate_modules);
 
-    if (has_best_bound) {
-        const size_t generic_penalty = best_auto_refs * rank_to_penalty(OVERLOAD_MATCH_AUTO_REF);
+    if (viable_generics_len > 0) {
+        const ViableGenericCandidate* dominates_all = NULL;
+        bool multi_dominate_all = false;
+        if (viable_generics_len == 1) {
+            dominates_all = &viable_generics[0];
+        } else {
+            for (size_t j = 0; j < viable_generics_len; j++) {
+                const ViableGenericCandidate* a = &viable_generics[j];
+                bool dominates_j = true;
+                for (size_t k = 0; k < viable_generics_len; k++) {
+                    if (j == k) continue;
+                    if (!generic_candidate_dominates(a, &viable_generics[k])) {
+                        dominates_j = false;
+                        break;
+                    }
+                }
+                if (dominates_j) {
+                    if (dominates_all == NULL) {
+                        dominates_all = a;
+                    } else {
+                        multi_dominate_all = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (multi_dominate_all || dominates_all == NULL) {
+            size_t min_generic_penalty = viable_generics[0].penalty;
+            for (size_t j = 1; j < viable_generics_len; j++) {
+                if (viable_generics[j].penalty < min_generic_penalty) {
+                    min_generic_penalty = viable_generics[j].penalty;
+                }
+            }
+            free(viable_generics);
+            if (concreate_result.status == OVERLOAD_RESULT_SUCCESS && min_generic_penalty >= concreate_result.best_penalty) {
+                return concreate_result;
+            }
+            return (OverloadResolutionResult) {
+                .status = OVERLOAD_RESULT_AMBIGUOUS,
+                .resolved_fn = NULL,
+                .candidates = NULL,
+                .candidates_count = 0
+            };
+        }
+
+        const size_t generic_penalty = dominates_all->penalty;
+        IR_generic_function* best_found_fn = dominates_all->gf;
+        free(viable_generics);
+
         if (concreate_result.status == OVERLOAD_RESULT_SUCCESS && generic_penalty >= concreate_result.best_penalty) {
             return concreate_result;
         }
@@ -639,6 +784,18 @@ OverloadResolutionResult resolve_function_overload(
             .resolved_fn = &nct->functions.array[out_fn_idx],
             .resolved_fn_idx = out_fn_idx,
             .best_penalty = generic_penalty,
+            .candidates = NULL,
+            .candidates_count = 0
+        };
+    }
+
+    if (concreate_result.status == OVERLOAD_RESULT_NO_MATCH &&
+        concreate_result.candidates_count == 0 &&
+        generic_rejected_candidates_arity.len == 0 &&
+        generic_rejected_candidates_match.len == 0) {
+        return (OverloadResolutionResult) {
+            .status = OVERLOAD_RESULT_UNDEFINED_FUNCTION,
+            .resolved_fn = NULL,
             .candidates = NULL,
             .candidates_count = 0
         };

@@ -30,11 +30,12 @@ typedef enum {
 
 typedef struct Pattern Pattern;
 
-typedef struct Pattern_LIST {
-    Pattern* array;
-    size_t cap;
-    size_t len;
-} Pattern_LIST;
+// typedef struct Pattern_LIST {
+//     Pattern* array;
+//     size_t cap;
+//     size_t len;
+// } Pattern_LIST;
+init_prefixed_def_list_type(Pattern)
 
 typedef struct {
     SpannedIdentifier enum_name;
@@ -56,7 +57,9 @@ struct Pattern {
     } info;
 };
 
-init_prefixed_list_type(Pattern)
+
+// init_prefixed_full_list_type(Pattern)
+init_prefixed_help_list_type(Pattern)
 
 
 
@@ -66,26 +69,26 @@ typedef struct {
     SpannedIdentifier name;
 } IR_typename_pair;
 
-init_prefixed_list_type(IR_typename_pair)
+init_prefixed_full_list_type(IR_typename_pair)
 
 
 
 
-init_prefixed_list_type(IR_temporal)
+init_prefixed_full_list_type(IR_temporal)
 
 typedef struct {
     IR_temporal value;
     SpannedIdentifier name;
 } IR_named_value;
 
-init_prefixed_list_type(IR_named_value)
+init_prefixed_full_list_type(IR_named_value)
 
 typedef struct {
     IR_temporal temp;
     size_t block;
 } IR_temporal_block_phi_record;
 
-init_prefixed_list_type(IR_temporal_block_phi_record)
+init_prefixed_full_list_type(IR_temporal_block_phi_record)
 
 typedef enum {
     IR_IEI_none,
@@ -203,7 +206,7 @@ typedef struct {
         void* null;
     } info;
 } IR_instr_error_info;
-init_prefixed_list_type(IR_instr_error_info)
+init_prefixed_full_list_type(IR_instr_error_info)
 
 typedef uint64_t IR_instr_error_info_index;
 
@@ -447,21 +450,21 @@ typedef struct {
     } info;
 } IR_instr;
 
-init_prefixed_list_type(IR_instr)
+init_prefixed_full_list_type(IR_instr)
 
 typedef struct {
     SpannedIdentifier variable;
     IR_temporal bind;
 } IR_SSA_binding;
 
-init_prefixed_list_type(IR_SSA_binding)
+init_prefixed_full_list_type(IR_SSA_binding)
 
 typedef struct {
     IR_instr_LIST instructions;
     IR_SSA_binding_LIST bindings;
 } IR_block;
 
-init_prefixed_list_type(IR_block)
+init_prefixed_full_list_type(IR_block)
 
 typedef struct IR_func {
     IR_typeuse fn_ret_t;
@@ -474,13 +477,13 @@ typedef struct IR_func {
     IR_instr_error_info_LIST error_info_list;
 } IR_func;
 
-init_prefixed_list_type(IR_func)
+init_prefixed_full_list_type(IR_func)
 
 typedef struct IR_generic_function {
     IR_func fn;
     SpannedIdentifier_LIST generic_args;
 } IR_generic_function;
-init_prefixed_list_type(IR_generic_function)
+init_prefixed_full_list_type(IR_generic_function)
 
 void print_IR_instr(const IR_instr* instr, const khash_t(sv_u64_map)* identifier_map);
 

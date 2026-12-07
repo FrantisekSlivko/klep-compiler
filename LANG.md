@@ -196,6 +196,19 @@ Ref<Int> index(bound Slice<Int> list, Uint index) {
 }
 ```
 
+### uniform function call syntax (UFCS)
+
+Any function can be called using method-call syntax (`<expr>.<fn_name>(<args>)`), which desugars to `<fn_name>(<expr>, <args>)` (or `<fn_name>(<expr>)` when called with no arguments). Because it desugars to a regular function call, it works with both concrete and generic functions and participates in overload resolution and auto-ref/auto-deref.
+
+```text
+Int32 add_offset(Int32 x, Int32 offset) {
+    return x + offset;
+}
+
+Int32 n = 10;
+Int32 r = n.add_offset(5); // equivalent to add_offset(n, 5)
+```
+
 
 ## generic functions
 > each use with different type parameters causes copy of the function to be typechecked and added to the output executable.
@@ -461,4 +474,68 @@ Int32 main() {
 - Function overloads can be imported selectively or via wildcard and resolved by argument types.
 - Identical names in different modules stay isolated (e.g. `m_a::Point` and `m_b::Point` are distinct types; an imported `main` does not conflict with the entry `main`).
 - If two unqualified imports bring functions with matching signatures into scope, calling the unqualified name reports an ambiguity error; use a qualified call (`m_a::calc(x)`) to disambiguate.
+
+
+## function overloading
+
+Functions (both concrete and generic) can be overloaded by arity and parameter types. When resolving a call, the compiler filters candidates by matching name, module visibility, and arity, then ranks viable candidates by **specificity**.
+
+### specificity tiers
+
+Each argument is scored according to how specifically the parameter type matches the argument type, from most specific (lowest penalty) to least specific (highest penalty):
+
+1. **Exact match**: Parameter type matches the argument type directly (including `MutRef<T>` to `Ref<T>` only as widening below).
+2. **Implicit conversion**:
+   - Integer/float widening (e.g., `Int32` -> `Int64`, `Uint8` -> `Int64`, `MutRef<T>` -> `Ref<T>`).
+   - Constant narrowing for integer/float literals that fit in the target type (e.g., `5` -> `Int8`).
+3. **Structured / containing generics**: A generic parameter that wraps or embeds generic type parameters inside a concrete container or type constructor (e.g., `Box<T>`, `Ref<T>`, `Slice<T>`, `Ref<Option<T>>`, `Pair<A, B>`), matched without auto-referencing.
+4. **Auto-ref / auto-deref**:
+   - Auto-referencing an addressable value (or `Box<T>`) to `Ref<T>` / `MutRef<T>`.
+   - Auto-dereferencing `Ref<T>`, `MutRef<T>`, or `Box<T>` to `T`.
+   - Auto-dereferencing followed by implicit widening or constant narrowing.
+5. **Bare / unconstrained generics**: A bare generic type parameter (e.g., `T`).
+
+If a generic parameter requires auto-referencing (for example, passing `Int32` to `generic f<T>(Ref<T>)`), the auto-ref penalty is added on top of the structured generic penalty so it ranks below direct structured generics and concrete auto-ref matches.
+
+```text
+Void print(Int64 x) { ... }
+generic Void print<T>(T x) { ... }
+
+Int32 n = 42;
+print(n); // selects print(Int64) via implicit widening (tier 2) over print<T>(T) (tier 5)
+```
+
+```text
+Int64 score(MutRef<Int32> r) { ... }
+Int64 score(Int32 v) { ... }
+generic Int64 score<T>(Box<T> b) { ... }
+
+Box<Int32> bx = box(10);
+score(bx); // selects score<T>(Box<T>) (tier 3) over auto-ref/auto-deref (tier 4)
+```
+
+### generic specificity depth ranking
+
+When multiple generic overloads are viable, they are compared first by fewest auto-referenced arguments, and then by **type specificity depth** per argument:
+
+- Bare generic type parameters (`T`) have depth `1`.
+- Concrete leaf types (`Int32`, `Char`, `MyStruct`, etc.) have depth `2`.
+- Container and generic types (`Ref<...>`, `MutRef<...>`, `Box<...>`, `Slice<...>`, `MutSlice<...>`, `List<...>`, `Array<...>`, `Option<...>`, `Pair<...>`) have depth `1 + max(contained depths)`.
+
+Deeper / more specific patterns win regardless of declaration order:
+
+```text
+generic Int32 inspect<T>(T x) { return 1; }
+generic Int32 inspect<T>(Ref<T> x) { return 2; }
+generic Int32 inspect<T>(Ref<Option<T>> x) { return 3; }
+
+// Specificity order: Ref<Option<T>> (depth 3) > Ref<T> (depth 2) > T (depth 1)
+// Similarly, Ref<Int32> (depth 3) beats Ref<T> (depth 2).
+```
+
+### multi-argument dominance and ambiguity
+
+- **Concrete vs. concrete**: Candidate `A` dominates `B` if every argument of `A` is at least as specific as `B` and at least one argument is strictly more specific. If no single candidate dominates all others, the call is reported as ambiguous.
+- **Generic vs. generic**: Candidate `A` dominates `B` if `A` has fewer auto-referenced arguments, or equal auto-referenced arguments and every parameter of `A` has specificity depth greater than or equal to `B` with at least one strictly greater. If no unique dominant generic candidate exists and no concrete candidate has a lower total penalty, the call is reported as ambiguous.
+- **Concrete vs. generic**: Total penalties are summed across all arguments; the lower total penalty wins (with ties broken in favor of concrete overloads).
 

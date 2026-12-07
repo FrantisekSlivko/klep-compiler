@@ -408,12 +408,20 @@ void type_inference_pass_over_fn(
                         WARN("VAR_DECL with declare unknown temporal")
                     }
 
+                    const bool was_known = temporals_map->array[instr.info.var_decl.dest.val].known_temporal;
+                    const bool was_addr = temporals_map->array[instr.info.var_decl.dest.val].is_addressable;
+
                     temporals_map->array[instr.info.var_decl.dest.val] = (TC_Entry){
                         true,
                         t,
                         false,
                         true,
                     };
+
+                    if (!was_known || !was_addr) {
+                        block_id = (ptrdiff_t) fn.blocks.len;
+                        perf_jump = true;
+                    }
 
                     break;
                 }
@@ -1064,7 +1072,11 @@ void type_inference_pass_over_fn(
                     // printf("[INFERENCE] resolve_function_overload .status=%u, .is_success=%u\n", over_rs.status, over_rs.status == OVERLOAD_RESULT_SUCCESS);
 
                     if (over_rs.status == OVERLOAD_RESULT_SUCCESS) {
-                        TC_FnCallCache_set(call_cache, (size_t)block_id, instr_nth, over_rs.resolved_fn_idx);
+                        if (over_rs.best_penalty <= 1) {
+                            TC_FnCallCache_set(call_cache, (size_t)block_id, instr_nth, over_rs.resolved_fn_idx);
+                        } else {
+                            TC_FnCallCache_clear(call_cache, (size_t)block_id, instr_nth);
+                        }
                         const IR_func* func = over_rs.resolved_fn;
                         const CompilationModule* callee_mod = find_module_by_id(modules, func->module_id);
                         const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
@@ -1549,7 +1561,7 @@ void type_inference_pass_over_fn(
                     modules
                 );
 
-                if (over_rs.status == OVERLOAD_RESULT_SUCCESS) {
+                if (over_rs.status == OVERLOAD_RESULT_SUCCESS && over_rs.best_penalty <= 1) {
                     TC_FnCallCache_set(call_cache, block_id, instr_nth, over_rs.resolved_fn_idx);
                 } else {
                     TC_FnCallCache_clear(call_cache, block_id, instr_nth);

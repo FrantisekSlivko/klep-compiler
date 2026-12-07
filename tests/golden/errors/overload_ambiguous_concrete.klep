@@ -1,0 +1,10 @@
+// TEST: error
+
+Int32 f(Int64 a, Int32 b) { return cast<Int32>(a) + b; }
+Int32 f(Int32 a, Int64 b) { return a + cast<Int32>(b); }
+
+Int main() {
+    Int32 x = 1;
+    Int32 y = 2;
+    return f(x, y);
+}

@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/unknown_struct_field.klep:10:14: error: struct Point does not have field 'z
+<GOLDEN_DIR>/errors/unknown_struct_field.klep:10:14: error: struct Point does not have field 'z'
       return p.z;
                ^

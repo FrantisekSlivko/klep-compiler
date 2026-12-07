@@ -8,14 +8,13 @@
     size_t len; \
 } PREFIX;
 
-
-#define init_list_type(NAME,PREFIX) typedef struct PREFIX { \
+#define init_def_list_type(NAME,PREFIX) typedef struct PREFIX { \
     NAME* array; \
     size_t cap; \
     size_t len; \
-} PREFIX; \
-\
-\
+} PREFIX;
+
+#define init_help_list_type(NAME,PREFIX) \
 __attribute__((unused)) static inline PREFIX PREFIX ## _new (void) { \
     NAME* array = malloc(sizeof(NAME)*4); \
     return (PREFIX) { .array=array, .cap=4, .len=0  }; \
@@ -96,10 +95,15 @@ __attribute__((unused)) static inline const NAME* PREFIX ## View_peek(PREFIX ## 
 } \
 
 
+#define init_full_list_type(NAME,PREFIX) \
+    init_def_list_type(NAME,PREFIX) \
+    init_help_list_type(NAME,PREFIX)
 
 
 
-#define init_prefixed_list_type(x) init_list_type(x, x ## _LIST)
+#define init_prefixed_full_list_type(x) init_full_list_type(x, x ## _LIST)
+#define init_prefixed_def_list_type(x) init_def_list_type(x, x ## _LIST)
+#define init_prefixed_help_list_type(x) init_help_list_type(x, x ## _LIST)
 
 
 #endif //KLEPCOMPILER_LIST_H

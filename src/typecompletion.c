@@ -659,7 +659,7 @@ SizeAlign calc_type_size(
             INTERNAL_ERROR("void type does not have size or align")
         }
         case TC_TY_External_Type: {
-            const SV msg = SV_from_str("external type has unknow size and therefore cannot be used alone, use it with for example Ref<T>");
+            const SV msg = SV_from_str("external type has unknown size and therefore cannot be used alone, use it with for example Ref<T>");
             syntax_error(&source_info->source, &source_info->source_filename, &type->info.external_type.span.sv, &msg);
             exit(1);
         }

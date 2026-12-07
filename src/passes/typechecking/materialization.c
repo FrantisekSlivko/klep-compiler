@@ -371,7 +371,18 @@ IR_typeuse materialization_fn_type_patch(
         }
 
         case IR_TY_Generic: {
-            UNIMPLEMENTED()
+            IR_typeuse* contained = malloc(sizeof(IR_typeuse) * use->info.generic.contained_len);
+            for (size_t i = 0; i < use->info.generic.contained_len; i++) {
+                contained[i] = materialization_fn_type_patch(&use->info.generic.contained[i], map, nct);
+            }
+            return (IR_typeuse){
+                .tt_ty = IR_TY_Generic,
+                .info.generic = {
+                    .path = use->info.generic.path,
+                    .contained = contained,
+                    .contained_len = use->info.generic.contained_len
+                }
+            };
         }
     }
     UNREACHABLE()

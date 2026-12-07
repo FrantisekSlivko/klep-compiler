@@ -2797,7 +2797,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         const size_t MAX_SIZE = 512;
                         char* r_msg = malloc(sizeof(char) * MAX_SIZE);
                         int len = snprintf(r_msg, MAX_SIZE,
-                                           "struct "C_BOLD""SV_format""C_RESET" does not have field '"SV_format"",
+                                           "struct "C_BOLD""SV_format""C_RESET" does not have field '"SV_format"'",
                                            SV_v_args(struct_t_sv),
                                            SV_v_args(instr.info.get_struct_field_ptr.field_name.span.sv));
                         const SV msg = SV_from_str_len(r_msg, len);
@@ -2848,7 +2848,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                             char* r_msg = malloc(sizeof(char) * MAX_SIZE);
                             int len = 0;
 
-                            if (over_rs.status == OVERLOAD_RESULT_ARITY_MISMATCH) {
+                            if (over_rs.status == OVERLOAD_RESULT_UNDEFINED_FUNCTION) {
+                                len = snprintf(r_msg, MAX_SIZE, "undefined function '"SV_format"'", SV_v_args(fn_name_span.sv));
+                            } else if (over_rs.status == OVERLOAD_RESULT_ARITY_MISMATCH) {
                                 len = snprintf(r_msg, MAX_SIZE, "no overload of function '"SV_format"' takes %lu arguments",
                                                SV_v_args(fn_name_span.sv), raw_args->len);
                             } else if (over_rs.status == OVERLOAD_RESULT_AMBIGUOUS) {

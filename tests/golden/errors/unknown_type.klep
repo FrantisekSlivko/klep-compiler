@@ -1,0 +1,9 @@
+// TEST: error
+
+struct Boxed {
+    NoSuchType value;
+}
+
+Int main() {
+    return 0;
+}

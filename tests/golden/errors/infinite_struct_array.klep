@@ -1,0 +1,10 @@
+// TEST: error
+
+struct TreeNode {
+    Int32 val;
+    Array<TreeNode, 2> children;
+}
+
+Int main() {
+    return 0;
+}
