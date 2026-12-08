@@ -359,7 +359,21 @@ MIR_func lowering_and_emission_pass_over_fn(
                     const SV expr_sv = fn.error_info_list.array[instr.error_info_index].kind == IR_IEI_store_ptr
                                            ? fn.error_info_list.array[instr.error_info_index].info.store_ptr.expr.sv
                                            : (SV){0};
-                    if (old_ty.ty == TC_TY_Ref || old_ty.ty == TC_TY_MutRef) {
+                    if (old_ty.ty == TC_TY_Ref) {
+                        const SV ptr_sv = format_TC_typeid(&old_ty, identifier_map, nct);
+                        const SV to_sv = (fn.error_info_list.array[instr.error_info_index].kind == IR_IEI_store_ptr &&
+                                          fn.error_info_list.array[instr.error_info_index].info.store_ptr.to.sv.len > 0)
+                                             ? fn.error_info_list.array[instr.error_info_index].info.store_ptr.to.sv
+                                             : expr_sv;
+                        char r_msg[512] = {0};
+                        int len = snprintf(r_msg, sizeof(r_msg),
+                                           "cannot mutate through immutable reference of type "C_BOLD""SV_format""C_RESET"",
+                                           SV_v_args(ptr_sv));
+                        const SV msg = SV_from_str_len(r_msg, len);
+                        type_error(&source_info->source, &source_info->source_filename, &to_sv, &msg);
+                        exit(1);
+                    }
+                    if (old_ty.ty == TC_TY_MutRef) {
                         const TC_typeid expected_ty = TC_typeid_deep_copy(old_ty.info.contained);
                         const IR_temporal coerced_val = perf_autos(
                             &instr.info.assign.new,
@@ -905,7 +919,21 @@ MIR_func lowering_and_emission_pass_over_fn(
                     TC_typeid ptr_ty = temporals_map->array[instr.info.store_ptr.ptr.val].type;
 
                     // 2. What type does this pointer hold? (e.g. Ref<Char> -> Char)
-                    if (ptr_ty.ty != TC_TY_Ref && ptr_ty.ty != TC_TY_MutRef) {
+                    if (ptr_ty.ty == TC_TY_Ref) {
+                        const SV ptr_sv = format_TC_typeid(&ptr_ty, identifier_map, nct);
+                        const SV to_sv = (fn.error_info_list.array[instr.error_info_index].kind == IR_IEI_store_ptr &&
+                                          fn.error_info_list.array[instr.error_info_index].info.store_ptr.to.sv.len > 0)
+                                             ? fn.error_info_list.array[instr.error_info_index].info.store_ptr.to.sv
+                                             : fn.error_info_list.array[instr.error_info_index].info.store_ptr.expr.sv;
+                        char r_msg[512] = {0};
+                        int len = snprintf(r_msg, sizeof(r_msg),
+                                           "cannot mutate through immutable reference of type "C_BOLD""SV_format""C_RESET"",
+                                           SV_v_args(ptr_sv));
+                        const SV msg = SV_from_str_len(r_msg, len);
+                        type_error(&source_info->source, &source_info->source_filename, &to_sv, &msg);
+                        exit(1);
+                    }
+                    if (ptr_ty.ty != TC_TY_MutRef) {
                         INTERNAL_ERROR();
                     }
                     // TC_typeid expected_ty = *ptr_ty.info.contained; // unwrap_ref_once(ptr_ty);
@@ -2074,6 +2102,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     // 1. Unwrap the container being indexed (List<T>, Slice<T>, or Array<T, N>)
                     //    without copying aggregate Array/List/Slice values into temporaries.
                     const TC_typeid source_list_ty = temporals_map->array[instr.info.index_ptr.array_ptr.val].type;
+                    bool is_mut = true;
                     TC_typeid cur_ty = TC_typeid_deep_copy(&source_list_ty);
                     uint64_t cur_temp = use_value(
                         instr.info.index_ptr.array_ptr,
@@ -2085,6 +2114,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                         &mir_instrs
                     ).val;
                     while (cur_ty.ty == TC_TY_Ref || cur_ty.ty == TC_TY_MutRef || cur_ty.ty == TC_TY_Box) {
+                        if (cur_ty.ty == TC_TY_Ref) {
+                            is_mut = false;
+                        }
                         const TC_typeid* inner = cur_ty.info.contained;
                         if (inner->ty == TC_TY_Array || inner->ty == TC_TY_List || inner->ty == TC_TY_Slice || inner->ty == TC_TY_MutSlice) {
                             cur_ty = TC_typeid_deep_copy(inner);
@@ -2147,8 +2179,12 @@ MIR_func lowering_and_emission_pass_over_fn(
                                        &msg);
                             exit(1);
                         }
+                        case TC_TY_Slice: {
+                            is_mut = false;
+                            element_ty = list.type.info.contained;
+                            break;
+                        }
                         case TC_TY_List:
-                        case TC_TY_Slice:
                         case TC_TY_MutSlice: {
                             element_ty = list.type.info.contained;
                             break;
@@ -2179,9 +2215,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                         target_info,
                         &mir_instrs
                     );
-                    // 4. Wrap element type in Ref<T> and register destination temporal
+                    // 4. Wrap element type in Ref<T> / MutRef<T> and register destination temporal
                     const TC_typeid ref_ty = (TC_typeid){
-                        .ty = TC_TY_Ref,
+                        .ty = is_mut ? TC_TY_MutRef : TC_TY_Ref,
                         .info.contained = TC_typeid_new_copy(element_ty),
                     };
                     temporals_map->array[instr.info.index_ptr.dest.val] = (TC_Entry){
@@ -2810,8 +2846,11 @@ MIR_func lowering_and_emission_pass_over_fn(
                     for (size_t n = 0; n < sdef.fields.len; n++) {
                         if (sdef.fields.array[n].name.identifier == instr.info.get_struct_field_ptr.field_name.
                             identifier) {
+                            const bool is_mut_field = (struct_t.ty == TC_TY_Struct) &&
+                                (struct_ptr_t.ty == TC_TY_MutRef ||
+                                 (struct_ptr_t.ty != TC_TY_Ref && temporals_map->array[instr.info.get_struct_field_ptr.struct_ptr.val].is_addressable));
                             const TC_typeid field_t = (TC_typeid) {
-                                .ty = TC_TY_Ref,
+                                .ty = is_mut_field ? TC_TY_MutRef : TC_TY_Ref,
                                 .info.contained = TC_typeid_new_copy(&sdef.fields.array[n].type)
                             };
                             const SizeAlign field_sz = calc_size_of(&sdef.fields.array[n].type, nct, target_info);
@@ -3271,7 +3310,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     TC_typeid* extracted_val_t_r = malloc(sizeof(TC_typeid));
                     *extracted_val_t_r = edef.variants.array[v_nth].values[instr.info.enum_get_field_ptr.value_nth];
                     const TC_typeid extracted_val_t = (TC_typeid) {
-                        .ty = TC_TY_Ref,
+                        .ty = (et.ty == TC_TY_MutRef) ? TC_TY_MutRef : TC_TY_Ref,
                         .info.contained = extracted_val_t_r,
                     };
                     const TC_typeid should_be_t = temporals_map->array[instr.info.enum_get_field_ptr.dest.val].type;

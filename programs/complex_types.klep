@@ -1,4 +1,6 @@
 
+import std::{print, println};
+
 generic enum Option<T> {
     None,
     Some(T)
@@ -18,12 +20,33 @@ generic struct Node<T> {
 //     return new Node2 { value = 1, next = new Option::None };
 // }
 
-Void overload_test() {}
-Void overload_test(Int32 a) {}
+Void overload_test() {
+    println("overload_test()");
+}
+Void overload_test(Int32 a) {
+    print("overload_test(Int32): ");
+    println(a);
+}
+
+Int32 sum_nodes(Ref<Node<Int32>> node) {
+    Int32 total = node.value;
+    match node.next {
+        Option::None => {}
+        Option::Some(next_box) => {
+            total += sum_nodes(next_box);
+        }
+    }
+    return total;
+}
 
 Void node_test() {
     Node<Int32> n1 = new Node { value = 10, next = new Option::None };
     Node<Int32> n2 = new Node { value = 11, next = new Option::Some(box(n1))};
+    Node<Int32> n3 = new Node { value = 12, next = new Option::Some(box(n2))};
+
+    Int32 total = sum_nodes(n3);
+    print("sum_nodes(n3): ");
+    println(total);
 
     // no arg
     overload_test();
@@ -57,21 +80,37 @@ Void node_test() {
     // passing box of box -> Box<Box<T>>
     Box<Box<Int32>> b2 = box(b1);
     overload_test(b2);
+
+    // passing Bool -> widens to Int32
+    Bool flag = true;
+    overload_test(flag);
+
+    // passing Node<Int32> -> generic with T
+    overload_test(n3);
 }
 
-generic void overload_test<T>(T a) {
-    Float32 this_is_generic_with_just_t = 0.0;
+generic Void overload_test<T>(T a) {
+    Int32 this_is_generic_with_just_t = 0;
+    println("generic overload_test<T>(T)");
 }
 
-
-
-generic void overload_test<T>(Slice<T> a) {
-    Int this_is_generic_with_slice_t = 0;
+generic Void overload_test<T>(Slice<T> a) {
+    Uint len = a.len;
+    print("generic overload_test<T>(Slice<T>), len=");
+    println(cast<Int64>(len));
 }
 
-generic void overload_test<T>(Box<T> a) {
+generic Void overload_test<T>(Box<T> a) {
     Uint32 v = 1;
+    println("generic overload_test<T>(Box<T>)");
 }
-generic void overload_test<T>(Box<Box<T>> a) {
+
+generic Void overload_test<T>(Box<Box<T>> a) {
     Uint64 v = 1;
+    println("generic overload_test<T>(Box<Box<T>>)");
+}
+
+Int main() {
+    node_test();
+    return 0;
 }

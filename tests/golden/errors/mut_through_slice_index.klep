@@ -1,0 +1,9 @@
+// TEST: error
+
+Void bad(Slice<Int> s) {
+    s[0] = 42;
+}
+
+Int main() {
+    return 0;
+}

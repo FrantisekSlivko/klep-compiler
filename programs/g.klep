@@ -1,3 +1,7 @@
+extern void exit(int status)
+    into
+    Void exit(Int32 status);
+
 Void print_str(Slice<Char> str) {
     // dummy fn
 }
@@ -12,13 +16,15 @@ enum Semaphore {
 
 Void true_false() {
     Bool b = true;
-    match cast<Uint8>(b) {
+    Uint8 b_val = cast<Uint8>(b);
+    match b_val {
         true => {}
         false => {}
         _ => { }
     }
     Char c = 'a';
-    match cast<Uint8>(c) {
+    Uint8 c_val = cast<Uint8>(c);
+    match c_val {
         'a' => { }
         'b' => {}
         1 => {}
@@ -31,7 +37,7 @@ Int main() {
     Int v1 = 5;
     Int v2 = v1.add(3);
     Semaphore s = new Semaphore::Red;
-    Int8 x = 0;
+    Int x = 0;
     match x {
         0 => {
             print_str("zero");
@@ -46,7 +52,7 @@ Int main() {
             x += 2;
         }
         n => {
-            Int8 k = n + 4;
+            Int k = n + 4;
             print_str("any");
             if k < 20 {
                 print_str("any1");
@@ -55,7 +61,7 @@ Int main() {
             }
         }
     }
-    Int8 l =  x.add(5);
+    Int l = x.add(5);
     return 0;
 }
 
@@ -63,7 +69,7 @@ Int main() {
 
  Void enum_match() {
      Semaphore s = new Semaphore::Red;
-     Int8 x = 0;
+     Int x = 0;
 
      match s {
          Semaphore::Green => {
@@ -79,7 +85,7 @@ Int main() {
              x += 3;
          }
      }
-     Int8 l =  x.add(5);
+     Int l = x.add(5);
  }
 
 generic enum Option<T> {
@@ -116,7 +122,8 @@ Int add_int32(Int a, Int b) {
 
 Void generic_usage(Int a) {
     Int b = add(1, 3);
-    Int64 c = b.add(3);
+    Int64 b64 = b;
+    Int64 c = b64.add(3);
     c.add(5);
 }
 
@@ -133,7 +140,7 @@ generic T unwrap<T>(Option<T> item) {
     }
 }
 
-generic Ref<T> first<T>(Ref<List<T>> item) {
+generic Ref<T> first<T>(bound Ref<List<T>> item) {
     return item[0];
 }
 

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/negative_float_literal_type_mismatch.klep:4:15: type error: expected type Int32, but found Float literal
+      Int32 x = -1.5;
+                ^^^^

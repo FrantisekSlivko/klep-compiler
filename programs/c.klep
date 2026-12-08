@@ -63,7 +63,7 @@ struct C {
 struct WithHeap {
     Int32       a;
     Ref<Int32>  r;
-    Array<Int8> arr;
+    Array<Int8, 4> arr;
     List<Int64> lst;
 }
 
@@ -138,4 +138,8 @@ Int factorial(Int n) {
         return 1;
     }
     return n * factorial(n-1);
+}
+
+Int main() {
+    return factorial(5);
 }

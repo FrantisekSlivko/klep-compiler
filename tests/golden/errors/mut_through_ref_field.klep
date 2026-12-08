@@ -1,0 +1,14 @@
+// TEST: error
+
+struct Point {
+    Int x;
+    Int y;
+}
+
+Void bad(Ref<Point> p) {
+    p.x = 10;
+}
+
+Int main() {
+    return 0;
+}

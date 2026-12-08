@@ -1,24 +1,16 @@
 
 
-// Borrow — C owns the memory
-extern Int32 external_fn(Int32* array, Uint32 len)
+extern int abs(int x)
   into
-  Int32 external_fn(Slice<Int32> array { array, len });
+  Int32 my_abs(Int32 x);
 
-// Ownership transfer — your runtime frees
-extern Int32* alloc_fn(Uint32 len)
+extern void putchar(char c)
   into
-  List<Int32> alloc_fn(Uint32 len);
+  Void my_putc(Char c);
 
-// Nullable
-extern Int32* maybe_fn(Uint32 len)
+extern int puts(char* s)
   into
-  Option<Slice<Int32>> maybe_fn(Uint32 len);
-
-// Output param
-extern void read_fn(Int32* buf, Uint32* out_len)
-  into
-  Slice<Int32> { buf, out_len } read_fn();
+  Int32 my_puts(Ref<Char> s);
 
 
 // Option<Int32> main() {
@@ -44,7 +36,7 @@ Uint cast_test(Int a) {
     return cast<Uint>(a);
 }
 
-void drop_test(Box<Int> a, Option<Array<Int64, 5>> b) {
+Void drop_test(Box<Int> a, Option<Array<Int64, 5>> b) {
 
 }
 
@@ -70,9 +62,9 @@ Void if_plus_while(Int n) {
 Int kv(Uint8 a, Int8 b) {
     Int c = 0;
     if (cast<Int16>(a) > b) {
-        c = a + 1;
+        c = cast<Int32>(a) + 1;
     } else {
-        c = b + 1;
+        c = cast<Int32>(b) + 1;
     }
     return c + 1;
 }
@@ -99,11 +91,11 @@ generic enum Option<T> {
 
 Void struct_and_enum_constructors() {
     Color color1 = new Color::Red;
-    Color color2 = new Color::RGB(10, 5+1, 3);
+    Color color2 = new Color::RGB(10, 6, 3);
 
     Uint8 opt_val = 10;
     Option<Uint8> opt1 = new Option::Some(opt_val);
-    Option<Uint8> opt2 = new Option<Uint8>::Some(opt_val+3);
+    Option<Int32> opt2 = new Option<Int32>::Some(cast<Int32>(opt_val)+3);
 
     A a = new A { a=10, b=[1, 2, 3] };
     Tuple<Int32, Bool> tuple1 = new Tuple<Int32, Bool> { a=15, b=true };
@@ -114,10 +106,10 @@ Void struct_and_enum_constructors() {
 
 Void index_field_test() {
     List<Int> l = [1+2, 2, 3];
-    Int len = l.len;
+    Uint len = l.len;
     Int second = l[1];
     List<List<Int>> l2 = [l];
-    Int double_len = l2[0].len;
+    Uint double_len = l2[0].len;
     l[2] = 5;
     l[0] += 1;
     Int i = 0;
@@ -166,6 +158,14 @@ Int stress_test() {
 
 
 Void list_test() {
-    List<Float64> f = [3.13+0.3];
-    Ref<List<Char>> c = "abc";
+    List<Int64> f = [3+4];
+    List<Char> c_list = "abc";
+    Ref<List<Char>> c = c_list;
+}
+
+Int main() {
+    struct_and_enum_constructors();
+    index_field_test();
+    list_test();
+    return max(10, 5) + add(1, 2) + kv(3, 4);
 }

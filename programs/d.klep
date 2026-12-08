@@ -88,3 +88,7 @@ struct enum_use {
     Result<List<Char>, Int32> v3;
 }
 
+Int32 main() {
+    return both_reach(3) + if_returns(10) + else_returns(1) + both_return(2) + while_else_returns(0);
+}
+

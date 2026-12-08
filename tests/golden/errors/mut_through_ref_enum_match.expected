@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/mut_through_ref_enum_match.klep:10:13: type error: cannot mutate through immutable reference of type Ref<Int32>
+              v = 99;
+              ^

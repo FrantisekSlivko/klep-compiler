@@ -1,0 +1,45 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+enum BoxedInt {
+    Empty,
+    Val(Int),
+}
+
+Void mutate_enum(MutRef<BoxedInt> e) {
+    match e {
+        BoxedInt::Empty => {}
+        BoxedInt::Val(v) => {
+            v = 99;
+        }
+    }
+}
+
+Int read_enum(MutRef<BoxedInt> e) {
+    match e {
+        BoxedInt::Empty => {
+            return -1;
+        }
+        BoxedInt::Val(v) => {
+            return v;
+        }
+    }
+    return 0;
+}
+
+Int main() {
+    BoxedInt x = new BoxedInt::Val(10);
+    print_int(read_enum(x));
+    mutate_enum(x);
+    print_int(read_enum(x));
+    return 0;
+}

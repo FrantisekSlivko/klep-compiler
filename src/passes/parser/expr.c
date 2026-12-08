@@ -1180,28 +1180,31 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         return wrapped_result;
     }
 
+    const TokenSpan start_span = (TokenSpan){*t};
+    TokenSpan res_span = start_span;
+    const bool is_negative = Token_cmp(t, "-");
+    Token num_tok = t;
+    if (is_negative) {
+        P_require_having_next_token(p, TT_Identifier);
+        num_tok = P_next_token(p);
+        res_span = TS_merge(&start_span, &(TokenSpan){*num_tok});
+    }
+
     bool is_float = false;
-    for (size_t n = 0; n < t->len; n++) {
-        if (t->start[n] == '.') {
+    for (size_t n = 0; n < num_tok->len; n++) {
+        if (num_tok->start[n] == '.') {
             if (is_float) {
-                P_syntax_error(p, t, SV_from_str("malformed float"));
+                P_syntax_error(p, num_tok, SV_from_str("malformed float"));
                 exit(1);
             }
             is_float = true;
         }
     }
 
-    const TokenSpan start_span = (TokenSpan){*t};
-    TokenSpan res_span = start_span;
     if (is_float) {
-        float64_t val;
-        if (Token_cmp(t, "-")) {
-            P_require_having_next_token(p, TT_Identifier);
-            const Token t2 = P_next_token(p);
-            res_span = TS_merge(&start_span, &(TokenSpan){*t2});
-            val = -EX_token_to_float(p, t2);
-        } else {
-            val = EX_token_to_float(p, t);
+        float64_t val = EX_token_to_float(p, num_tok);
+        if (is_negative) {
+            val = -val;
         }
 
         const IR_temporal res = P_new_temporal(p);
@@ -1219,14 +1222,9 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
         return (IR_temporal_with_span){res, res_span};
     } else {
-        int64_t val;
-        if (Token_cmp(t, "-")) {
-            P_require_having_next_token(p, TT_Identifier);
-            const Token t2 = P_next_token(p);
-            res_span = TS_merge(&start_span, &(TokenSpan){*t2});
-            val = -EX_token_to_int(p, t2);
-        } else {
-            val = EX_token_to_int(p, t);
+        int64_t val = EX_token_to_int(p, num_tok);
+        if (is_negative) {
+            val = -val;
         }
 
         const IR_temporal res = P_new_temporal(p);

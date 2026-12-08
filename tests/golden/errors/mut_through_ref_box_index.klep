@@ -1,0 +1,9 @@
+// TEST: error
+
+Void bad(Ref<Box<Array<Int, 3>>> b) {
+    b[0] = 42;
+}
+
+Int main() {
+    return 0;
+}

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/mut_through_slice_index.klep:4:5: type error: cannot mutate through immutable reference of type Ref<Int32>
+      s[0] = 42;
+      ^^^^

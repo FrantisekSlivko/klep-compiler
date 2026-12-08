@@ -1,0 +1,77 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, float64_t v)
+    into
+    Void printf_f64(Ref<Char> s, Float64 v);
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_f64(Float64 v) {
+    Array<Char, 4> fmt = "%f\n\0";
+    printf_f64(fmt[0], v);
+}
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void set_f32(MutRef<Float32> r) {
+    r = cast<Float32>(10);
+}
+
+Void set_f64(MutRef<Float64> r) {
+    r = cast<Float64>(20);
+}
+
+Int32 pick_float(Float32 x) {
+    return 100 + cast<Int32>(x);
+}
+
+Int32 pick_float(Float64 x) {
+    return 200 + cast<Int32>(x);
+}
+
+generic Int32 generic_as_int<T>(T x) {
+    return cast<Int32>(x);
+}
+
+Int main() {
+    Float a = cast<Float>(7);
+    Float64 b = a;
+    Float32 c = cast<Float32>(b);
+    print_f64(cast<Float64>(c));
+
+    Int8 s8 = -5;
+    Uint64 u64 = 100;
+    Float32 from_s8 = cast<Float32>(s8);
+    Float64 from_u64 = cast<Float64>(u64);
+    print_f64(cast<Float64>(from_s8));
+    print_f64(from_u64);
+
+    Float32 f1 = cast<Float32>(1);
+    Float64 f2 = cast<Float64>(2);
+    set_f32(f1);
+    set_f64(f2);
+    Ref<Float32> rf1 = f1;
+    Ref<Float64> rf2 = f2;
+    Float32 v1 = rf1;
+    Float64 v2 = rf2;
+    print_f64(cast<Float64>(v1));
+    print_f64(v2);
+
+    print_int(pick_float(cast<Float32>(3)));
+    print_int(pick_float(cast<Float64>(4)));
+    print_int(generic_as_int(cast<Float32>(5)));
+    print_int(generic_as_int(cast<Float64>(6)));
+
+    Bool nz = cast<Bool>(cast<Float32>(3));
+    Bool z = cast<Bool>(cast<Float64>(0));
+    print_int(cast<Int64>(nz));
+    print_int(cast<Int64>(z));
+
+    return 0;
+}

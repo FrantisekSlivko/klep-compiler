@@ -3,7 +3,7 @@ Void print(Int n) {}
 
 struct A {
     Int32 v1;
-    Float32 v2;
+    Int32 v2;
     List<Int32> v3;
 }
 
@@ -16,8 +16,8 @@ Int32 main() {
     return a + 3;
 }
 
-Float32 two() {
-    A a = new A { v1 = 1, v2 = 2.3, v3 = [1,2,3] };
+Int32 two() {
+    A a = new A { v1 = 1, v2 = 2, v3 = [1,2,3] };
     return a.v2;
 }
 
@@ -63,7 +63,7 @@ Void types() {
     Int32 a = 10;
     Int8 b = 5;
     Int64 c = a + b;
-    Uint8 cmp = a or b;
+    Bool cmp = a != 0 || b != 0;
 
     Slice<Char> l = "hi";
     /// Uint64 k = l + 5 + cast<Int32>(n) + 1;
@@ -74,7 +74,8 @@ Void refs() {
     Ref<Int8> n2 = n;
     Int32 n3 = n;
     Int64 n4 = n2;
-    Uint32 b = 1 or 0;
+    Bool b_cond = 1 != 0 || 0 != 0;
+    Uint32 b = b_cond;
 
     List<Char> s = "Hello World!\ta";
     s[2] = 'H';
@@ -85,7 +86,7 @@ Int32 control_flow() {
     Int32 x = 0;
     if (1 < 10) {
         Int8 v = 5;
-        x = v + 3;
+        x = cast<Int32>(v) + 3;
     } else {
         x = 20;
     }
@@ -113,6 +114,6 @@ Void uint_loop() {
 Void list_and_arrays(){
     Array<Char, 5> s = "abcde";
     List<Char> s2 = "hello world";
-    Int len = s.len;
-    Int len2 = s2.len;
+    Uint len = s.len;
+    Uint len2 = s2.len;
 }

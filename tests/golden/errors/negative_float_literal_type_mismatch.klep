@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    Int32 x = -1.5;
+    return x;
+}

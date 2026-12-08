@@ -1992,7 +1992,8 @@ Pattern* P_get_pattern(Parser* p) {
 
     Pattern* pat = malloc(sizeof(Pattern));
 
-    pat->span = (TokenSpan){.sv = *t};
+    const TokenSpan start_span = (TokenSpan){.sv = *t};
+    pat->span = start_span;
 
     if (Token_cmp(t, "_")) {
         pat->kind = PAT_WILDCARD;
@@ -2009,7 +2010,9 @@ Pattern* P_get_pattern(Parser* p) {
 
     const bool is_negative = Token_cmp(t, "-");
     if (is_negative) {
+        P_require_having_next_token(p, TT_Identifier);
         t = P_next_token(p); // consume the minus sign, get the number
+        pat->span = TS_merge(&start_span, &(TokenSpan){.sv = *t});
     }
 
     // Check if it's a literal (integer, true/false, etc.)
@@ -2023,7 +2026,11 @@ Pattern* P_get_pattern(Parser* p) {
         }
         if (found_dot) {
             pat->kind = PAT_LITERAL_FLOAT;
-            pat->info.float_literal_val = EX_token_to_float(p, t);
+            float64_t v = EX_token_to_float(p, t);
+            if (is_negative) {
+                v = -v;
+            }
+            pat->info.float_literal_val = v;
         } else {
             pat->kind = PAT_LITERAL_INT;
             if (Token_cmp(t, "true")) {

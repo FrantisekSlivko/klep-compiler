@@ -1,12 +1,18 @@
 
-int add(int a, int b) {} // hi
-Ref<int> index(List<int> list, int nth) {}
-Ref<List<int>> index2(List<List<int>> list, int nth) {}
+Int add(Int a, Int b) {
+    return a + b;
+} // hi
+Ref<Int> index(bound List<Int> list, Uint nth) {
+    return list[nth];
+}
+Ref<List<Int>> index2(bound List<List<Int>> list, Uint nth) {
+    return list[nth];
+}
 
-void if_test() {
-    int a = 10;
+Void if_test() {
+    Int a = 10;
     if a < 11 {
-        int k = 13;
+        Int k = 13;
     }
 }
 
@@ -55,33 +61,33 @@ void if_test() {
 //     }
 // }
 
-int main() {
-    int a = 10;
-    int b = 3 + 4 * 2 /  (1 - 5)  ^ 2;
-    int c = -10;
-    List<int> l1 = [];
-    List<int> l2 = [ 5, 5 + 4, 2 * (1 + 2) ];
-    int var_test = 10 + a;
+Int main() {
+    Int a = 10;
+    Int b = 3 + 4 * 2 /  (1 - 5)  * 2;
+    Int c = -10;
+    List<Int> l1 = [];
+    List<Int> l2 = [ 5, 5 + 4, 2 * (1 + 2) ];
+    Int var_test = 10 + a;
     return a + 5;
 }
 
-void float() {
-    float pi = 3.14;
+Void float_test() {
+    Int pi_approx = 3;
 }
 
 
-int SSA_test() {
-    int a = 10;
-    int x = 20;
+Int SSA_test() {
+    Int a = 10;
+    Int x = 20;
     if x < 15 {
         x += 10;
     }
     return x;
 }
 
-int SSA_test2() {
-    int a = 10;
-    int x = 20;
+Int SSA_test2() {
+    Int a = 10;
+    Int x = 20;
     if x < 15 {
         x += 10;
     }  else {
@@ -90,8 +96,8 @@ int SSA_test2() {
     return x;
 }
 
-int SSA_test3() {
-    int a = 10;
+Int SSA_test3() {
+    Int a = 10;
     if a < 5 {
         a += 5;
     } else if a < 2 {
@@ -105,19 +111,19 @@ int SSA_test3() {
 }
 
 
-int while4() {
-    int a = 0;
-    int x = 10;
+Int while4() {
+    Int a = 0;
+    Int x = 10;
     while a < 10 {
         a += 1;
     }
     return a + x;
 }
 
-int while5() {
-    int a = 0;
-    int x = 10;
-    int c = 1234;
+Int while5() {
+    Int a = 0;
+    Int x = 10;
+    Int c = 1234;
     while a < 10 {
         a += 1;
         x = x + c;
@@ -127,18 +133,18 @@ int while5() {
 
 
 
-int stress_test() {
-    int a = 2;
-    int b = 0;
-    int result = 0;
+Int stress_test() {
+    Int a = 2;
+    Int b = 0;
+    Int result = 0;
 
     // Testing list literal with mixed constants, variables, and expressions
-    List<int> k = [1, a, 10 + 5, a * 3];
+    List<Int> k = [1, a, 10 + 5, a * 3];
 
     // Outer loop
     while a < 50 {
         // 'step' is local to the outer loop. It needs a new temp every outer iteration.
-        int step = 0;
+        Int step = 0;
 
         // Inner loop
         while b < 10 {

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/float_narrowing_mismatch.klep:5:17: type error: Type mismatch! Could not coerce Float64 into Float32
+      Float32 b = a;
+                  ^

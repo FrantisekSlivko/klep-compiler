@@ -1,41 +1,53 @@
 
 
+import std::{print, println};
+
 struct Point {
     Int x;
     Int y;
 }
 
+Int add(Int a, Int b) {
+    return a + b;
+}
 
-void index_field_test() {
-    List<int> l = [1+2, 2, 3];
-    int len = l.len;
-    int second = l[1];
+Void index_field_test() {
+    List<Int> l = [1+2, 2, 3];
+    Uint len = l.len;
+    Int second = l[1];
 
-    List<List<int>> l2 = [l];
-    int double_len = l2[0].len;
+    List<List<Int>> l2 = [l];
+    Uint double_len = l2[0].len;
 
     l[2] = 5;
     l[0] += 1;
 
-    int i = 0;
+    Int i = 0;
     while i < 10 {
         i += 1;
     }
-    int ii = i * i;
+    Int ii = i * i;
 }
 
-void calls() {
+Void calls() {
 
     print(10);
-    int i = 0;
+    Int i = 0;
     while i < 10 {
         i += 1;
         println(i);
     }
-    int i2 = add(i, 2);
+    Int i2 = add(i, 2);
 }
 
-void structs() {
-    Point p1 = Point { x=10, y=20 };
+Void structs() {
+    Point p1 = new Point { x=10, y=20 };
     print(p1.x);
+}
+
+Int main() {
+    index_field_test();
+    calls();
+    structs();
+    return 0;
 }

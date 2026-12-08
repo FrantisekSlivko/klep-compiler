@@ -8,6 +8,21 @@
 #include "utils/color.h"
 #include "passes/parser/parser.h"
 
+static bool projection_is_mut(const TC_typeid* type) {
+    bool is_mut = true;
+    const TC_typeid* cur = type;
+    while (cur->ty == TC_TY_Ref || cur->ty == TC_TY_MutRef || cur->ty == TC_TY_Box) {
+        if (cur->ty == TC_TY_Ref) {
+            is_mut = false;
+        }
+        cur = cur->info.contained;
+    }
+    if (cur->ty == TC_TY_Slice) {
+        is_mut = false;
+    }
+    return is_mut;
+}
+
 void type_inference_over_match_meta(const Pattern p, TC_Entry_LIST* restrict temporals_map, const TC_typeid* target_t,
                                     const TC_typeid* restrict unwrapped_target_t, const TC_TypeTable* restrict nct,
                                     const SourceInfo* restrict source_info) {
@@ -57,18 +72,19 @@ void type_inference_over_match_meta(const Pattern p, TC_Entry_LIST* restrict tem
                 exit(1);
             }
 
+            const bool is_mut = projection_is_mut(target_t);
             for (size_t n = 0; n < p.info.variant.sub_patterns.len; n++) {
                 TC_typeid* ut = &edef.variants.array[ix].values[n];
                 while (ut->ty == TC_TY_Ref || ut->ty == TC_TY_MutRef || ut->ty == TC_TY_Box) ut = ut->info.contained;
                 const TC_typeid uwt = (TC_typeid) {
-                    .ty = TC_TY_Ref,
+                    .ty = is_mut ? TC_TY_MutRef : TC_TY_Ref,
                     .info.contained = ut
                 };
                 TC_typeid* target_inner = TC_typeid_new_copy(&edef.variants.array[ix].values[n]);
                 // TC_typeid* target_inner = malloc(sizeof(TC_typeid));
                 // *target_inner = edef.variants.array[ix].values[n];
                 const TC_typeid target = (TC_typeid) {
-                    .ty = TC_TY_Ref,
+                    .ty = is_mut ? TC_TY_MutRef : TC_TY_Ref,
                     .info.contained = target_inner
                 };
                 type_inference_over_match_meta(
@@ -244,6 +260,8 @@ void type_inference_pass_over_fn(
                 ref_of_dests[instr.info.get_struct_field_ptr.dest.val] = true;
             } else if (instr.ty == IR_INST_TY__INDEX_PTR) {
                 ref_of_dests[instr.info.index_ptr.dest.val] = true;
+            } else if (instr.ty == ENUM_GET_FIELD_PTR) {
+                ref_of_dests[instr.info.enum_get_field_ptr.dest.val] = true;
             }
         }
     }
@@ -482,16 +500,27 @@ void type_inference_pass_over_fn(
                     // new_type_name = realloc(new_type_name, sizeof(char) * out_len);
                     // const SV new_type = SV_from_str_len(new_type_name, out_len);
 
-                    temporals_map->array[instr.info.ref_of.dest.val] = (TC_Entry){
-                        .known_temporal = true,
-                        .type = (TC_typeid){
-                            .ty = TC_TY_Ref,
-                            .info.contained = TC_typeid_new_copy(&src_t), //out,
-                            // .full_typeuse_span = (TokenSpan){.sv = new_type},
-                        },
-                        .is_value_known = false,
-                        .is_addressable = false
-                    };
+                    if (instr_nth + 1 < block.instructions.len &&
+                        block.instructions.array[instr_nth + 1].ty == IR_INST_TY__MATCH_META__TARGET &&
+                        (src_t.ty == TC_TY_Ref || src_t.ty == TC_TY_MutRef)) {
+                        temporals_map->array[instr.info.ref_of.dest.val] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = TC_typeid_deep_copy(&src_t),
+                            .is_value_known = false,
+                            .is_addressable = false
+                        };
+                    } else {
+                        temporals_map->array[instr.info.ref_of.dest.val] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = (TC_typeid){
+                                .ty = TC_TY_Ref,
+                                .info.contained = TC_typeid_new_copy(&src_t), //out,
+                                // .full_typeuse_span = (TokenSpan){.sv = new_type},
+                            },
+                            .is_value_known = false,
+                            .is_addressable = false
+                        };
+                    }
 
                     block_id = (ptrdiff_t) fn.blocks.len; // no -1, because of (block_id--) in the for loop
                     perf_jump = true;
@@ -546,7 +575,8 @@ void type_inference_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__RETURN: {
-                    if (!temporals_map->array[instr.info.return_value.val].known_temporal) {
+                    if (!temporals_map->array[instr.info.return_value.val].known_temporal &&
+                        !ref_of_dests[instr.info.return_value.val]) {
                         temporals_map->array[instr.info.return_value.val] = (TC_Entry){
                             .known_temporal = true,
                             .type = ret_t,
@@ -811,7 +841,7 @@ void type_inference_pass_over_fn(
                                     temporals_map->array[instr.info.get_struct_field_ptr.dest.val] = (TC_Entry){
                                         .known_temporal = true,
                                         .type = (TC_typeid){
-                                            .ty = TC_TY_Ref,
+                                            .ty = projection_is_mut(&src_struct) ? TC_TY_MutRef : TC_TY_Ref,
                                             .info.contained = TC_typeid_new_copy(&s->fields.array[n].type),
                                             // .full_typeuse_span = (TokenSpan){.sv = new_type},
                                             //ref_inner->full_typeuse_span
@@ -1193,10 +1223,11 @@ void type_inference_pass_over_fn(
                             // const SV inner_t_sv = format_TC_typeid(inner_type, identifier_map, nct);
                             // const int t_len = snprintf(t_sv, MAX_SIZE, "Ref<"SV_format">", SV_v_args(inner_t_sv));
 
+                            const TC_typeid* src_type = &temporals_map->array[instr.info.index_ptr.array_ptr.val].type;
                             temporals_map->array[instr.info.index_ptr.dest.val] = (TC_Entry){
                                 .known_temporal = true,
                                 .type = (TC_typeid){
-                                    .ty = TC_TY_Ref,
+                                    .ty = projection_is_mut(src_type) ? TC_TY_MutRef : TC_TY_Ref,
                                     .info.contained = TC_typeid_new_copy(inner_type),
                                 },
                                 .is_value_known = false,
@@ -1376,7 +1407,7 @@ void type_inference_pass_over_fn(
                                 temporals_map->array[instr.info.enum_get_field_ptr.dest.val] = (TC_Entry){
                                     .known_temporal = true,
                                     .type = (TC_typeid) {
-                                        .ty = TC_TY_Ref,
+                                        .ty = projection_is_mut(&src_t) ? TC_TY_MutRef : TC_TY_Ref,
                                         .info.contained = TC_typeid_new_copy(&edef.variants.array[n].values[instr.info.enum_get_field_ptr.value_nth]),
                                     },
                                     .is_value_known = false,

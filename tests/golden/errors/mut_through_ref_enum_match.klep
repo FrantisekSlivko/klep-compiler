@@ -1,0 +1,17 @@
+// TEST: error
+
+enum BoxedInt {
+    Val(Int),
+}
+
+Void bad(Ref<BoxedInt> e) {
+    match e {
+        BoxedInt::Val(v) => {
+            v = 99;
+        }
+    }
+}
+
+Int main() {
+    return 0;
+}
