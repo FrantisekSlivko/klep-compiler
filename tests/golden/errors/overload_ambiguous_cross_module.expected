@@ -1,4 +1,6 @@
 
-<GOLDEN_DIR>/errors/overload_ambiguous_cross_module.klep:7:12: type error: ambiguous call to function 'calc'
+<GOLDEN_DIR>/errors/overload_ambiguous_cross_module.klep:7:12: type error: ambiguous call to function 'calc' with argument types (Int32)
       return calc(5);
              ^^^^
+note: candidate: Int32 calc(Int32 x)
+note: candidate: Int32 calc(Int32 x)

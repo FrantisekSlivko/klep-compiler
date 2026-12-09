@@ -1,4 +1,5 @@
 
-<GOLDEN_DIR>/errors/tab_indentation_alignment.klep:8:3: type error: no matching overload for function 'takes_int'
+<GOLDEN_DIR>/errors/tab_indentation_alignment.klep:8:3: type error: no matching overload for function 'takes_int' with argument types (Slice<Char>)
           takes_int("hello");
           ^^^^^^^^^
+note: candidate: Void takes_int(Int32 x)

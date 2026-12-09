@@ -41,6 +41,8 @@ typedef struct {
     size_t best_penalty;
     OverloadCandidate* candidates;
     size_t candidates_count;
+    const IR_generic_function** generic_candidates;
+    size_t generic_candidates_count;
 } OverloadResolutionResult;
 
 
@@ -54,6 +56,23 @@ SV mangle_function_name(
 
 
 void free_overload_resolution_result(const OverloadResolutionResult* restrict result);
+
+SV format_call_arg_types(
+    const IR_temporal_LIST* restrict raw_args,
+    const TC_Entry_LIST* restrict temporals_map,
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    const TC_TypeTable* restrict nct
+);
+
+SV format_concrete_func_signature(
+    const IR_func* restrict fn,
+    const khash_t(sv_u64_map)* restrict identifier_map
+);
+
+SV format_generic_func_signature(
+    const IR_generic_function* restrict gf,
+    const khash_t(sv_u64_map)* restrict identifier_map
+);
 
 OverloadResolutionResult resolve_function_overload(
     IR_path fn_path,

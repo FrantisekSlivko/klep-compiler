@@ -8,6 +8,7 @@ void type_error(const SV* source, const SV* restrict source_filename, const SV* 
 void expected_token_error(const SV* source, const SV* restrict source_filename, const SV* last_token, const char* expected);
 
 void hint_standalone(const SV* message);
+void note_standalone(const SV* message);
 
 void hint_on_code(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message);
 

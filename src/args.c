@@ -9,27 +9,39 @@ static const uint32_t COMPILER_VERSIONING[3] = {0,1,0};
 
 static const char* default_cc(void);
 
-static void print_usage(const SV program_name) {
-    fprintf(stderr,
+static void print_usage(FILE* out, const SV program_name) {
+    fprintf(out,
+        "Klep compiler %u.%u.%u\n"
+        "\n"
         "Usage: " SV_format " [options] <input.klep>\n"
         "\n"
         "Options:\n"
-        "  -o <file>, --output=<file>  Set output file path (default: C compiler default)\n"
-        "  --emit-ssa <path>           Emit QBE SSA IR to file (default: empty)\n"
-        "  --emit-asm <path>           Emit assembly to file (default: empty)\n"
-        "  --emit-hir                  Dump HIR to stdout (compiler debug option)\n"
-        "  --emit-mir                  Dump MIR to stdout (compiler debug option)\n"
-        "  --qbe-bin <path>            Set QBE binary path (default: qbe)\n"
-        "  --cc-bin <path>             Set C compiler binary path (default: %s)\n"
-        "  --qbe-target <target>       Set QBE target (default: platform default)\n"
-        "  --cc-args <args>            Extra arguments passed to C compiler (default: empty)\n"
-        "  -h, --help                  Show this help message and exit\n"
-        "  -v, --version               Show compiler version and exit\n"
+        "  -o, --output <file>   Output executable path (default: a.out)\n"
+        "  --cc-bin <path>       C compiler binary (default: %s)\n"
+        "  --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)\n"
+        "  --qbe-bin <path>      QBE binary (default: qbe)\n"
+        "  --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)\n"
+        "  --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)\n"
+        "  --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)\n"
+        "  -h, --help            Show this help and exit\n"
+        "  -v, --version         Show version and exit\n"
+        "\n"
+        "  Long options taking a value also accept '--option=<value>'.\n"
+        "\n"
+        "Debug options:\n"
+        "  --emit-hir            Print HIR to stdout and continue\n"
+        "  --emit-mir            Print MIR to stdout and continue\n"
         "\n"
         "Arguments:\n"
-        "  <input.klep>                The Klep source file to compile (required)\n",
+        "  <input.klep>          Klep source file to compile (required)\n",
+        COMPILER_VERSIONING[0], COMPILER_VERSIONING[1], COMPILER_VERSIONING[2],
         SV_v_args(program_name), default_cc()
     );
+}
+
+
+static void print_try_help(const SV program_name) {
+    fprintf(stderr, "Try '" SV_format " --help' for more information.\n", SV_v_args(program_name));
 }
 
 
@@ -57,8 +69,8 @@ static bool match_long_opt(
     // --flag <val>
     if (SV_pv_cmp_eq(&arg, flag_name, flag_len)) {
         if (*i + 1 >= args_list->len) {
-            fprintf(stderr, "Error: %s requires an argument.\n\n", flag_name);
-            print_usage(program_name);
+            fprintf(stderr, "Error: %s requires an argument.\n", flag_name);
+            print_try_help(program_name);
             exit(1);
         }
         (*i)++;
@@ -87,8 +99,8 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
     };
 
     if (args_list->len < 2) {
-        fprintf(stderr, "Error: No input file specified.\n\n");
-        print_usage(program_name);
+        fprintf(stderr, "Error: No input file specified.\n");
+        print_try_help(program_name);
         exit(1);
     }
 
@@ -97,7 +109,7 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
 
         // --help / -h
         if (SV_pv_cmp_eq(&arg, "--help", 6) || SV_pv_cmp_eq(&arg, "-h", 2)) {
-            print_usage(program_name);
+            print_usage(stdout, program_name);
             exit(0);
         }
 
@@ -116,8 +128,8 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
         // -o <file>
         if (SV_pv_cmp_eq(&arg, "-o", 2)) {
             if (i + 1 >= args_list->len) {
-                fprintf(stderr, "Error: -o requires an argument.\n\n");
-                print_usage(program_name);
+                fprintf(stderr, "Error: -o requires an argument.\n");
+                print_try_help(program_name);
                 exit(1);
             }
             i++;
@@ -172,8 +184,8 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
 
         // if it starts with '-', it's an unknown flag
         if (arg.len > 0 && arg.start[0] == '-') {
-            fprintf(stderr, "Error: Unknown option '" SV_format "'\n\n", SV_v_args(arg));
-            print_usage(program_name);
+            fprintf(stderr, "Error: Unknown option '" SV_format "'\n", SV_v_args(arg));
+            print_try_help(program_name);
             exit(1);
         }
 
@@ -183,16 +195,16 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
             args.raw_input_filename = arg.start;
             args.input_provided = true;
         } else {
-            fprintf(stderr, "Error: Multiple input files not supported.\n\n");
-            print_usage(program_name);
+            fprintf(stderr, "Error: Multiple input files not supported.\n");
+            print_try_help(program_name);
             exit(1);
         }
     }
 
     // check that input file was provided
     if (!args.input_provided) {
-        fprintf(stderr, "Error: No input file specified.\n\n");
-        print_usage(program_name);
+        fprintf(stderr, "Error: No input file specified.\n");
+        print_try_help(program_name);
         exit(1);
     }
 

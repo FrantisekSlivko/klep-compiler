@@ -1,4 +1,5 @@
 
-<GOLDEN_DIR>/errors/array_to_mut_slice_forbidden.klep:9:5: type error: no matching overload for function 'takes_mut_slice'
+<GOLDEN_DIR>/errors/array_to_mut_slice_forbidden.klep:9:5: type error: no matching overload for function 'takes_mut_slice' with argument types (Array<Int32, 3>)
       takes_mut_slice(arr);
       ^^^^^^^^^^^^^^^
+note: candidate: Void takes_mut_slice(MutSlice<Int32> s)

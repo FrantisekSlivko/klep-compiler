@@ -1,4 +1,22 @@
 
-<GOLDEN_DIR>/errors/print_unsupported_type.klep:9:5: type error: no matching overload for function 'print'
+<GOLDEN_DIR>/errors/print_unsupported_type.klep:9:5: type error: no matching overload for function 'print' with argument types (Custom)
       print(c);
       ^^^^^
+note: candidate: __Builtin_T__PrintToken print(Slice<Char> val)
+note: candidate: __Builtin_T__PrintToken print(Int32 val)
+note: candidate: __Builtin_T__PrintToken print(Int64 val)
+note: candidate: __Builtin_T__PrintToken print(Uint32 val)
+note: candidate: __Builtin_T__PrintToken print(Uint64 val)
+note: candidate: __Builtin_T__PrintToken print(Float32 val)
+note: candidate: __Builtin_T__PrintToken print(Float64 val)
+note: candidate: __Builtin_T__PrintToken print(Bool val)
+note: candidate: __Builtin_T__PrintToken print(Char val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Slice<Char> val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Int32 val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Int64 val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Uint32 val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Uint64 val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Float32 val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Float64 val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Bool val)
+note: candidate: __Builtin_T__PrintToken print(__Builtin_T__PrintToken token, Char val)

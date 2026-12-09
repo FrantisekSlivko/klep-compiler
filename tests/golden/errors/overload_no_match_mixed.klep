@@ -1,0 +1,13 @@
+// TEST: error
+
+struct Foo {
+    Int32 x;
+}
+
+Int32 m(Int32 a) { return a; }
+generic Int32 m<T>(List<T> a) { return 1; }
+
+Int main() {
+    Foo x = new Foo { x = 1 };
+    return m(x);
+}

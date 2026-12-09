@@ -3040,23 +3040,78 @@ MIR_func lowering_and_emission_pass_over_fn(
                             ? instr.info.fn_call_retval.span
                             : instr.info.fn_call_retvoid.span;
 
-                            size_t MAX_SIZE = 1024;
-                            char* r_msg = malloc(sizeof(char) * MAX_SIZE);
-                            int len = 0;
-
                             if (over_rs.status == OVERLOAD_RESULT_UNDEFINED_FUNCTION) {
-                                len = snprintf(r_msg, MAX_SIZE, "undefined function '"SV_format"'", SV_v_args(fn_name_span.sv));
-                            } else if (over_rs.status == OVERLOAD_RESULT_ARITY_MISMATCH) {
-                                len = snprintf(r_msg, MAX_SIZE, "no overload of function '"SV_format"' takes %lu arguments",
-                                               SV_v_args(fn_name_span.sv), raw_args->len);
-                            } else if (over_rs.status == OVERLOAD_RESULT_AMBIGUOUS) {
-                                len = snprintf(r_msg, MAX_SIZE, "ambiguous call to function '"SV_format"'", SV_v_args(fn_name_span.sv));
+                                const size_t msg_cap = fn_name_span.sv.len + 64;
+                                char* r_msg = malloc(sizeof(char) * msg_cap);
+                                if (r_msg == NULL) INTERNAL_ERROR("NULL MALLOC")
+                                const int len = snprintf(r_msg, msg_cap, "undefined function '"SV_format"'", SV_v_args(fn_name_span.sv));
+                                const SV msg = SV_from_str_len(r_msg, len);
+                                type_error(&source_info->source, &source_info->source_filename, &fn_name_span.sv, &msg);
+                                free(r_msg);
                             } else {
-                                len = snprintf(r_msg, MAX_SIZE, "no matching overload for function '"SV_format"'", SV_v_args(fn_name_span.sv));
+                                const SV arg_types_sv = format_call_arg_types(raw_args, temporals_map, identifier_map, nct);
+                                const size_t msg_cap = fn_name_span.sv.len + arg_types_sv.len + 128;
+                                char* r_msg = malloc(sizeof(char) * msg_cap);
+                                if (r_msg == NULL) INTERNAL_ERROR("NULL MALLOC")
+                                int len = 0;
+
+                                if (over_rs.status == OVERLOAD_RESULT_ARITY_MISMATCH) {
+                                    len = snprintf(
+                                        r_msg,
+                                        msg_cap,
+                                        "no overload of function '"SV_format"' takes %zu arguments; called with argument types "SV_format"",
+                                        SV_v_args(fn_name_span.sv),
+                                        raw_args->len,
+                                        SV_v_args(arg_types_sv)
+                                    );
+                                } else if (over_rs.status == OVERLOAD_RESULT_AMBIGUOUS) {
+                                    len = snprintf(
+                                        r_msg,
+                                        msg_cap,
+                                        "ambiguous call to function '"SV_format"' with argument types "SV_format"",
+                                        SV_v_args(fn_name_span.sv),
+                                        SV_v_args(arg_types_sv)
+                                    );
+                                } else {
+                                    len = snprintf(
+                                        r_msg,
+                                        msg_cap,
+                                        "no matching overload for function '"SV_format"' with argument types "SV_format"",
+                                        SV_v_args(fn_name_span.sv),
+                                        SV_v_args(arg_types_sv)
+                                    );
+                                }
+
+                                const SV msg = SV_from_str_len(r_msg, len);
+                                type_error(&source_info->source, &source_info->source_filename, &fn_name_span.sv, &msg);
+                                free(r_msg);
+                                free((void*)arg_types_sv.start);
+
+                                for (size_t c = 0; c < over_rs.candidates_count; c++) {
+                                    const SV sig_sv = format_concrete_func_signature(over_rs.candidates[c].fn, identifier_map);
+                                    const size_t note_cap = sig_sv.len + 16;
+                                    char* note_buf = malloc(sizeof(char) * note_cap);
+                                    if (note_buf == NULL) INTERNAL_ERROR("NULL MALLOC")
+                                    const int note_len = snprintf(note_buf, note_cap, "candidate: "SV_format"", SV_v_args(sig_sv));
+                                    const SV note_sv = SV_from_str_len(note_buf, note_len);
+                                    note_standalone(&note_sv);
+                                    free(note_buf);
+                                    free((void*)sig_sv.start);
+                                }
+
+                                for (size_t g = 0; g < over_rs.generic_candidates_count; g++) {
+                                    const SV sig_sv = format_generic_func_signature(over_rs.generic_candidates[g], identifier_map);
+                                    const size_t note_cap = sig_sv.len + 16;
+                                    char* note_buf = malloc(sizeof(char) * note_cap);
+                                    if (note_buf == NULL) INTERNAL_ERROR("NULL MALLOC")
+                                    const int note_len = snprintf(note_buf, note_cap, "candidate: "SV_format"", SV_v_args(sig_sv));
+                                    const SV note_sv = SV_from_str_len(note_buf, note_len);
+                                    note_standalone(&note_sv);
+                                    free(note_buf);
+                                    free((void*)sig_sv.start);
+                                }
                             }
-                            const SV msg = SV_from_str_len(r_msg, len);
-                            type_error(&source_info->source, &source_info->source_filename, &fn_name_span.sv, &msg);
-                            free(r_msg);
+
                             free_overload_resolution_result(&over_rs);
                             exit(1);
                         }

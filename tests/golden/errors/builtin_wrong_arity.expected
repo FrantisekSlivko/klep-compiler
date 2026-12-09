@@ -1,4 +1,5 @@
 
-<GOLDEN_DIR>/errors/builtin_wrong_arity.klep:5:8: type error: no matching overload for function 'push'
+<GOLDEN_DIR>/errors/builtin_wrong_arity.klep:5:8: type error: no overload of function 'push' takes 1 arguments; called with argument types (List<Int32>)
       xs.push();
          ^^^^
+note: candidate: generic Void push<T>(MutRef<List<T>> self, T val)

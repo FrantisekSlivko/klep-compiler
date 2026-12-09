@@ -1,4 +1,5 @@
 
-<GOLDEN_DIR>/errors/wrong_arg_count.klep:8:12: type error: no overload of function 'add' takes 1 arguments
+<GOLDEN_DIR>/errors/wrong_arg_count.klep:8:12: type error: no overload of function 'add' takes 1 arguments; called with argument types (Int32)
       return add(1);
              ^^^
+note: candidate: Int32 add(Int32 a, Int32 b)

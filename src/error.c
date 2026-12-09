@@ -165,6 +165,10 @@ void hint_standalone(const SV* message) {
     fprintf(stderr, ""C_CYAN"hint:"C_RESET" "SV_format"\n", SV_p_args(message));
 }
 
+void note_standalone(const SV* message) {
+    fprintf(stderr, ""C_CYAN"note:"C_RESET" "SV_format"\n", SV_p_args(message));
+}
+
 void hint_on_code(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
     const TokenLocation tl = locate_token(source, token);
 

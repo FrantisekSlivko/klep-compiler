@@ -180,6 +180,134 @@ void free_overload_resolution_result(const OverloadResolutionResult* restrict re
         }
         free(result->candidates);
     }
+    if (result->generic_candidates != NULL) {
+        free(result->generic_candidates);
+    }
+}
+
+typedef struct {
+    char* data;
+    size_t len;
+    size_t cap;
+} OverloadStrBuf;
+
+static void osb_append(OverloadStrBuf* sb, const char* str, const size_t len) {
+    if (len == 0) return;
+    if (sb->len + len + 1 > sb->cap) {
+        size_t new_cap = sb->cap == 0 ? 128 : sb->cap;
+        while (new_cap < sb->len + len + 1) {
+            new_cap *= 2;
+        }
+        char* new_data = realloc(sb->data, new_cap);
+        if (new_data == NULL) INTERNAL_ERROR("NULL REALLOC")
+        sb->data = new_data;
+        sb->cap = new_cap;
+    }
+    memcpy(sb->data + sb->len, str, len);
+    sb->len += len;
+    sb->data[sb->len] = '\0';
+}
+
+static void osb_append_cstr(OverloadStrBuf* sb, const char* str) {
+    osb_append(sb, str, strlen(str));
+}
+
+static void osb_append_sv(OverloadStrBuf* sb, const SV sv) {
+    osb_append(sb, sv.start, sv.len);
+}
+
+static SV osb_finish(OverloadStrBuf* sb) {
+    if (sb->data == NULL) {
+        sb->data = malloc(1);
+        if (sb->data == NULL) INTERNAL_ERROR("NULL MALLOC")
+        sb->data[0] = '\0';
+        sb->cap = 1;
+    }
+    return SV_from_str_len(sb->data, sb->len);
+}
+
+SV format_call_arg_types(
+    const IR_temporal_LIST* restrict raw_args,
+    const TC_Entry_LIST* restrict temporals_map,
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    const TC_TypeTable* restrict nct
+) {
+    OverloadStrBuf sb = {0};
+    osb_append_cstr(&sb, "(");
+    for (size_t i = 0; i < raw_args->len; i++) {
+        if (i > 0) {
+            osb_append_cstr(&sb, ", ");
+        }
+        const TC_Entry* entry = &temporals_map->array[raw_args->array[i].val];
+        if (entry->known_temporal) {
+            const SV ty_sv = format_TC_typeid(&entry->type, identifier_map, nct);
+            osb_append_sv(&sb, ty_sv);
+            free((void*)ty_sv.start);
+        } else {
+            osb_append_cstr(&sb, "<unknown>");
+        }
+    }
+    osb_append_cstr(&sb, ")");
+    return osb_finish(&sb);
+}
+
+static void append_func_params(
+    OverloadStrBuf* sb,
+    const IR_fn_arg_LIST* restrict args,
+    const khash_t(sv_u64_map)* restrict identifier_map
+) {
+    osb_append_cstr(sb, "(");
+    for (size_t i = 0; i < args->len; i++) {
+        if (i > 0) {
+            osb_append_cstr(sb, ", ");
+        }
+        if (args->array[i].is_bound) {
+            osb_append_cstr(sb, "bound ");
+        }
+        const SV param_sv = format_IR_typeuse(&args->array[i].type, identifier_map);
+        osb_append_sv(sb, param_sv);
+        free((void*)param_sv.start);
+        osb_append_cstr(sb, " ");
+        osb_append_sv(sb, args->array[i].name.span.sv);
+    }
+    osb_append_cstr(sb, ")");
+}
+
+SV format_concrete_func_signature(
+    const IR_func* restrict fn,
+    const khash_t(sv_u64_map)* restrict identifier_map
+) {
+    OverloadStrBuf sb = {0};
+    const SV ret_sv = format_IR_typeuse(&fn->fn_ret_t, identifier_map);
+    osb_append_sv(&sb, ret_sv);
+    free((void*)ret_sv.start);
+    osb_append_cstr(&sb, " ");
+    osb_append_sv(&sb, fn->fn_name.span.sv);
+    append_func_params(&sb, &fn->args, identifier_map);
+    return osb_finish(&sb);
+}
+
+SV format_generic_func_signature(
+    const IR_generic_function* restrict gf,
+    const khash_t(sv_u64_map)* restrict identifier_map
+) {
+    OverloadStrBuf sb = {0};
+    osb_append_cstr(&sb, "generic ");
+    const SV ret_sv = format_IR_typeuse(&gf->fn.fn_ret_t, identifier_map);
+    osb_append_sv(&sb, ret_sv);
+    free((void*)ret_sv.start);
+    osb_append_cstr(&sb, " ");
+    osb_append_sv(&sb, gf->fn.fn_name.span.sv);
+    osb_append_cstr(&sb, "<");
+    for (size_t i = 0; i < gf->generic_args.len; i++) {
+        if (i > 0) {
+            osb_append_cstr(&sb, ", ");
+        }
+        osb_append_sv(&sb, gf->generic_args.array[i].span.sv);
+    }
+    osb_append_cstr(&sb, ">");
+    append_func_params(&sb, &gf->fn.args, identifier_map);
+    return osb_finish(&sb);
 }
 
 
@@ -769,15 +897,30 @@ OverloadResolutionResult resolve_function_overload(
                     min_generic_penalty = viable_generics[j].penalty;
                 }
             }
-            free(viable_generics);
             if (concreate_result.status == OVERLOAD_RESULT_SUCCESS && min_generic_penalty >= concreate_result.best_penalty) {
+                free(viable_generics);
+                TC_typeid_LIST_free(&args);
+                size_t_LIST_free(&generic_rejected_candidates_arity);
+                size_t_LIST_free(&generic_rejected_candidates_match);
                 return concreate_result;
             }
+            const IR_generic_function** gen_cands = malloc(sizeof(const IR_generic_function*) * viable_generics_len);
+            if (gen_cands == NULL) INTERNAL_ERROR("NULL MALLOC")
+            for (size_t j = 0; j < viable_generics_len; j++) {
+                gen_cands[j] = viable_generics[j].gf;
+            }
+            free(viable_generics);
+            TC_typeid_LIST_free(&args);
+            size_t_LIST_free(&generic_rejected_candidates_arity);
+            size_t_LIST_free(&generic_rejected_candidates_match);
+            free_overload_resolution_result(&concreate_result);
             return (OverloadResolutionResult) {
                 .status = OVERLOAD_RESULT_AMBIGUOUS,
                 .resolved_fn = NULL,
                 .candidates = NULL,
-                .candidates_count = 0
+                .candidates_count = 0,
+                .generic_candidates = gen_cands,
+                .generic_candidates_count = viable_generics_len
             };
         }
 
@@ -786,19 +929,28 @@ OverloadResolutionResult resolve_function_overload(
         free(viable_generics);
 
         if (concreate_result.status == OVERLOAD_RESULT_SUCCESS && generic_penalty >= concreate_result.best_penalty) {
+            TC_typeid_LIST_free(&args);
+            size_t_LIST_free(&generic_rejected_candidates_arity);
+            size_t_LIST_free(&generic_rejected_candidates_match);
             return concreate_result;
         }
         const TC_typeid found_ret_t = temporals_map->array[raw_return_v.val].type;
         const CompilationModule* best_mod = best_found_fn->fn.is_builtin ? NULL : find_module_by_id(modules, best_found_fn->fn.module_id);
         const SourceInfo* best_source_info = (best_mod != NULL) ? &best_mod->source_info : source_info;
         const size_t out_fn_idx = materialize_function(best_found_fn, args, &found_ret_t, nct, target_info, best_source_info, identifier_map);
+        TC_typeid_LIST_free(&args);
+        size_t_LIST_free(&generic_rejected_candidates_arity);
+        size_t_LIST_free(&generic_rejected_candidates_match);
+        free_overload_resolution_result(&concreate_result);
         return (OverloadResolutionResult) {
             .status = OVERLOAD_RESULT_SUCCESS,
             .resolved_fn = &nct->functions.array[out_fn_idx],
             .resolved_fn_idx = out_fn_idx,
             .best_penalty = generic_penalty,
             .candidates = NULL,
-            .candidates_count = 0
+            .candidates_count = 0,
+            .generic_candidates = NULL,
+            .generic_candidates_count = 0
         };
     }
 
@@ -806,13 +958,48 @@ OverloadResolutionResult resolve_function_overload(
         concreate_result.candidates_count == 0 &&
         generic_rejected_candidates_arity.len == 0 &&
         generic_rejected_candidates_match.len == 0) {
+        TC_typeid_LIST_free(&args);
+        size_t_LIST_free(&generic_rejected_candidates_arity);
+        size_t_LIST_free(&generic_rejected_candidates_match);
         return (OverloadResolutionResult) {
             .status = OVERLOAD_RESULT_UNDEFINED_FUNCTION,
             .resolved_fn = NULL,
             .candidates = NULL,
-            .candidates_count = 0
+            .candidates_count = 0,
+            .generic_candidates = NULL,
+            .generic_candidates_count = 0
         };
     }
 
-    return concreate_result;
+    OverloadResolutionResult result = concreate_result;
+    if (result.status == OVERLOAD_RESULT_NO_MATCH || result.status == OVERLOAD_RESULT_ARITY_MISMATCH) {
+        if (result.status == OVERLOAD_RESULT_ARITY_MISMATCH && generic_rejected_candidates_match.len > 0) {
+            result.status = OVERLOAD_RESULT_NO_MATCH;
+        } else if (result.status == OVERLOAD_RESULT_NO_MATCH &&
+                   result.candidates_count == 0 &&
+                   generic_rejected_candidates_match.len == 0 &&
+                   generic_rejected_candidates_arity.len > 0) {
+            result.status = OVERLOAD_RESULT_ARITY_MISMATCH;
+        }
+        const size_t total_generic_cands = generic_rejected_candidates_arity.len + generic_rejected_candidates_match.len;
+        if (total_generic_cands > 0) {
+            const IR_generic_function** gen_cands = malloc(sizeof(const IR_generic_function*) * total_generic_cands);
+            if (gen_cands == NULL) INTERNAL_ERROR("NULL MALLOC")
+            size_t out_idx = 0;
+            for (size_t i = 0; i < generic_rejected_candidates_arity.len; i++) {
+                gen_cands[out_idx++] = &nct->generic_functions.array[generic_rejected_candidates_arity.array[i]];
+            }
+            for (size_t i = 0; i < generic_rejected_candidates_match.len; i++) {
+                gen_cands[out_idx++] = &nct->generic_functions.array[generic_rejected_candidates_match.array[i]];
+            }
+            result.generic_candidates = gen_cands;
+            result.generic_candidates_count = total_generic_cands;
+        }
+    }
+
+    TC_typeid_LIST_free(&args);
+    size_t_LIST_free(&generic_rejected_candidates_arity);
+    size_t_LIST_free(&generic_rejected_candidates_match);
+
+    return result;
 }

@@ -1,4 +1,6 @@
 
-<GOLDEN_DIR>/errors/overload_no_match.klep:12:12: type error: no matching overload for function 'f'
+<GOLDEN_DIR>/errors/overload_no_match.klep:12:12: type error: no matching overload for function 'f' with argument types (Foo)
       return f(x);
              ^
+note: candidate: Int32 f(Int32 a)
+note: candidate: Int32 f(Int32 a, Int32 b)

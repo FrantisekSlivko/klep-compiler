@@ -89,20 +89,24 @@ Implemented and tested:
 Usage: klep [options] <input.klep>
 
 Options:
-  -o <file>, --output=<file>  Set output file path (default: C compiler default)
-  --emit-ssa <path>           Emit QBE SSA IR to file (default: empty)
-  --emit-asm <path>           Emit assembly to file (default: empty)
-  --emit-hir                  Dump HIR to stdout (compiler debug option)
-  --emit-mir                  Dump MIR to stdout (compiler debug option)
-  --qbe-bin <path>            Set QBE binary path (default: qbe)
-  --cc-bin <path>             Set C compiler binary path (default: gcc)
-  --qbe-target <target>       Set QBE target (default: platform default)
-  --cc-args <args>            Extra arguments passed to C compiler (default: empty)
-  -h, --help                  Show this help message and exit
-  -v, --version               Show compiler version and exit
+  -o, --output <file>   Output executable path (default: a.out)
+  --cc-bin <path>       C compiler binary (default: gcc)
+  --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)
+  --qbe-bin <path>      QBE binary (default: qbe)
+  --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)
+  --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)
+  --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)
+  -h, --help            Show this help and exit
+  -v, --version         Show version and exit
+
+  Long options taking a value also accept '--option=<value>'.
+
+Debug options:
+  --emit-hir            Print HIR to stdout and continue
+  --emit-mir            Print MIR to stdout and continue
 
 Arguments:
-  <input.klep>                The Klep source file to compile (required)
+  <input.klep>          Klep source file to compile (required)
 ```
 
 example of cross-platform compilation:

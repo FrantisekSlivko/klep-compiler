@@ -1,0 +1,6 @@
+
+<GOLDEN_DIR>/errors/overload_no_match_generic.klep:8:12: type error: no matching overload for function 'h' with argument types (Int32)
+      return h(x);
+             ^
+note: candidate: generic Int32 h<T>(List<T> items, T fallback)
+note: candidate: generic Int32 h<T>(List<T> items)

@@ -1,4 +1,6 @@
 
-<GOLDEN_DIR>/errors/overload_ambiguous_generic.klep:9:12: type error: ambiguous call to function 'g'
+<GOLDEN_DIR>/errors/overload_ambiguous_generic.klep:9:12: type error: ambiguous call to function 'g' with argument types (Ref<Int32>, Ref<Int32>)
       return g(rx, rx);
              ^
+note: candidate: generic Int32 g<T, U>(Ref<T> a, U b)
+note: candidate: generic Int32 g<T, U>(T a, Ref<U> b)

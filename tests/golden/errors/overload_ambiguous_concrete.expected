@@ -1,4 +1,6 @@
 
-<GOLDEN_DIR>/errors/overload_ambiguous_concrete.klep:9:12: type error: ambiguous call to function 'f'
+<GOLDEN_DIR>/errors/overload_ambiguous_concrete.klep:9:12: type error: ambiguous call to function 'f' with argument types (Int32, Int32)
       return f(x, y);
              ^
+note: candidate: Int32 f(Int64 a, Int32 b)
+note: candidate: Int32 f(Int32 a, Int64 b)

@@ -1,0 +1,9 @@
+// TEST: error
+
+generic Int32 h<T>(List<T> items) { return 1; }
+generic Int32 h<T>(List<T> items, T fallback) { return 2; }
+
+Int main() {
+    Int32 x = 10;
+    return h(x);
+}

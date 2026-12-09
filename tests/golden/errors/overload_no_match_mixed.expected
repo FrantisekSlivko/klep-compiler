@@ -1,0 +1,6 @@
+
+<GOLDEN_DIR>/errors/overload_no_match_mixed.klep:12:12: type error: no matching overload for function 'm' with argument types (Foo)
+      return m(x);
+             ^
+note: candidate: Int32 m(Int32 a)
+note: candidate: generic Int32 m<T>(List<T> a)
