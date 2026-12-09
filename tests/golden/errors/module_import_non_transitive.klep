@@ -1,0 +1,8 @@
+// TEST: error
+
+import deps::trans_a;
+
+Int main() {
+    // mod_a was imported by trans_a, not by this file (imports are non-transitive)
+    return add_a(1, 2);
+}

@@ -1,0 +1,7 @@
+// TEST: error
+
+extern void foo();
+
+Int main() {
+    return 0;
+}

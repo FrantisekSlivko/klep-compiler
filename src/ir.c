@@ -394,6 +394,10 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             printf("%%%lu = TO_BOOL %%%lu", instr->info.to_bool.dest.val, instr->info.to_bool.src.val);
             break;
         }
+        case IR_INST_TY__OP_NOT: {
+            printf("%%%lu = OP_NOT %%%lu", instr->info.op_not.dest.val, instr->info.op_not.src.val);
+            break;
+        }
 
         case IR_INST_TY__RETURN_VOID: {
             printf("RETURN VOID");

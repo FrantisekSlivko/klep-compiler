@@ -148,6 +148,7 @@ void variable_storage_promotion_pass(
                 case IR_INST_TY__BRANCH:
                 case IR_INST_TY__JUMP:
                 case IR_INST_TY__TO_BOOL:
+                case IR_INST_TY__OP_NOT:
                 case IR_INST_TY__RETURN_VOID:
                 case IR_INST_TY__RETURN:
                 case IR_INST_TY__FN_CALL_RETVOID:

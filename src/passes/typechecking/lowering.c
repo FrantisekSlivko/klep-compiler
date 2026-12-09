@@ -24,10 +24,16 @@ bool is_type_on_stack(const TC_typeid* t, const TC_TypeTable* nct, const TargetI
 }
 
 
+static void ensure_rewrite_capacity(IR_rewrite_LIST* restrict rewrite_map, size_t min_len) {
+    while (rewrite_map->len < min_len) {
+        IR_rewrite_LIST_push(rewrite_map, (IR_rewrite){ false, (IR_temporal){0} });
+    }
+}
+
 IR_temporal resolve(IR_temporal in, const IR_rewrite_LIST* restrict rewrite_map) {
     IR_temporal tmp = in;
     uint32_t cnt = 0;
-    while(rewrite_map->array[tmp.val].has_rewrite) {
+    while(tmp.val < rewrite_map->len && rewrite_map->array[tmp.val].has_rewrite) {
         if(cnt > 1000) {
             INTERNAL_ERROR("infinite rewrite (.in=%%%lu, .tmp=%%%lu)", in.val, tmp.val);
         }
@@ -39,6 +45,24 @@ IR_temporal resolve(IR_temporal in, const IR_rewrite_LIST* restrict rewrite_map)
     }
     // if(in.val != tmp.val) printf("resolved %%%lu as %%%lu\n", in.val, tmp.val);
     return tmp;
+}
+
+static void set_rewrite(
+    IR_rewrite_LIST* restrict rewrite_map,
+    const IR_temporal from,
+    const IR_temporal to
+) {
+    const size_t needed = (from.val > to.val ? from.val : to.val) + 1;
+    ensure_rewrite_capacity(rewrite_map, needed);
+
+    const IR_temporal from_root = resolve(from, rewrite_map);
+    const IR_temporal to_root = resolve(to, rewrite_map);
+    if (from_root.val == to_root.val) {
+        return;
+    }
+
+    rewrite_map->array[from_root.val].has_rewrite = true;
+    rewrite_map->array[from_root.val].rewrite = to_root;
 }
 
 void resolve_patterns(Pattern_LIST* restrict patterns, const IR_rewrite_LIST* restrict rewrite_map) {
@@ -155,6 +179,12 @@ IR_instr instr_rewrite_process(const IR_instr instr, const IR_rewrite_LIST* rest
         case IR_INST_TY__TO_BOOL: {
             out.info.to_bool.src = resolve(out.info.to_bool.src, rewrite_map);
             out.info.to_bool.dest = resolve(out.info.to_bool.dest, rewrite_map); // ?
+            break;
+        }
+        case IR_INST_TY__OP_NOT: {
+            out.info.op_not.src = resolve(out.info.op_not.src, rewrite_map);
+            out.info.op_not.dest = resolve(out.info.op_not.dest, rewrite_map);
+            break;
         }
         case IR_INST_TY__JUMP:
             break;
@@ -407,8 +437,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .val_type = TC_typeid_deep_copy(&expected_ty)
                             }
                         });
-                        rewrite_map.array[instr.info.assign.dest.val].has_rewrite = true;
-                        rewrite_map.array[instr.info.assign.dest.val].rewrite = instr.info.assign.old;
+                        set_rewrite(&rewrite_map, instr.info.assign.dest, instr.info.assign.old);
                         break;
                     }
                     const TC_typeid expected_ty = TC_typeid_deep_copy(&old_ty);
@@ -472,8 +501,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .val_type = TC_typeid_deep_copy(&expected_ty)
                             }
                         });
-                        rewrite_map.array[instr.info.assign.dest.val].has_rewrite = true;
-                        rewrite_map.array[instr.info.assign.dest.val].rewrite = instr.info.assign.old;
+                        set_rewrite(&rewrite_map, instr.info.assign.dest, instr.info.assign.old);
                     }
                     break;
                 }
@@ -639,14 +667,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                         //     rewrite_map.array[targets[n].val].rewrite = slot;
                         // }
                         for(size_t n = 0; n < instr.info.phi.args->len; n++) {
-                            if(instr.info.phi.args->array[n].temp.val == slot.val) continue;
-                            rewrite_map.array[instr.info.phi.args->array[n].temp.val].has_rewrite = true;
-                            rewrite_map.array[instr.info.phi.args->array[n].temp.val].rewrite = slot;
+                            set_rewrite(&rewrite_map, instr.info.phi.args->array[n].temp, slot);
                         }
-                        if(instr.info.phi.dest.val != slot.val) {
-                            rewrite_map.array[instr.info.phi.dest.val].has_rewrite = true;
-                            rewrite_map.array[instr.info.phi.dest.val].rewrite = slot;
-                        }
+                        set_rewrite(&rewrite_map, instr.info.phi.dest, slot);
                         break;
                     }
 
@@ -2614,20 +2637,29 @@ MIR_func lowering_and_emission_pass_over_fn(
                     );
                     if (new_src.type.ty == TC_TY_Primitive && new_src.type.info.primitive == TC_Primitive__Bool) {
                         // rewrite map new_stc -> dest
-                        rewrite_map.array[instr.info.to_bool.dest.val].has_rewrite = true;
-                        rewrite_map.array[instr.info.to_bool.dest.val].rewrite = new_src.temporal;
+                        set_rewrite(&rewrite_map, instr.info.to_bool.dest, new_src.temporal);
                     } else if (new_src.type.ty == TC_TY_Primitive) {
-
                         const size_t c_zero = highest_temporal++;
                         ensure_temporal_entry(temporals_map, c_zero, &new_src.type, false);
-                        mir_emit(&mir_instrs, (MIR_instr){
-                            .type = MIR_TY__CONST_INT,
-                            .info.const_int = {
-                                .dest = c_zero,
-                                .val = 0,
-                                .type = TC_typeid_deep_copy(&new_src.type)
-                            }
-                        });
+                        if (new_src.type.info.primitive == TC_Primitive__Float32 || new_src.type.info.primitive == TC_Primitive__Float64) {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__CONST_FLOAT,
+                                .info.const_float = {
+                                    .dest = c_zero,
+                                    .val = 0.0,
+                                    .type = TC_typeid_deep_copy(&new_src.type)
+                                }
+                            });
+                        } else {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__CONST_INT,
+                                .info.const_int = {
+                                    .dest = c_zero,
+                                    .val = 0,
+                                    .type = TC_typeid_deep_copy(&new_src.type)
+                                }
+                            });
+                        }
                         mir_emit(&mir_instrs, (MIR_instr) {
                             .type = MIR_TY__OP_CMP,
                             .info.cmp = {
@@ -2646,6 +2678,61 @@ MIR_func lowering_and_emission_pass_over_fn(
                         int len = snprintf(r_msg, 1024, "needs to be a "C_BOLD"Bool"C_RESET" value, got "C_BOLD""SV_format""C_RESET"", SV_v_args(got_t_sv));
                         const SV msg = SV_from_str_len(r_msg, len);
                         type_error(&source_info->source, &source_info->source_filename, &instr.info.to_bool.expr.sv, &msg);
+                        exit(1);
+                    }
+                    break;
+                }
+                case IR_INST_TY__OP_NOT: {
+                    const TC_typeid src_t = temporals_map->array[instr.info.op_not.src.val].type;
+                    const IR_temporal_and_TC_type new_src = perf_auto_deref(
+                        &src_t,
+                        &instr.info.op_not.src,
+                        &highest_temporal,
+                        temporals_map,
+                        &promoted_temps,
+                        nct,
+                        target_info,
+                        &mir_instrs
+                    );
+                    if (new_src.type.ty == TC_TY_Primitive) {
+                        const size_t c_zero = highest_temporal++;
+                        ensure_temporal_entry(temporals_map, c_zero, &new_src.type, false);
+                        if (new_src.type.info.primitive == TC_Primitive__Float32 || new_src.type.info.primitive == TC_Primitive__Float64) {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__CONST_FLOAT,
+                                .info.const_float = {
+                                    .dest = c_zero,
+                                    .val = 0.0,
+                                    .type = TC_typeid_deep_copy(&new_src.type)
+                                }
+                            });
+                        } else {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__CONST_INT,
+                                .info.const_int = {
+                                    .dest = c_zero,
+                                    .val = 0,
+                                    .type = TC_typeid_deep_copy(&new_src.type)
+                                }
+                            });
+                        }
+                        mir_emit(&mir_instrs, (MIR_instr) {
+                            .type = MIR_TY__OP_CMP,
+                            .info.cmp = {
+                                .dest = instr.info.op_not.dest.val,
+                                .a = new_src.temporal.val,
+                                .b = c_zero,
+                                .type = TC_typeid_deep_copy(&new_src.type),
+                                .cmp_kind = MIR_CMP_EQ
+                            }
+                        });
+                    } else {
+                        // type error
+                        char r_msg[1024] = {0};
+                        const SV got_t_sv = format_TC_typeid(&new_src.type, identifier_map, nct);
+                        int len = snprintf(r_msg, 1024, "needs to be a "C_BOLD"Bool"C_RESET" value, got "C_BOLD""SV_format""C_RESET"", SV_v_args(got_t_sv));
+                        const SV msg = SV_from_str_len(r_msg, len);
+                        type_error(&source_info->source, &source_info->source_filename, &instr.info.op_not.expr.sv, &msg);
                         exit(1);
                     }
                     break;

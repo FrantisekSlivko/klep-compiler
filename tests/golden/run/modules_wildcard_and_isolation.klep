@@ -1,0 +1,53 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import deps::iso_a;
+import deps::iso_b;
+import deps::wildcard_lib::{*};
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Int main() {
+    // 1. Isolated identical struct/enum/function/main names across modules
+    deps::iso_a::Point pa = new deps::iso_a::Point { x = 10, y = 20 };
+    deps::iso_b::Point pb = new deps::iso_b::Point { x = 1, y = 2, z = 3 };
+    print_int(deps::iso_a::score(pa)); // 30
+    print_int(deps::iso_b::score(pb)); // 123
+    print_int(deps::iso_a::main() + deps::iso_b::main()); // 333
+
+    deps::iso_a::Tag ta = new deps::iso_a::Tag::Code(7);
+    deps::iso_b::Tag tb = new deps::iso_b::Tag::Code(8, 9);
+    match ta {
+        Tag::Empty => { print_int(0); }
+        Tag::Code(v) => { print_int(v); } // 7
+    }
+    match tb {
+        Tag::Empty => { print_int(0); }
+        Tag::Code(u, v) => { print_int(u + v); } // 17
+    }
+
+    // 2. Wildcard-imported generic struct, generic enum, overloaded functions, generic function
+    BoxedPair<Int32, Int64> bp = new BoxedPair { first = 11, second = 22 };
+    Maybe<Int32> m = new Maybe::Just(identity(99));
+    match m {
+        Maybe::Nothing => { print_int(0); }
+        Maybe::Just(v) => { print_int(v + bp.first); } // 110
+    }
+
+    // Overloads imported via wildcard
+    Int32 c32 = combine(3, 4);
+    Int64 a64 = 5;
+    Int64 b64 = 6;
+    Int64 c64 = combine(a64, b64);
+    print_int(c32); // 7
+    print_int(c64); // 30
+
+    return 0;
+}

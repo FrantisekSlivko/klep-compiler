@@ -1,0 +1,24 @@
+
+
+export function w $main() {
+@block_0
+  %v1 =w copy 0
+  %v2 =w copy %v1
+  ret %v2
+}
+
+
+function s $FN__M0_O0__foo(s %v1, d %v2) {
+@block_0
+  %v3 =s call $strtof (s  %v1, d  %v2)
+  ret %v3
+}
+
+
+function d $FN__M0_O0__bar(l %v1) {
+@block_0
+  %v2 =d call $atof (l  %v1)
+  ret %v2
+}
+
+

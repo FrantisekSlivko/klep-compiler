@@ -15,6 +15,7 @@ typedef struct {
 TC_primitive_classification tc_primitive_classification(TC_Primitive_TY t);
 
 char qbe_val_type(const TC_typeid* t, const TargetInfo* restrict target_info);
+char qbe_store_type(const TC_typeid* restrict t, const TargetInfo* restrict target_info);
 
 
 #endif //KLEPCOMPILER_QBE_UTILS_H

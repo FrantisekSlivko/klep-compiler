@@ -1,0 +1,112 @@
+
+import std::{*};
+
+// compile:
+// klep programs/raylib_example.klep -o out --cc-args "-lraylib"
+
+
+Int main() {
+	Slice<Char> win_title = "Window title!";
+	InitWindow(800, 450, win_title[0]);
+	SetTargetFPS(60);
+
+	Color WHITE = new Color { r=255, g=255, b=255, a=255 };
+	Color BLACK = new Color { r=0, g=0, b=0, a=255 };
+	Color BLUE = new Color { r=0, g=0, b=255, a=255 };
+
+	Slice<Char> msg = "Hello World!";
+
+	Vector2 mouse_pos = new Vector2 { x=-100.0, y=-100.0 };
+
+	while !WindowShouldClose() {
+		BeginDrawing();
+
+		ClearBackground(WHITE);
+
+		DrawText(msg[0], 190, 200, 20, BLACK);
+
+		mouse_pos = GetMousePosition();
+		// print!("x = ", mouse_pos.x, ", y = ", mouse_pos.y, "\n");
+		DrawCircleV(mouse_pos, 40.0, BLUE);
+
+		EndDrawing();
+	}
+
+	CloseWindow();
+
+	return 0;
+}
+
+
+// externs for RAYLIB
+
+extern void InitWindow(int width, int height, char* title)
+	into
+Void InitWindow(Int width, Int height, Ref<Char> title);
+
+extern void SetTargetFPS(int fps)
+	into
+Void SetTargetFPS(Int fps);
+
+extern void BeginDrawing()
+	into
+Void BeginDrawing();
+
+extern void ClearBackground(Color color)
+	into
+Void ClearBackground(Color color);
+
+extern void DrawText(const char *text, int posX, int posY, int fontSize, Color color)
+	into
+Void DrawText(Ref<Char> text, Int posX, Int posY, Int fontSize, Color color);
+
+extern void EndDrawing()
+	into
+Void EndDrawing();
+
+extern void CloseWindow()
+	into
+Void CloseWindow();
+
+extern bool WindowShouldClose()
+	into
+Bool WindowShouldClose();
+
+extern bool IsKeyPressed(int key)
+	into
+Bool IsKeyPressed(Int key);
+
+extern bool IsCursorHidden()
+	into
+Bool IsCursorHidden();
+
+extern void ShowCursor()
+	into
+Void ShowCursor();
+
+
+extern void HideCursor()
+	into
+Void HideCursor();
+
+extern Vector2 GetMousePosition()
+	into
+Vector2 GetMousePosition();
+
+extern void DrawCircleV(Vector2 center, float radius, Color color)
+	into
+Void DrawCircleV(Vector2 center, Float radius, Color color);
+
+struct Color {
+	Uint8 r;
+	Uint8 g;
+	Uint8 b;
+	Uint8 a;
+}
+
+struct Vector2 {
+    Float x;
+    Float y;
+}
+
+

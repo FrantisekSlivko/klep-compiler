@@ -1,0 +1,7 @@
+// TEST: error
+
+extern void take_missing(NoSuchCType x) into Void take_missing(Int32 x);
+
+Int main() {
+    return 0;
+}

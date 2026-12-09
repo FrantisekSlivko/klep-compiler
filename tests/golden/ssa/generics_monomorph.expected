@@ -1,4 +1,5 @@
-type :t0 = align 8 { b 16 }
+type :t0 = align 8 { w, l }
+
 
 export function w $main() {
 @block_0

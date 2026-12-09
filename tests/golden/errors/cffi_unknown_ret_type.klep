@@ -1,0 +1,7 @@
+// TEST: error
+
+extern NoSuchCType ret_missing() into Void ret_missing();
+
+Int main() {
+    return 0;
+}

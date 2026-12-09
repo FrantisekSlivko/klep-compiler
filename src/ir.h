@@ -282,6 +282,7 @@ typedef enum {
     IR_INST_TY__JUMP,
 
     IR_INST_TY__TO_BOOL,
+    IR_INST_TY__OP_NOT,
 
     IR_INST_TY__RETURN_VOID,
     /// .dest={ret},
@@ -398,6 +399,11 @@ typedef struct {
             IR_temporal src;
             TokenSpan expr;
         } to_bool;
+        struct {
+            IR_temporal dest;
+            IR_temporal src;
+            TokenSpan expr;
+        } op_not;
         void* return_void;
         IR_temporal return_value;
         struct {

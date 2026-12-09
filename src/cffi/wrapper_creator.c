@@ -1,5 +1,6 @@
 #include "wrapper_creator.h"
 
+#include "error.h"
 #include "overloading/resolve.h"
 #include "typeresolve/type_resolve.h"
 #include "passes/type_utils.h"
@@ -12,12 +13,16 @@ void translate_in_arg(const CFFI_c_fn_arg c_arg,
     const CFFI_arg_LIST* args,
     const MIR_func_arg_LIST* tc_typeids,
     size_t* highest_temporal_number,
-    const TargetInfo* target_info
+    const TargetInfo* target_info,
+    TC_TypeTable* restrict nct,
+    const SourceInfo* restrict source_info,
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    const ModulePathId current_module_id,
+    const CompilationModule_LIST* restrict modules
 ) {
     (void)instrs;
     (void)tc_typeids;
     (void)highest_temporal_number;
-    (void)target_info;
     const CFFI_c_typeuse ct = c_arg.c_type;
     switch (ct.kind) {
         case CFFI_TY_INVALID: {
@@ -37,8 +42,25 @@ void translate_in_arg(const CFFI_c_fn_arg c_arg,
         }
         case CFFI_TY_VOID: INTERNAL_ERROR()
         case CFFI_TY_NAMED: {
-            // to be made into better error later
-            INTERNAL_ERROR("unknown type")
+            SpannedIdentifier path_item = ct.named;
+            const IR_typeuse ir_ty = (IR_typeuse){
+                .tt_ty = IR_TY_Named,
+                .info.named = {
+                    .path = (IR_path){
+                        .array = &path_item,
+                        .len = 1,
+                    },
+                    .span = ct.named.span,
+                },
+            };
+            const TC_typeid resolved = resolve_tc_type(&ir_ty, nct, target_info, source_info, identifier_map, current_module_id, modules);
+            if (resolved.ty == TC_TY_External_Type) {
+                const SV msg = SV_from_str("external type cannot be passed by value in C extern signature");
+                type_error(&source_info->source, &source_info->source_filename, &ct.named.span.sv, &msg);
+                exit(1);
+            }
+            *out_tt = resolved;
+            break;
         }
     }
     bool found = false;
@@ -97,6 +119,28 @@ MIR_func create_wrap_cffi_fn(
     const bool has_ret = fn.ret.type.tt_ty != IR_TY_Void;
     const TC_typeid ret_tc_type = resolve_tc_type(&fn.ret.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
 
+    if (fn.c_ret_type.kind == CFFI_TY_INVALID) {
+        INTERNAL_ERROR()
+    } else if (fn.c_ret_type.kind == CFFI_TY_NAMED) {
+        SpannedIdentifier path_item = fn.c_ret_type.named;
+        const IR_typeuse ir_ty = (IR_typeuse){
+            .tt_ty = IR_TY_Named,
+            .info.named = {
+                .path = (IR_path){
+                    .array = &path_item,
+                    .len = 1,
+                },
+                .span = fn.c_ret_type.named.span,
+            },
+        };
+        const TC_typeid resolved = resolve_tc_type(&ir_ty, nct, target_info, source_info, identifier_map, current_module_id, modules);
+        if (resolved.ty == TC_TY_External_Type) {
+            const SV msg = SV_from_str("external type cannot be returned by value in C extern signature");
+            type_error(&source_info->source, &source_info->source_filename, &fn.c_ret_type.named.span.sv, &msg);
+            exit(1);
+        }
+    }
+
     MIR_temporal_LIST temporals = MIR_temporal_LIST_new_with_capacity(highest_temporal_number + 1);
     MIR_temporal_LIST_push(&temporals, (MIR_temporal){
         .type = (TC_typeid){.ty = TC_TY_Void},
@@ -125,7 +169,7 @@ MIR_func create_wrap_cffi_fn(
         for (size_t a = 0; a < fn.c_args.len; a++) {
             MIR_temporal_id out;
             TC_typeid out_tt;
-            translate_in_arg(fn.c_args.array[a], &out, &out_tt, &instrs, &fn.args, &args, &highest_temporal_number, target_info);
+            translate_in_arg(fn.c_args.array[a], &out, &out_tt, &instrs, &fn.args, &args, &highest_temporal_number, target_info, nct, source_info, identifier_map, current_module_id, modules);
             MIR_temporal_id_LIST_push(&call_args, out);
             TC_typeid_LIST_push(&call_args_types, out_tt);
             const bool is_b = (out >= 1 && out <= args.len) ? args.array[out - 1].is_bound : false;

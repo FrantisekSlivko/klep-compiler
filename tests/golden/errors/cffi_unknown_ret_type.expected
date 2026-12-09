@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/cffi_unknown_ret_type.klep:3:8: error: unknown type
+  extern NoSuchCType ret_missing() into Void ret_missing();
+         ^^^^^^^^^^^

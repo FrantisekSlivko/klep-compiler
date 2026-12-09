@@ -1,0 +1,140 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void printf(char* s, double v)
+    into
+    Void printf_f64(Ref<Char> s, Float64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_f64(Float64 v) {
+    Array<Char, 6> fmt = "%.3f\n\0";
+    printf_f64(fmt[0], v);
+}
+
+Int16 take_i16(Int16 x) { return x; }
+Int32 take_i32(Int32 x) { return x; }
+Int64 take_i64(Int64 x) { return x; }
+Uint16 take_u16(Uint16 x) { return x; }
+Uint32 take_u32(Uint32 x) { return x; }
+Uint64 take_u64(Uint64 x) { return x; }
+Float64 take_f64(Float64 x) { return x; }
+
+Int8 narrow_ret_i8() { return -128; }
+Uint8 narrow_ret_u8() { return 255; }
+Int16 narrow_ret_i16() { return -32768; }
+Uint16 narrow_ret_u16() { return 65535; }
+Char narrow_ret_char() { return 65; }
+
+Int64 read_ref_i64(Ref<Int64> r) { return r; }
+Int64 sum_slice_i32(Slice<Int32> s) {
+    Int64 acc = 0;
+    Uint i = 0;
+    while i < s.len {
+        acc += s[i];
+        i += 1;
+    }
+    return acc;
+}
+
+Int main() {
+    // 1. All primitive types + aliases
+    Int8 i8 = -42;
+    Int16 i16 = i8; // Int8 -> Int16
+    Int32 i32 = i16; // Int16 -> Int32
+    Int64 i64 = i32; // Int32 -> Int64
+    print_int(i64); // -42
+
+    Uint8 u8 = 200;
+    Uint16 u16 = u8; // Uint8 -> Uint16
+    Uint32 u32 = u16; // Uint16 -> Uint32
+    Uint64 u64 = u32; // Uint32 -> Uint64
+    print_int(cast<Int64>(u64)); // 200
+
+    // Aliases: Int == Int32, Uint == Uint32, Float == Float32
+    Int alias_i = i16;
+    Uint alias_u = u16;
+    Float alias_f = 2.5;
+    Float32 f32 = alias_f;
+    Float64 f64 = f32; // Float32 -> Float64
+    print_int(alias_i + cast<Int32>(alias_u)); // 158
+    print_f64(take_f64(f32) + f64); // 5.000
+
+    // 2. Unsigned to signed widening (only when every possible value fits)
+    Int16 u8_to_i16 = u8;
+    Int32 u8_to_i32 = u8;
+    Int64 u8_to_i64 = u8;
+    Uint16 big_u16 = 50000;
+    Int32 u16_to_i32 = big_u16;
+    Int64 u16_to_i64 = big_u16;
+    Uint32 big_u32 = 3000000000;
+    Int64 u32_to_i64 = big_u32;
+    print_int(u8_to_i16 + u8_to_i32 + u8_to_i64); // 600
+    print_int(u16_to_i32 + u16_to_i64); // 100000
+    print_int(u32_to_i64); // 3000000000
+
+    // 3. Char and Bool -> any signed or unsigned integer
+    Char ch = 'Z'; // 90
+    Bool bt = true;
+    Bool bf = false;
+    Int8 ch_i8 = ch;
+    Int64 ch_i64 = ch;
+    Uint8 ch_u8 = ch;
+    Uint64 ch_u64 = ch;
+    Int8 b_i8 = bt;
+    Int64 b_i64 = bt;
+    Uint8 b_u8 = bf;
+    Uint64 b_u64 = bt;
+    print_int(ch_i8 + ch_i64 + cast<Int64>(ch_u8) + cast<Int64>(ch_u64)); // 360
+    print_int(b_i8 + b_i64 + cast<Int64>(b_u8) + cast<Int64>(b_u64)); // 3
+
+    // 4. Integer constant narrowing (init, assign, arg, return)
+    Int8 n_i8 = narrow_ret_i8();
+    Uint8 n_u8 = narrow_ret_u8();
+    Int16 n_i16 = narrow_ret_i16();
+    Uint16 n_u16 = narrow_ret_u16();
+    Char n_ch = narrow_ret_char();
+    print_int(n_i8); // -128
+    print_int(n_u8); // 255
+    print_int(n_i16); // -32768
+    print_int(n_u16); // 65535
+    putc(n_ch); // A
+    putc('\n');
+
+    n_i8 = 127;
+    n_u8 = 0;
+    print_int(take_i16(n_i8) + cast<Int16>(take_u16(n_u8))); // 127
+    print_int(take_i32(i8) + take_i64(u8) + take_i64(take_u32(u8)) + cast<Int64>(take_u64(u16))); // -42 + 200 + 200 + 200 = 558
+
+    // 5. MutRef -> Ref, MutSlice -> Slice, List -> Slice/MutSlice, Array -> Slice, Ref<Array> -> Slice
+    Int64 base = 77;
+    MutRef<Int64> mr = base;
+    Ref<Int64> rr = mr;
+    print_int(read_ref_i64(mr)); // 77
+    print_int(rr); // 77
+
+    Array<Int32, 4> arr = [10, 20, 30, 40];
+    Ref<Array<Int32, 4>> arr_ref = arr;
+    Slice<Int32> s_from_arr = arr;
+    Slice<Int32> s_from_ref_arr = arr_ref; // auto-deref + Array->Slice
+    print_int(sum_slice_i32(s_from_arr) + sum_slice_i32(s_from_ref_arr)); // 200
+
+    List<Int32> lst = [1, 2, 3, 4, 5];
+    MutSlice<Int32> ms = lst;
+    ms[2] = 30;
+    Slice<Int32> s_from_ms = ms;
+    print_int(sum_slice_i32(s_from_ms)); // 1+2+30+4+5 = 42
+
+    return 0;
+}

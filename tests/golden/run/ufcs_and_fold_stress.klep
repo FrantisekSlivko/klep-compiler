@@ -1,0 +1,104 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import deps::fold_run_mod;
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+generic struct Accum<T> {
+    T val;
+    Int32 ops;
+}
+
+generic Accum<T> make_accum<T>(T v) {
+    return new Accum { val = v, ops = 0 };
+}
+
+generic Accum<T> step_add<T>(Accum<T> a, T delta) {
+    return new Accum { val = a.val + delta, ops = a.ops + 1 };
+}
+
+generic Accum<T> step_mul<T>(Accum<T> a, T factor) {
+    return new Accum { val = a.val * factor, ops = a.ops + 1 };
+}
+
+generic T extract_val<T>(Ref<Accum<T>> a) {
+    return a.val;
+}
+
+// Overloaded UFCS target with MutRef vs Int32
+Int32 bump(Int32 x, Int32 d) { return x + d; }
+Int32 bump_mut(MutRef<Int32> x, Int32 d) { x += d; return x; }
+
+// Fold call functions: 0-arg, 1-arg, 2-arg
+Int32 seq() {
+    print_int(9001);
+    return 9001;
+}
+
+Int32 seq(Int32 a) {
+    print_int(a);
+    return a * 10;
+}
+
+Int32 seq(Int32 acc, Int32 next) {
+    print_int(acc + next);
+    return acc + next;
+}
+
+// Generic fold call
+generic T gfold<T>(T a) { return a; }
+generic T gfold<T>(T a, T b) { return a + b; }
+
+Int32 trace_arg(Int32 tag, Int32 val) {
+    print_int(tag);
+    return val;
+}
+
+Int main() {
+    // 1. Chained generic UFCS + auto-ref extract_val
+    Accum<Int64> ac = make_accum(cast<Int64>(5)).step_add(10);
+    ac = ac.step_mul(3);
+    ac = ac.step_add(7);
+    print_int(ac.extract_val()); // ((5 + 10) * 3) + 7 = 52
+    print_int(ac.ops); // 3
+
+    // 2. UFCS on Box<T> (auto-deref) and MutRef
+    Box<Int32> bx = box(20);
+    Int32 r_bx = bx.bump(22);
+    print_int(r_bx); // 42
+
+    Int32 mut_v = 100;
+    MutRef<Int32> mut_ref = mut_v;
+    Int32 mv_res = mut_ref.bump_mut(25);
+    print_int(mv_res); // 125
+    print_int(mut_v); // 125
+
+    // 3. Fold calls: 0-arg, 1-arg, multi-arg, statement position, left-to-right eval
+    seq!(); // prints 9001
+    Int32 s1 = seq!(3); // prints 3, returns 30
+    print_int(s1); // 30
+
+    // seq!(trace(101, 2), trace(102, 5), trace(103, 7))
+    // Order: trace(101,2) -> seq(2) prints 2 -> returns 20
+    //     -> trace(102,5) -> seq(20, 5) prints 25 -> returns 25
+    //     -> trace(103,7) -> seq(25, 7) prints 32 -> returns 32
+    seq!(trace_arg(101, 2), trace_arg(102, 5), trace_arg(103, 7));
+
+    // 4. Module-qualified fold call
+    Int64 mprod = deps::fold_run_mod::mul_acc!(2, 3, 4, 5);
+    print_int(mprod); // 1200
+
+    // 5. Generic fold call
+    Int64 gf = gfold!(cast<Int64>(10), cast<Int64>(20), cast<Int64>(30), cast<Int64>(40));
+    print_int(gf); // 100
+
+    return 0;
+}

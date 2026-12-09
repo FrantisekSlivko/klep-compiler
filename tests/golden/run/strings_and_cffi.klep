@@ -1,0 +1,84 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern int printf(char* s, int64_t v)
+    into
+    Int32 printf_int(Ref<Char> s, Int64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+extern int abs(int x)
+    into
+    Int32 c_abs(Int32 x);
+
+extern int64_t labs(int64_t x)
+    into
+    Int64 c_labs(Int64 x);
+
+extern char* strchr(char* s, int c)
+    into
+    Ref<Char> c_strchr(bound Ref<Char> s, Int32 c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+Void shout_list(MutSlice<Char> s) {
+    Uint i = 0;
+    Int32 lo = 'a';
+    Int32 hi = 'z';
+    while i < s.len {
+        Char c = s[i];
+        Int32 ci = c;
+        if ci >= lo && ci <= hi {
+            s[i] = cast<Char>(ci - 32);
+        }
+        i += 1;
+    }
+}
+
+Int main() {
+    // 1. String literals to Slice<Char>, Array<Char, N>, and List<Char>
+    Slice<Char> sl = "hello";
+    Array<Char, 5> arr = "world";
+    List<Char> lst = "klep!";
+
+    print_str(sl);
+    putc(' ');
+    print_str(arr);
+    putc(' ');
+    shout_list(lst);
+    print_str(lst);
+    putc('\n');
+
+    // Mutate Array<Char, 5> and List<Char>
+    arr[0] = 'W';
+    lst[4] = '?';
+    print_str(arr);
+    putc(' ');
+    print_str(lst);
+    putc('\n');
+
+    // 2. CFFI calls: abs, labs, strchr with bound
+    print_int(c_abs(-123));
+    print_int(c_labs(-1234567890));
+
+    Array<Char, 8> hay = "abcdefg\0";
+    Ref<Char> found = c_strchr(hay[0], cast<Int32>('d'));
+    Char fc = found;
+    putc(fc);
+    putc('\n');
+
+    return 0;
+}

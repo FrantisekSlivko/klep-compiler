@@ -1,0 +1,8 @@
+// TEST: ssa
+
+extern float strtof(float x, double y) into Float32 foo(Float32 x, Float64 y);
+extern double atof(const float* p) into Float64 bar(Ref<Float32> p);
+
+Int main() {
+    return 0;
+}

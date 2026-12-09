@@ -1,0 +1,18 @@
+struct Point {
+    Int32 x;
+    Int32 y;
+    Int32 z;
+}
+
+enum Tag {
+    Empty,
+    Code(Int32, Int32)
+}
+
+Int32 score(Point p) {
+    return p.x * 100 + p.y * 10 + p.z;
+}
+
+Int32 main() {
+    return 222;
+}

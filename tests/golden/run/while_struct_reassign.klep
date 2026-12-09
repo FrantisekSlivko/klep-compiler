@@ -1,0 +1,66 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void putchar(int c)
+    into
+    Void putc_int(Int c);
+
+Void put_int(Int n) {
+    if n < 0 {
+        putc_int(45);
+        put_int(0 - n);
+        return;
+    }
+    if n >= 10 {
+        put_int(n / 10);
+    }
+    Int rem = n - (n / 10) * 10;
+    putc_int(48 + rem);
+}
+
+struct Vec2 {
+    Int x;
+    Int y;
+}
+
+Vec2 make_vec(Int x, Int y) {
+    return new Vec2 { x = x, y = y };
+}
+
+Void print_vec(Vec2 v) {
+    put_int(v.x);
+    putc_int(44);
+    put_int(v.y);
+    putc_int(10);
+}
+
+Int main() {
+    Vec2 pos = new Vec2 { x = -1, y = -1 };
+    Int i = 0;
+
+    while i < 3 {
+        pos = make_vec(i, i * 10);
+        put_int(pos.x);
+        putc_int(58);
+        put_int(pos.y);
+        putc_int(32);
+        print_vec(pos);
+        i += 1;
+    }
+
+    print_vec(pos);
+
+    Vec2 cond_pos = new Vec2 { x = 0, y = 0 };
+    Int j = 0;
+    while j < 4 {
+        if j == 1 || j == 3 {
+            cond_pos = make_vec(j, j + 100);
+        }
+        print_vec(cond_pos);
+        j += 1;
+    }
+
+    print_vec(cond_pos);
+
+    return 0;
+}

@@ -1,0 +1,20 @@
+
+
+export function w $main() {
+@block_0
+  %v1 =s copy s_40
+  %v2 =s copy %v1
+  %v3 =s copy s_-1.5
+  %v4 =s copy %v3
+  %v5 =s copy s_1.0000000000000001e-05
+  %v6 =s copy %v5
+  %v7 =d copy d_3.1415926535897931
+  %v8 =d copy %v7
+  %v9 =d copy d_-2.25
+  %v10 =d copy %v9
+  %v11 =w copy 0
+  %v12 =w copy %v11
+  ret %v12
+}
+
+

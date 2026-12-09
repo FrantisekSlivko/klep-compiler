@@ -173,7 +173,7 @@ extern <c_ret_type> <c_fn>(<c_args>) into <klep_ret_type> <klep_fn>(<klep_args>)
 
 - **Supported C-side types**:
   - `void` / `Void` (return type only)
-  - C primitive names: `char`, `bool`, `int`, `int8_t`, `int16_t`, `int32_t`, `int64_t`, `uint8_t`, `uint16_t`, `uint32_t`, `uint64_t`, `float32_t`, `float64_t`
+  - C primitive names: `char`, `bool`, `int`, `int8_t`, `int16_t`, `int32_t`, `int64_t`, `uint8_t`, `uint16_t`, `uint32_t`, `uint64_t`, `float`, `double`, `float32_t`, `float64_t`
   - Klep primitive type names (`Int8`..`Int64`, `Uint8`..`Uint64`, `Float32`, `Float64`, `Char`, `Bool`, etc.)
   - Pointer and array suffixes on non-`void` types: `*`, `[]`, and `[N]`
 - **Parameter mapping**: Each C parameter must match a Klep parameter 1-to-1 by parameter name. C primitives map to Klep primitive types, and C pointer/array types (`*`, `[]`, `[N]`) map to `Ref<T>` or `MutRef<T>`.

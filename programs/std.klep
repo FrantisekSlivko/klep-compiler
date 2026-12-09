@@ -38,6 +38,11 @@ __print_builtin_state print(__print_builtin_state pbs, Int64 i) {
     return pbs;
 }
 
+__print_builtin_state print(__print_builtin_state pbs, Float64 i) {
+    print(i);
+    return pbs;
+}
+
 __print_builtin_state print(__print_builtin_state pbs, Char c) {
     putc(c);
     return pbs;
@@ -58,9 +63,13 @@ __print_builtin_state print(Int64 i) {
     return new __print_builtin_state { _v = 0 };
 }
 
+__print_builtin_state print(Float64 f) {
+    Array<Char, 3> c = "%f\0";
+    printf_float(c[0], f);
+    return new __print_builtin_state { _v = 0 };
+}
+
 __print_builtin_state print(Char c) {
-    // Array<Char, 3> f = "%c\0";
-    // printf_char(f[0], c);
     putc(c);
     return new __print_builtin_state { _v = 0 };
 }
@@ -70,13 +79,21 @@ extern void printf(char* s, int64_t v)
     into
     Void printf_int(Ref<Char> s, Int64 v);
 
+
+extern void printf(char* s, float64_t v)
+    into
+    Void printf_float(Ref<Char> s, Float64 v);
+
+
 extern void printf(char* s, uint8_t c)
     into
     Void printf_char(Ref<Char> s, Uint8 c);
 
+
 extern void puts(char* c)
     into
     Void puts(Ref<Char> c);
+
 
 extern void putchar(char c)
     into

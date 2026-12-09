@@ -1,0 +1,25 @@
+generic struct BoxedPair<A, B> {
+    A first;
+    B second;
+}
+
+generic enum Maybe<T> {
+    Nothing,
+    Just(T)
+}
+
+Int32 combine(Int32 a, Int32 b) {
+    return a + b;
+}
+
+Int64 combine(Int64 a, Int64 b) {
+    return a * b;
+}
+
+generic T identity<T>(T v) {
+    return v;
+}
+
+Int32 main() {
+    return 333;
+}

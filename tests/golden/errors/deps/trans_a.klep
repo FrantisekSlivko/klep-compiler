@@ -1,0 +1,5 @@
+import mod_a;
+
+Int32 wrapper_fn(Int32 x) {
+    return add_a(x, 1);
+}

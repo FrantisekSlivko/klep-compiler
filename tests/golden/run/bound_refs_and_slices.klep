@@ -1,0 +1,76 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+generic struct ListViewer<L> {
+    Ref<List<L>> list;
+    Uint32 position;
+}
+
+struct SlicePair {
+    Slice<Int32> left;
+    Slice<Int32> right;
+}
+
+Ref<Int32> at_ref(bound Slice<Int32> s, Uint32 idx) {
+    return s[idx];
+}
+
+MutRef<Int32> at_mut(bound MutSlice<Int32> s, Uint32 idx) {
+    return s[idx];
+}
+
+MutSlice<Int32> sub_mut(bound MutSlice<Int32> s) {
+    return s;
+}
+
+generic ListViewer<T> make_viewer<T>(bound Ref<List<T>> lst, Uint32 pos) {
+    return new ListViewer { list = lst, position = pos };
+}
+
+generic Ref<T> viewer_current<T>(bound Ref<ListViewer<T>> v) {
+    Ref<List<T>> l = v.list;
+    Uint32 pos = v.position;
+    return l[pos];
+}
+
+SlicePair split_pair(bound Slice<Int32> a, Slice<Int32> b) {
+    return new SlicePair { left = a, right = a };
+}
+
+Int main() {
+    List<Int32> nums = [10, 20, 30, 40, 50];
+
+    // 1. bound Ref<Int32> and MutRef<Int32>
+    Ref<Int32> r2 = at_ref(nums, 2);
+    print_int(r2); // 30
+
+    MutRef<Int32> m2 = at_mut(nums, 2);
+    m2 += 5;
+    print_int(nums[2]); // 35
+
+    // 2. Chained bound MutSlice -> MutRef
+    MutRef<Int32> m4 = at_mut(sub_mut(nums), 4);
+    m4 *= 2;
+    print_int(nums[4]); // 100
+
+    // 3. Struct containing Ref returned with bound
+    ListViewer<Int32> vw = make_viewer(nums, 3);
+    Ref<Int32> cur = viewer_current(vw);
+    print_int(cur); // 40
+
+    // 4. Struct containing Slices returned with bound
+    List<Int32> other = [1, 2];
+    SlicePair sp = split_pair(nums, other);
+    print_int(sp.left[0] + sp.right[4]); // 10 + 100 = 110
+
+    return 0;
+}

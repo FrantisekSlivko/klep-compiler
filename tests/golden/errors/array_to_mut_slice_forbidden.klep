@@ -1,0 +1,11 @@
+// TEST: error
+
+Void takes_mut_slice(MutSlice<Int32> s) {
+    s[0] = 99;
+}
+
+Int main() {
+    Array<Int32, 3> arr = [1, 2, 3];
+    takes_mut_slice(arr);
+    return 0;
+}

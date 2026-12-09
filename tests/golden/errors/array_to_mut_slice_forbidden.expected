@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/array_to_mut_slice_forbidden.klep:9:5: type error: no matching overload for function 'takes_mut_slice'
+      takes_mut_slice(arr);
+      ^^^^^^^^^^^^^^^

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/expected_identifier.klep:3:18: error: expected 'Identifier'
+  extern void foo();
+                   ^

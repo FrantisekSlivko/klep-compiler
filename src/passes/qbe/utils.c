@@ -101,6 +101,48 @@ char qbe_val_type(const TC_typeid* t, const TargetInfo* restrict target_info) {
     UNREACHABLE()
 }
 
+char qbe_store_type(const TC_typeid* restrict t, const TargetInfo* restrict target_info) {
+    switch (t->ty) {
+        case TC_TY_Void:
+        case TC_TY_Struct:
+        case TC_TY_Enum:
+            INTERNAL_ERROR("non-scalar type in qbe_store_type");
+        case TC_TY_Primitive: {
+            switch (t->info.primitive) {
+                case TC_Primitive__Int8:
+                case TC_Primitive__Uint8:
+                case TC_Primitive__Char:
+                case TC_Primitive__Bool:
+                    return 'b';
+                case TC_Primitive__Int16:
+                case TC_Primitive__Uint16:
+                    return 'h';
+                case TC_Primitive__Int32:
+                case TC_Primitive__Uint32:
+                    return 'w';
+                case TC_Primitive__Int64:
+                case TC_Primitive__Uint64:
+                    return 'l';
+                case TC_Primitive__Float32:
+                    return 's';
+                case TC_Primitive__Float64:
+                    return 'd';
+            }
+            UNREACHABLE()
+        }
+        case TC_TY_Ref:
+        case TC_TY_MutRef:
+        case TC_TY_Box:
+        case TC_TY_Slice:
+        case TC_TY_MutSlice:
+        case TC_TY_List:
+        case TC_TY_Array:
+        case TC_TY_External_Type:
+            return target_info->ptr_size == 8 ? 'l' : 'w';
+    }
+    UNREACHABLE()
+}
+
 
 
 TC_primitive_classification tc_primitive_classification(const TC_Primitive_TY t) {

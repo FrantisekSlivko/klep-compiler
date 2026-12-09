@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/cffi_unknown_type.klep:3:26: error: unknown type
+  extern void take_missing(NoSuchCType x) into Void take_missing(Int32 x);
+                           ^^^^^^^^^^^

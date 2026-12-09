@@ -1180,6 +1180,22 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         return wrapped_result;
     }
 
+    if (Token_cmp(t, "!")) {
+        P_require_having_next_token(p, TT_Identifier);
+        const IR_temporal_with_span operand = P_get_expr_val(p);
+        const IR_temporal dest = P_new_temporal(p);
+        const TokenSpan whole = TS_merge(&(TokenSpan){*t}, &operand.span);
+        P_emit(p, (IR_instr){
+                   .ty = IR_INST_TY__OP_NOT,
+                   .info.op_not = {
+                       .dest = dest,
+                       .src = operand.temp,
+                       .expr = whole,
+                   }
+               }, (IR_instr_error_info){});
+        return (IR_temporal_with_span){dest, whole};
+    }
+
     const TokenSpan start_span = (TokenSpan){*t};
     TokenSpan res_span = start_span;
     const bool is_negative = Token_cmp(t, "-");

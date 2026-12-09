@@ -813,6 +813,20 @@ void type_inference_pass_over_fn(
                     }
                     break;
                 }
+                case IR_INST_TY__OP_NOT: {
+                    if (!temporals_map->array[instr.info.op_not.dest.val].known_temporal) {
+                        temporals_map->array[instr.info.op_not.dest.val] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = (TC_typeid){
+                                .ty = TC_TY_Primitive,
+                                .info.primitive = TC_Primitive__Bool,
+                            },
+                            .is_value_known = false,
+                            .is_addressable = false
+                        };
+                    }
+                    break;
+                }
                 case IR_INST_TY__GET_STRUCT_FIELD_PTR: {
                     if (temporals_map->array[instr.info.get_struct_field_ptr.struct_ptr.val].known_temporal &&
                         !temporals_map->array[instr.info.get_struct_field_ptr.dest.val].known_temporal

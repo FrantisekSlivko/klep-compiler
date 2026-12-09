@@ -1,0 +1,11 @@
+// TEST: error
+
+Void takes_int(Int x) {
+}
+
+Int main() {
+	if true {
+		takes_int("hello");
+	}
+	return 0;
+}

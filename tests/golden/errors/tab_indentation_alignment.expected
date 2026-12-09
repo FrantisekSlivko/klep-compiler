@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/tab_indentation_alignment.klep:8:3: type error: no matching overload for function 'takes_int'
+          takes_int("hello");
+          ^^^^^^^^^

@@ -1,0 +1,117 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, float64_t v)
+    into
+    Void printf_f64(Ref<Char> s, Float64 v);
+
+extern void printf(char* s, int32_t v)
+    into
+    Void printf_i32(Ref<Char> s, Int32 v);
+
+Void print_f64(Float64 v) {
+    Array<Char, 4> fmt = "%f\n\0";
+    printf_f64(fmt[0], v);
+}
+
+Void print_f32(Float32 v) {
+    print_f64(cast<Float64>(v));
+}
+
+Void print_i32(Int32 v) {
+    Array<Char, 4> fmt = "%d\n\0";
+    printf_i32(fmt[0], v);
+}
+
+struct Outer {
+    Uint8 tag;
+    Inner pos;
+}
+
+struct Inner {
+    Float32 x;
+    Float32 y;
+}
+
+struct Rect {
+    Float32 x;
+    Float32 y;
+    Float32 w;
+    Float32 h;
+}
+
+struct Vec2d {
+    Float64 x;
+    Float64 y;
+}
+
+struct Mix {
+    Float32 f;
+    Int32 i;
+}
+
+struct ArrF32 {
+    Array<Float32, 2> v;
+}
+
+Inner add_inner(Inner a, Inner b) {
+    return new Inner { x = a.x + b.x, y = a.y + b.y };
+}
+
+Rect scale_rect(Rect r, Float32 s) {
+    return new Rect { x = r.x * s, y = r.y * s, w = r.w * s, h = r.h * s };
+}
+
+Vec2d add_vec2d(Vec2d a, Vec2d b) {
+    return new Vec2d { x = a.x + b.x, y = a.y + b.y };
+}
+
+Mix bump_mix(Mix m, Float32 df, Int32 di) {
+    return new Mix { f = m.f + df, i = m.i + di };
+}
+
+Outer shift_outer(Outer o, Float32 dx, Float32 dy) {
+    Uint8 tag = o.tag;
+    return new Outer {
+        tag = tag,
+        pos = new Inner { x = o.pos.x + dx, y = o.pos.y + dy },
+    };
+}
+
+ArrF32 add_arr(ArrF32 a, ArrF32 b) {
+    return new ArrF32 { v = [a.v[0] + b.v[0], a.v[1] + b.v[1]] };
+}
+
+Int main() {
+    Inner p1 = new Inner { x = 1.5, y = -2.25 };
+    Inner p2 = new Inner { x = 3.5, y = 4.25 };
+    Inner p3 = add_inner(p1, p2);
+    print_f32(p3.x);
+    print_f32(p3.y);
+
+    Rect r = scale_rect(new Rect { x = 1.0, y = 2.0, w = 3.5, h = 4.5 }, 2.0);
+    print_f32(r.x);
+    print_f32(r.y);
+    print_f32(r.w);
+    print_f32(r.h);
+
+    Vec2d d = add_vec2d(new Vec2d { x = 10.25, y = -5.5 }, new Vec2d { x = 1.75, y = 2.5 });
+    print_f64(d.x);
+    print_f64(d.y);
+
+    Mix m = bump_mix(new Mix { f = 2.5, i = 10 }, 1.5, 5);
+    print_f32(m.f);
+    print_i32(m.i);
+
+    Outer o = shift_outer(new Outer { tag = 7, pos = new Inner { x = 5.0, y = 6.0 } }, -1.0, 2.5);
+    Uint8 otag = o.tag;
+    print_i32(cast<Int32>(otag));
+    print_f32(o.pos.x);
+    print_f32(o.pos.y);
+
+    ArrF32 af = add_arr(new ArrF32 { v = [1.25, 2.5] }, new ArrF32 { v = [3.75, -0.5] });
+    print_f32(af.v[0]);
+    print_f32(af.v[1]);
+
+    return 0;
+}

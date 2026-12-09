@@ -73,5 +73,14 @@ Int main() {
     print_int(cast<Int64>(nz));
     print_int(cast<Int64>(z));
 
+    Float32 lit_f32 = 40.0;
+    Float32 lit_f32_neg = -1.5;
+    Float64 lit_f64 = 3.141592653589793;
+    Float64 lit_f64_neg = -2.25;
+    print_f64(cast<Float64>(lit_f32));
+    print_f64(cast<Float64>(lit_f32_neg));
+    print_f64(lit_f64);
+    print_f64(lit_f64_neg);
+
     return 0;
 }

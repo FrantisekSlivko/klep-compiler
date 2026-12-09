@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/module_import_non_transitive.klep:7:12: type error: undefined function 'add_a'
+      return add_a(1, 2);
+             ^^^^^

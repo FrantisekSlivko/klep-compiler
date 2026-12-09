@@ -1,0 +1,10 @@
+// TEST: ssa
+
+Int main() {
+    Float32 a = 40.0;
+    Float32 b = -1.5;
+    Float32 c = 0.00001;
+    Float64 d = 3.141592653589793;
+    Float64 e = -2.25;
+    return 0;
+}

@@ -1,0 +1,71 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_bool(Bool b) {
+    if b {
+        putc('1');
+    } else {
+        putc('0');
+    }
+    putc('\n');
+}
+
+Bool is_done(Int step) {
+    return step >= 3;
+}
+
+struct Flags {
+    Bool active;
+}
+
+Int main() {
+    print_bool(!true);
+    print_bool(!false);
+
+    Bool t = true;
+    Bool f = false;
+    print_bool(!!t);
+    print_bool(!!f);
+
+    print_bool(!is_done(1));
+    print_bool(!is_done(3));
+
+    Flags fl = new Flags { active = false };
+    print_bool(!fl.active);
+
+    Array<Bool, 2> arr = [true, false];
+    print_bool(!arr[0]);
+    print_bool(!arr[1]);
+
+    print_bool(!f && !f);
+    print_bool(!t && !f);
+    print_bool(!f || !t);
+
+    print_bool(!0);
+    print_bool(!5);
+
+    Float32 f32_z = 0.0;
+    Float32 f32_nz = 2.5;
+    Float64 f64_z = 0.0;
+    Float64 f64_nz = -1.25;
+    print_bool(!f32_z);
+    print_bool(!f32_nz);
+    print_bool(!f64_z);
+    print_bool(!f64_nz);
+
+    Int count = 0;
+    while !is_done(count) {
+        count += 1;
+    }
+    if count == 3 {
+        putc('o');
+        putc('k');
+        putc('\n');
+    }
+
+    return 0;
+}

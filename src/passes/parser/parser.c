@@ -68,11 +68,10 @@ Token P_require_next_be(Parser* p, const TokenType t, const SV cmp) {
     const Token sb = P_next_token(p);
     if (!SV_pp_cmp_eq(sb, &cmp)) {
         const char* expected = TT_to_expected(t);
-        char* raw_msg = malloc(20);
-        snprintf(raw_msg, 20, "expected '%s'", expected);
-        const SV msg = SV_from_str(raw_msg);
+        char raw_msg[128];
+        const int len = snprintf(raw_msg, sizeof(raw_msg), "expected '%s'", expected);
+        const SV msg = SV_from_str_len(raw_msg, (size_t)len);
         P_syntax_error(p, sb, msg);
-        free(raw_msg);
         exit(1);
     }
     return sb;
@@ -1128,6 +1127,13 @@ void P_get_while_stmt(Parser* p) {
                                     if (instr->info.to_bool.src.val == what_to_replace.val) {
                                         instr->info.to_bool.src.val = replace_with.val;
                                     }
+                                    break;
+                                }
+                                case IR_INST_TY__OP_NOT: {
+                                    if (instr->info.op_not.src.val == what_to_replace.val) {
+                                        instr->info.op_not.src.val = replace_with.val;
+                                    }
+                                    break;
                                 }
                                 case IR_INST_TY__JUMP:
                                 case IR_INST_TY__RETURN_VOID:
@@ -3289,6 +3295,11 @@ bool P_extend_c_typeuse(Parser* restrict p, const CFFI_c_typeuse in, CFFI_c_type
     if (Token_cmp(t, "*")) {
         c_type_extension_void_fail(p, &in, t);
         P_next_token(p);
+        P_require_having_next_token(p, TT_Identifier);
+        while (Token_cmp(P_peek_token(p), "const")) {
+            P_next_token(p);
+            P_require_having_next_token(p, TT_Identifier);
+        }
         CFFI_c_typeuse* inner = malloc(sizeof(CFFI_c_typeuse));
         *inner = in;
         *out = (CFFI_c_typeuse){
@@ -3331,6 +3342,10 @@ bool P_extend_c_typeuse(Parser* restrict p, const CFFI_c_typeuse in, CFFI_c_type
 
 CFFI_c_typeuse P_get_c_typeuse(Parser* p, const bool allow_void) {
     P_require_having_next_token(p, TT_Identifier);
+    while (Token_cmp(P_peek_token(p), "const")) {
+        P_next_token(p);
+        P_require_having_next_token(p, TT_Identifier);
+    }
 
     const Token name = P_next_token(p);
 
@@ -3450,7 +3465,7 @@ CFFI_c_typeuse P_get_c_typeuse(Parser* p, const bool allow_void) {
         goto end;
     }
 
-    if (Token_cmp(&defaulted_type_name, "float32_t")) {
+    if (Token_cmp(&defaulted_type_name, "float") || Token_cmp(&defaulted_type_name, "float32_t")) {
         in = (CFFI_c_typeuse){
             .kind = CFFI_TY_PRIMITIVE,
             .primitive = TC_Primitive__Float32,
@@ -3459,7 +3474,7 @@ CFFI_c_typeuse P_get_c_typeuse(Parser* p, const bool allow_void) {
         goto end;
     }
 
-    if (Token_cmp(&defaulted_type_name, "float64_t")) {
+    if (Token_cmp(&defaulted_type_name, "double") || Token_cmp(&defaulted_type_name, "float64_t")) {
         in = (CFFI_c_typeuse){
             .kind = CFFI_TY_PRIMITIVE,
             .primitive = TC_Primitive__Float64,
@@ -3468,16 +3483,12 @@ CFFI_c_typeuse P_get_c_typeuse(Parser* p, const bool allow_void) {
         goto end;
     }
 
-    // const Identifier id_name = P_to_identifier(p, &defaulted_type_name);
-    // in = (CFFI_c_typeuse){
-        // .kind = CFFI_TY_NAMED,
-        // .named = {id_name, (TokenSpan){defaulted_type_name}}
-    // };
-    // goto end;
-    P_syntax_error(p, &defaulted_type_name, SV_from_str("unknown type"));
-    exit(1);
-
-    UNREACHABLE();
+    const Identifier id_name = P_to_identifier(p, name);
+    in = (CFFI_c_typeuse){
+        .kind = CFFI_TY_NAMED,
+        .named = {id_name, (TokenSpan){*name}}
+    };
+    goto end;
 
 end: {
         // wrapping

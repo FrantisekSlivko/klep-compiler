@@ -1,0 +1,33 @@
+type :t0 = align 1 { b, b, b, b }
+
+
+export function w $main() {
+@block_0
+  %v5 =l alloc1 4
+  %v6 =l alloc1 4
+  %v1 =w copy 255
+  %v2 =w copy 0
+  %v3 =w copy 0
+  %v4 =w copy 255
+  %si5off0 =l add %v5, 0
+  storeb %v1, %si5off0
+  %si5off1 =l add %v5, 1
+  storeb %v2, %si5off1
+  %si5off2 =l add %v5, 2
+  storeb %v3, %si5off2
+  %si5off3 =l add %v5, 3
+  storeb %v4, %si5off3
+  blit %v5, %v6, 4
+  %v7 =w copy 0
+  %v8 =w copy %v7
+  ret %v8
+}
+
+
+function $FN__M0_O0__draw_color(:t0 %v1, l %v2) {
+@block_0
+  call $puts (:t0  %v1, l  %v2)
+  ret
+}
+
+

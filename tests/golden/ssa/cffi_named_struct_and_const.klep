@@ -1,0 +1,15 @@
+// TEST: ssa
+
+extern void puts(Color color, const char *label) into Void draw_color(Color color, Ref<Char> label);
+
+struct Color {
+    Uint8 r;
+    Uint8 g;
+    Uint8 b;
+    Uint8 a;
+}
+
+Int main() {
+    Color c = new Color { r = 255, g = 0, b = 0, a = 255 };
+    return 0;
+}
