@@ -1,0 +1,9 @@
+
+<GOLDEN_DIR>/errors/generic_recursive_mutual.klep:3:16: error: infinitely sized type
+  generic struct A<T> {
+                 ^
+ = cycle
+  └── A<Int32>
+      └── field `b`: B<Int32>
+          └── field `a`: A<Int32>
+hint: use Box<T> to introduce indirection

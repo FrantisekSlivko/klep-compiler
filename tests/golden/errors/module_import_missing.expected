@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/module_import_missing.klep:3:1: error: failed to resolve import path '<GOLDEN_DIR>/errors/deps/does_not_exist.klep'
+  import deps::does_not_exist;
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

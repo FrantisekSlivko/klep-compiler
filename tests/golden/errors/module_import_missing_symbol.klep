@@ -1,0 +1,7 @@
+// TEST: error
+
+import deps::mod_a::{nonexistent};
+
+Int main() {
+    return nonexistent(1);
+}

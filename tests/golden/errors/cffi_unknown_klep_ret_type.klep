@@ -1,0 +1,7 @@
+// TEST: error
+
+extern int get_num() into NoSuchKlepType get_num();
+
+Int main() {
+    return 0;
+}

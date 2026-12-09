@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/cffi_void_param.klep:3:23: error: void as type not allowed here
+  extern void take_void(void x) into Void take_void(Void x);
+                        ^^^^

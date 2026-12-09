@@ -1,0 +1,9 @@
+// TEST: error
+
+import deps::type_a::{Item};
+import deps::type_b::{Item};
+
+Int main() {
+    Item x = new Item { a = 1 };
+    return 0;
+}

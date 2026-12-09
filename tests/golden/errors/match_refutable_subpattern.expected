@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/match_refutable_subpattern.klep:10:5: type error: non-exhaustive match: missing variant 'Some' (or refutable sub-pattern)
+      match o {
+      ^^^^^

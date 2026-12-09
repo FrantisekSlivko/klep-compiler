@@ -1,0 +1,7 @@
+// TEST: error
+
+import deps::mod_a::{calc foo};
+
+Int main() {
+    return 0;
+}

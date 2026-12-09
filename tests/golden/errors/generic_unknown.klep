@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    Missing<Int32> x = 0;
+    return 0;
+}

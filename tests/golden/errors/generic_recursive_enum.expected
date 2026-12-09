@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/generic_recursive_enum.klep:3:14: error: infinitely sized type
+  generic enum Chain<T> {
+               ^^^^^
+ = cycle
+  └── Chain<Int32>
+      └── variant `Cons`: Chain<Int32>
+hint: use Box<T> to introduce indirection

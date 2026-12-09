@@ -1,0 +1,7 @@
+// TEST: error
+
+extern void* get_ptr() into Void get_ptr();
+
+Int main() {
+    return 0;
+}

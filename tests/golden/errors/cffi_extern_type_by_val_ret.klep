@@ -1,0 +1,8 @@
+// TEST: error
+
+extern type Opaque;
+extern Opaque make_opaque() into Opaque make_opaque();
+
+Int main() {
+    return 0;
+}

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/match_non_enum_target.klep:10:11: type error: expected either primitive or enum value but got value of type Ref<Point>
+      match p {
+            ^

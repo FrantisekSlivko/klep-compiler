@@ -1,0 +1,11 @@
+// TEST: error
+
+generic enum Chain<T> {
+    Cons(T, Chain<T>),
+    Nil
+}
+
+Int main() {
+    Chain<Int32> c = new Chain::Nil;
+    return 0;
+}

@@ -1,0 +1,11 @@
+// TEST: error
+
+generic enum Either<A, B> {
+    Left(A),
+    Right(B)
+}
+
+Int main() {
+    Either<Int32> e = new Either::Left(1);
+    return 0;
+}

@@ -1,0 +1,14 @@
+// TEST: error
+
+generic struct A<T> {
+    B<T> b;
+}
+
+generic struct B<T> {
+    A<T> a;
+}
+
+Int main() {
+    A<Int32> x = 0;
+    return 0;
+}

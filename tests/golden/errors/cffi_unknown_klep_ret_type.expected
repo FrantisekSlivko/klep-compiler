@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/cffi_unknown_klep_ret_type.klep:3:27: error: unknown type
+  extern int get_num() into NoSuchKlepType get_num();
+                            ^^^^^^^^^^^^^^

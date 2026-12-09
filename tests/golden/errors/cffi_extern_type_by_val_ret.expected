@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/cffi_extern_type_by_val_ret.klep:4:8: type error: external type cannot be returned by value in C extern signature
+  extern Opaque make_opaque() into Opaque make_opaque();
+         ^^^^^^

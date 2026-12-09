@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/cffi_extern_type_by_val_arg.klep:4:25: type error: external type cannot be passed by value in C extern signature
+  extern void take_opaque(Opaque x) into Void take_opaque(Opaque x);
+                          ^^^^^^

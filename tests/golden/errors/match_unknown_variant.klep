@@ -1,0 +1,14 @@
+// TEST: error
+
+enum Color {
+    Red,
+    Green
+}
+
+Int main() {
+    Color c = new Color::Red;
+    match c {
+        Color::Yellow => { return 1; }
+    }
+    return 0;
+}

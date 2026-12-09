@@ -168,25 +168,11 @@ static ModulePathId register_module_path(
 Parser initial_parsing(const SourceInfo source_info, GlobalCompilerState* restrict global_compiler_state) {
     SVList tokens = p_tokenize(source_info.source);
 
-    // IR_func_LIST functions;
-    // CFFI_IR_extern_fn_LIST external_functions;
-
     const Parser p = parse(&tokens, source_info, global_compiler_state);
 
-    return p;
-
-    /*
-
-    const TC_TypeTable nct = close_type_table(&p.type_table, p.identifier_map, p.generic_functions, &target_info, &source_info);
-
-    *functions = p.functions;
-    *external_functions = p.external_functions;
-
-     */
-
-
-
     SVList_free(&tokens);
+
+    return p;
 }
 
 

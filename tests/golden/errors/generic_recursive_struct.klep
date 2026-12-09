@@ -1,0 +1,11 @@
+// TEST: error
+
+generic struct Node<T> {
+    T val;
+    Node<T> next;
+}
+
+Int main() {
+    Node<Int32> n = 0;
+    return 0;
+}

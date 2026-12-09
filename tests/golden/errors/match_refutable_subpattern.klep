@@ -1,0 +1,15 @@
+// TEST: error
+
+enum Opt {
+    Some(Int32),
+    None
+}
+
+Int main() {
+    Opt o = new Opt::Some(1);
+    match o {
+        Opt::Some(0) => { return 1; }
+        Opt::None => { return 0; }
+    }
+    return 0;
+}

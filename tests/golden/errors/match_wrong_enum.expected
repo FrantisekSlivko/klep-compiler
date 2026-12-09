@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/match_wrong_enum.klep:15:9: type error: expected enum 'Color', but got 'Shape'
+          Shape::Circle => { return 1; }
+          ^^^^^

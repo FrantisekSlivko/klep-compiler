@@ -1,0 +1,5 @@
+
+<GOLDEN_DIR>/errors/match_non_addressable.klep:13:11: type error: match expression must be addressable
+      match make() {
+            ^^^^^^
+hint: try storing the value in a variable and then using the variable in the match expression

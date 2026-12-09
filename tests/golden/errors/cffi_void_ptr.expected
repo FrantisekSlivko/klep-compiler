@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/cffi_void_ptr.klep:3:12: error: not allowed on void, use extern type if needed
+  extern void* get_ptr() into Void get_ptr();
+             ^

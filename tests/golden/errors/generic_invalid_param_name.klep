@@ -1,0 +1,9 @@
+// TEST: error
+
+generic struct MyBox<Item> {
+    Item val;
+}
+
+Int main() {
+    return 0;
+}

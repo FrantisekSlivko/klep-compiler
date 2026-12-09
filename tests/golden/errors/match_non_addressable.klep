@@ -1,0 +1,18 @@
+// TEST: error
+
+enum Color {
+    Red,
+    Green
+}
+
+Color make() {
+    return new Color::Red;
+}
+
+Int main() {
+    match make() {
+        Color::Red => { return 1; }
+        Color::Green => { return 2; }
+    }
+    return 0;
+}

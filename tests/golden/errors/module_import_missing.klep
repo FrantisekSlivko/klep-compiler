@@ -1,0 +1,7 @@
+// TEST: error
+
+import deps::does_not_exist;
+
+Int main() {
+    return 0;
+}

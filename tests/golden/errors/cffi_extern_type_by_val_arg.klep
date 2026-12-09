@@ -1,0 +1,8 @@
+// TEST: error
+
+extern type Opaque;
+extern void take_opaque(Opaque x) into Void take_opaque(Opaque x);
+
+Int main() {
+    return 0;
+}

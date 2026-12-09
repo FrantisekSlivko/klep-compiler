@@ -1,0 +1,11 @@
+// TEST: error
+
+struct Point {
+    Int32 x;
+    Int32 y;
+}
+
+Int main() {
+    Point<Int32> p = new Point { x = 1, y = 2 };
+    return 0;
+}

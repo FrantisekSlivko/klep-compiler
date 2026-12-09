@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/generic_non_generic_type.klep:9:5: error: unknown generic
+      Point<Int32> p = new Point { x = 1, y = 2 };
+      ^^^^^

@@ -1,0 +1,14 @@
+// TEST: error
+
+struct Point {
+    Int32 x;
+    Int32 y;
+}
+
+Int main() {
+    Point p = new Point { x = 1, y = 2 };
+    match p {
+        _ => { return 1; }
+    }
+    return 0;
+}

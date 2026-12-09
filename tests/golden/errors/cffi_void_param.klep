@@ -1,0 +1,7 @@
+// TEST: error
+
+extern void take_void(void x) into Void take_void(Void x);
+
+Int main() {
+    return 0;
+}
