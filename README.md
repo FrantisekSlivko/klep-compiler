@@ -1,4 +1,9 @@
-# klep compiler
+# Klep Compiler
+[![CI](https://github.com/FrantisekSlivko/klep-compiler/actions/workflows/ci.yml/badge.svg)](https://github.com/FrantisekSlivko/klep-compiler/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![SSA](https://img.shields.io/badge/IR-SSA-blue)](https://en.wikipedia.org/wiki/Static_single-assignment_form)
+[![Backend](https://img.shields.io/badge/backend-QBE-purple.svg)](https://c9x.me/compile/)
+[![Build System](https://img.shields.io/badge/build-CMake-blue.svg)](https://cmake.org/)
 
 **Klep** is a statically typed programming language and multi-stage SSA compiler written in C targeting the [QBE](https://c9x.me) compiler backend.
 
@@ -8,11 +13,19 @@ The project is actively developed and includes a growing language implementation
 The repository contains golden tests covering successful compilation, runtime execution, compiler diagnostics, and IR generation.
 
 
+See `LANG.md` for language specification.
+
+
 ## Architecture
 - Frontend & IR: Emits SSA HIR directly during parsing without building an AST or resolving types.
 - HIR Analysis: Type inference on temporals and stack slot materialization for address taken or oversized values.
 - Middle-End: Progressive lowering from SSA HIR to SSA MIR with static type checking and lazy monomorphization for generics.
 - Backend: Lowers verified SSA MIR to QBE IR.
+
+### Compiler internal memory management
+- uses process-lifetime allocation for most internal data structures
+- simplifies development and internal complexity, with minimal drawbacks for short-lived compiler process
+- release builds use mimalloc for better allocation performance
 
 
 ## Compiler Pipeline
@@ -36,7 +49,13 @@ Monomorphization
   ↓
 QBE IR
   ↓
-Machine Code
+QBE
+  ↓
+Assembly
+  ↓
+C compiler / Assembler / Linker
+  ↓
+Executable
 ```
 
 ## Language Features
@@ -82,6 +101,28 @@ Implemented and tested:
 - Create a standard library
 - Improved extern interoperability
 - Better diagnostics
+
+## Building
+
+### Requirements
+
+- C23-compatible C compiler
+- CMake 3.12 or newer
+- QBE
+- Python 3 (for tests)
+- mimalloc (optional but recommended for Release builds)
+
+### Build
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+````
+
+### Running Tests
+```bash
+ctest --test-dir build --output-on-failure
+```
 
 ## usage
 
@@ -164,7 +205,3 @@ extern void putchar(char c)
     Void putc(Char c);
 
 ```
-
---- 
-
-See `LANG.md` for language specification.
