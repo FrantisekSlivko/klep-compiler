@@ -1,0 +1,44 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int main() {
+    Char bang = '!';
+    Char nl = '\n';
+    Char sp = ' ';
+
+    print("hello ");
+    print(bang);
+    print(nl);
+
+    Int32 i32 = -42;
+    Int64 i64 = -1234567890123;
+    Uint32 u32 = 42;
+    Uint64 u64 = 9876543210;
+    Float32 f32 = 3.5;
+    Float64 f64 = 2.25;
+
+    print(i32);
+    print(nl);
+    print(i64);
+    print(nl);
+    print(u32);
+    print(nl);
+    print(u64);
+    print(nl);
+    print(f32);
+    print(nl);
+    print(f64);
+    print(nl);
+    Bool bt = true;
+    Bool bf = false;
+    print(bt);
+    print(sp);
+    print(bf);
+    print(nl);
+
+    Array<Char, 3> arr = "abc";
+    print(arr);
+    print(nl);
+
+    return 0;
+}

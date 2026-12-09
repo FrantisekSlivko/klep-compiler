@@ -1,0 +1,7 @@
+// TEST: error
+
+generic struct Boxed<T> {}
+
+Int main() {
+    return 0;
+}

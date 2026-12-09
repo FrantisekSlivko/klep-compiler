@@ -89,6 +89,7 @@ typedef struct {
     bool from_generic;
     /// index into TC_TypeTable. TC_materialized_generic_index_record_LIST materialized_generics
     size_t generic_cache_index;
+    bool is_builtin;
 } TC_structdef;
 
 init_prefixed_full_list_type(TC_structdef)

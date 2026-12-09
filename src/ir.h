@@ -1,6 +1,7 @@
 #ifndef KLEPCOMPILER_IR_H
 #define KLEPCOMPILER_IR_H
 #include "ir_defs.h"
+#include "builtins/builtins.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -501,6 +502,8 @@ typedef struct IR_func {
     IR_block_LIST blocks;
     size_t highest_temporal_number;
     IR_instr_error_info_LIST error_info_list;
+    bool is_builtin;
+    BuiltinKind builtin_kind;
 } IR_func;
 
 init_prefixed_full_list_type(IR_func)

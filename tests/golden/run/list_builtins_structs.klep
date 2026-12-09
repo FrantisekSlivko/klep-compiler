@@ -1,0 +1,33 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Point {
+    Int32 x;
+    Int32 y;
+    Int32 z;
+}
+
+Int main() {
+    List<Point> pts = [];
+    Int32 i = 0;
+    while i < 6 {
+        pts.push(new Point { x = i, y = i * 2, z = i * 3 });
+        i += 1;
+    }
+    if pts.len != 6 { return 1; }
+    if pts[5].x != 5 || pts[5].y != 10 || pts[5].z != 15 { return 2; }
+
+    Point p = pts.pop();
+    if p.x != 5 || p.y != 10 || p.z != 15 { return 3; }
+    if pts.len != 5 { return 4; }
+
+    pts.reserve(16);
+    pts.clear();
+    if pts.len != 0 { return 5; }
+
+    pts.push(new Point { x = 7, y = 8, z = 9 });
+    if pts.len != 1 { return 6; }
+    if pts[0].x != 7 || pts[0].y != 8 || pts[0].z != 9 { return 7; }
+
+    return 0;
+}

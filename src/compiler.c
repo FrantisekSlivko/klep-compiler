@@ -5,6 +5,7 @@
 #include "ir.h"
 #include "khash.h"
 #include "backend.h"
+#include "builtins/builtins.h"
 #include "sv_u64_map.h"
 #include "tokenizer.h"
 #include "typecompletion.h"
@@ -404,6 +405,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             IR_func_LIST_push(&nct.functions, stub_fn);
         }
     }
+    register_builtins(&nct, global_compiler_state.identifier_map, &global_compiler_state.identifier_map_cnt);
     nct.concrete_functions_len = nct.functions.len;
 
     TC_typeid_LIST type_needing_destructor = TC_typeid_LIST_new();
@@ -500,11 +502,12 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     TC_typeid_LIST qbe_type_table = TC_typeid_LIST_new();
     SVList global_string_const_table = SVList_new();
 
-    mir_types_preregister(&nct, &qbe_type_table, identifier_map, qbe_in, &target_info);
+    mir_types_preregister(&nct, &mir_funcs, &qbe_type_table, identifier_map, qbe_in, &target_info);
 
     for (size_t n = 0; n < mir_funcs.len; n++) {
         mir_fn_to_qbe(&mir_funcs.array[n], &nct, &qbe_type_table, identifier_map, qbe_in, &target_info, &global_string_const_table);
     }
+    mir_emit_pending_builtin_helpers(qbe_in, &target_info);
 
     // mir_emit_type_table(&qbe_type_table, &nct, qbe_type_out, &target_info, identifier_map);
     fprintf(qbe_in, "\n\n");

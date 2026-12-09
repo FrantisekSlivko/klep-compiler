@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/print_unsupported_type.klep:9:5: type error: no matching overload for function 'print'
+      print(c);
+      ^^^^^

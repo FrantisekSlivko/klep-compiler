@@ -166,7 +166,10 @@ static bool candidate_dominates(const OverloadCandidate* restrict a, const Overl
             one_less = true;
         }
     }
-    return one_less;
+    if (one_less) {
+        return true;
+    }
+    return !a->fn->is_builtin && b->fn->is_builtin;
 }
 
 
@@ -293,7 +296,9 @@ OverloadResolutionResult resolve_function_overload_concreate(
 
         ModulePathId cand_module_id = current_module_id;
         const SourceInfo* cand_source_info = source_info;
-        if (modules != NULL) {
+        if (candidate->is_builtin) {
+            if (fn_path.len != 1) continue;
+        } else if (modules != NULL) {
             cand_module_id = candidate->module_id;
             if (!module_id_in_list(&candidate_modules, cand_module_id)) continue;
             const CompilationModule* cand_mod = find_module_by_id(modules, cand_module_id);
@@ -572,7 +577,10 @@ static bool generic_candidate_dominates(const ViableGenericCandidate* a, const V
             one_greater = true;
         }
     }
-    return one_greater;
+    if (one_greater) {
+        return true;
+    }
+    return !a->gf->fn.is_builtin && b->gf->fn.is_builtin;
 }
 
 OverloadResolutionResult resolve_function_overload(
@@ -639,7 +647,11 @@ OverloadResolutionResult resolve_function_overload(
         if (gf->fn.fn_name.identifier != fn_name) {
             continue;
         }
-        if (modules != NULL && !module_id_in_list(&candidate_modules, gf->fn.module_id)) {
+        if (gf->fn.is_builtin) {
+            if (fn_path.len != 1) {
+                continue;
+            }
+        } else if (modules != NULL && !module_id_in_list(&candidate_modules, gf->fn.module_id)) {
             continue;
         }
         if (gf->fn.args.len != raw_args->len) {
@@ -647,8 +659,9 @@ OverloadResolutionResult resolve_function_overload(
             continue;
         }
 
-        const CompilationModule* cand_mod = find_module_by_id(modules, gf->fn.module_id);
+        const CompilationModule* cand_mod = gf->fn.is_builtin ? NULL : find_module_by_id(modules, gf->fn.module_id);
         const SourceInfo* cand_source_info = (cand_mod != NULL) ? &cand_mod->source_info : source_info;
+        const ModulePathId cand_mod_id = gf->fn.is_builtin ? current_module_id : gf->fn.module_id;
 
         TC_GenericArgMap_LIST map = TC_GenericArgMap_LIST_new_with_capacity(gf->generic_args.len);
 
@@ -681,7 +694,7 @@ OverloadResolutionResult resolve_function_overload(
                         target_info,
                         cand_source_info,
                         identifier_map,
-                        gf->fn.module_id,
+                        cand_mod_id,
                         modules
                     );
                     const OverloadMatchRank rank = score_argument_compatibility(
@@ -776,7 +789,7 @@ OverloadResolutionResult resolve_function_overload(
             return concreate_result;
         }
         const TC_typeid found_ret_t = temporals_map->array[raw_return_v.val].type;
-        const CompilationModule* best_mod = find_module_by_id(modules, best_found_fn->fn.module_id);
+        const CompilationModule* best_mod = best_found_fn->fn.is_builtin ? NULL : find_module_by_id(modules, best_found_fn->fn.module_id);
         const SourceInfo* best_source_info = (best_mod != NULL) ? &best_mod->source_info : source_info;
         const size_t out_fn_idx = materialize_function(best_found_fn, args, &found_ret_t, nct, target_info, best_source_info, identifier_map);
         return (OverloadResolutionResult) {

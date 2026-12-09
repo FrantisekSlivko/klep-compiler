@@ -19,7 +19,7 @@ MIR_func TC_process_fn(
     const ModulePathId current_module_id,
     const CompilationModule_LIST* restrict modules
 ) {
-    if (fn.highest_temporal_number == 0) {
+    if (fn.is_builtin || fn.highest_temporal_number == 0) {
         return (MIR_func) {0};
     }
     // {
@@ -98,7 +98,7 @@ MIR_func_LIST TC_typecheck_and_lower(
     if (modules != NULL) {
         for (size_t idx = 0; idx < nct->functions.len; idx++) {
             const IR_func fn = nct->functions.array[idx];
-            if (fn.highest_temporal_number == 0) {
+            if (fn.is_builtin || fn.highest_temporal_number == 0) {
                 continue;
             }
             const CompilationModule* mod = find_module_by_id(modules, fn.module_id);
@@ -122,7 +122,7 @@ MIR_func_LIST TC_typecheck_and_lower(
     } else {
         for (size_t n = 0; n < functions->len; n++) {
             const IR_func fn = functions->array[n];
-            if (fn.highest_temporal_number == 0) {
+            if (fn.is_builtin || fn.highest_temporal_number == 0) {
                 continue;
             }
             const MIR_func mf = TC_process_fn(fn, identifier_map,
@@ -140,7 +140,7 @@ MIR_func_LIST TC_typecheck_and_lower(
         size_t mat_idx = nct->concrete_functions_len;
         while (mat_idx < nct->functions.len) {
             const IR_func fn = nct->functions.array[mat_idx];
-            if (fn.highest_temporal_number != 0) {
+            if (!fn.is_builtin && fn.highest_temporal_number != 0) {
                 const MIR_func mf = TC_process_fn(
                     fn,
                     identifier_map,

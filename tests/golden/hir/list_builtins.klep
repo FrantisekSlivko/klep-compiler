@@ -1,0 +1,11 @@
+// TEST: hir
+
+Int main() {
+    List<Int32> xs = [];
+    xs.reserve(4);
+    xs.push(10);
+    push(xs, 20);
+    Int32 v = xs.pop();
+    xs.clear();
+    return v;
+}

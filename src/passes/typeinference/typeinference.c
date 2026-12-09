@@ -145,7 +145,8 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
                 .field_offsets = list_field_offsets
             },
             false,
-            0
+            0,
+            false
         };
     }
 
@@ -187,6 +188,7 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
             },
             .from_generic = false,
             .generic_cache_index = 0,
+            .is_builtin = false,
         };
     }
 }

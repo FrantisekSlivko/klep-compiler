@@ -1,0 +1,3 @@
+Void log_pair(Slice<Char> label, Int32 val) {
+    print!(label, "=", val, "\n");
+}

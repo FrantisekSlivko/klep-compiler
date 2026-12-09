@@ -183,8 +183,44 @@ static void mir_type_prereg_deps(
     mir_type_prereg(t, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
 }
 
-void mir_types_preregister(const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info) {
+static bool tc_type_uses_struct(const TC_typeid* restrict t, const size_t struct_id) {
+    switch (t->ty) {
+        case TC_TY_Struct:
+            return t->info.type_id == struct_id;
+        case TC_TY_Array:
+            return tc_type_uses_struct(t->info.t_array.contained, struct_id);
+        case TC_TY_Ref:
+        case TC_TY_MutRef:
+        case TC_TY_Box:
+        case TC_TY_Slice:
+        case TC_TY_MutSlice:
+        case TC_TY_List:
+            return tc_type_uses_struct(t->info.contained, struct_id);
+        default:
+            return false;
+    }
+}
+
+static bool mir_funcs_use_struct(const MIR_func_LIST* restrict mir_funcs, const size_t struct_id) {
+    for (size_t f = 0; f < mir_funcs->len; f++) {
+        const MIR_func* fn = &mir_funcs->array[f];
+        if (fn->has_ret && tc_type_uses_struct(&fn->ret_type, struct_id)) {
+            return true;
+        }
+        for (size_t a = 0; a < fn->args.len; a++) {
+            if (tc_type_uses_struct(&fn->args.array[a].type, struct_id)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void mir_types_preregister(const TC_TypeTable* restrict nct, const MIR_func_LIST* restrict mir_funcs, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info) {
     for (size_t n = 0; n < nct->structs.len; n++) {
+        if (nct->structs.array[n].is_builtin && !mir_funcs_use_struct(mir_funcs, n)) {
+            continue;
+        }
         const TC_typeid t = (TC_typeid) {
             .ty = TC_TY_Struct,
             .info.type_id = n
@@ -202,6 +238,7 @@ void mir_types_preregister(const TC_TypeTable* restrict nct, TC_typeid_LIST* res
 
 void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
 static void mir_instr_alloc_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info);
+static void mir_instr_builtin_call_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
 
 void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict global_string_const_table) {
 
@@ -315,6 +352,18 @@ static void mir_instr_alloc_to_qbe(
                 const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
                 fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n",
                         instr->info.cast.dest, SV_v_args(ptr_reg), sa.align, sa.size);
+            }
+            break;
+        }
+        case MIR_TY__BUILTIN_CALL: {
+            if (instr->info.builtin_call.has_dest) {
+                const TC_typeid* ret_t = &instr->info.builtin_call.ret_type;
+                const SizeAlign sa = calc_size_of(ret_t, nct, target_info);
+                if (is_aggregate(sa.size, ret_t->ty)) {
+                    const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+                    fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n",
+                            instr->info.builtin_call.dest, SV_v_args(ptr_reg), sa.align, sa.size);
+                }
             }
             break;
         }
@@ -860,6 +909,10 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             fprintf(qbe_out, ")\n");
             break;
         }
+        case MIR_TY__BUILTIN_CALL: {
+            mir_instr_builtin_call_to_qbe(instr, qbe_out, nct, target_info, qbe_mat_needing_types, string_const_data);
+            break;
+        }
         case MIR_TY__INDIRECT_CALL: {
             UNIMPLEMENTED()
         }
@@ -898,6 +951,352 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__DROP:
             break;
+    }
+}
+
+static uint64_t builtin_qbe_counter = 0;
+
+typedef enum {
+    BI_HELPER_LIST_PUSH = 0,
+    BI_HELPER_LIST_RESERVE,
+    BI_HELPER_PRINT_BOOL,
+} BuiltinHelperKind;
+
+typedef struct {
+    BuiltinHelperKind kind;
+    bool is_agg;
+    char val_ty;
+    char st_ty;
+    size_t elem_size;
+} BuiltinHelperKey;
+
+static BuiltinHelperKey* builtin_helpers = NULL;
+static size_t builtin_helpers_len = 0;
+static size_t builtin_helpers_cap = 0;
+
+static void record_builtin_helper(const BuiltinHelperKey key) {
+    for (size_t i = 0; i < builtin_helpers_len; i++) {
+        const BuiltinHelperKey* k = &builtin_helpers[i];
+        if (k->kind == key.kind && k->is_agg == key.is_agg && k->val_ty == key.val_ty &&
+            k->st_ty == key.st_ty && k->elem_size == key.elem_size) {
+            return;
+        }
+    }
+    if (builtin_helpers_len == builtin_helpers_cap) {
+        builtin_helpers_cap = (builtin_helpers_cap == 0) ? 8 : builtin_helpers_cap * 2;
+        builtin_helpers = realloc(builtin_helpers, sizeof(BuiltinHelperKey) * builtin_helpers_cap);
+        if (builtin_helpers == NULL) INTERNAL_ERROR("NULL REALLOC")
+    }
+    builtin_helpers[builtin_helpers_len++] = key;
+}
+
+void mir_emit_pending_builtin_helpers(FILE* restrict qbe_out, const TargetInfo* restrict target_info) {
+    const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+    for (size_t i = 0; i < builtin_helpers_len; i++) {
+        const BuiltinHelperKey k = builtin_helpers[i];
+        if (k.kind == BI_HELPER_LIST_PUSH) {
+            if (k.is_agg) {
+                fprintf(qbe_out, "\nfunction $__klep_list_push_agg_%zu("SV_format" %%list_ptr, "SV_format" %%val) {\n",
+                        k.elem_size, SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+            } else {
+                fprintf(qbe_out, "\nfunction $__klep_list_push_%c_%c_%zu("SV_format" %%list_ptr, %c %%val) {\n",
+                        k.val_ty, k.st_ty, k.elem_size, SV_v_args(ptr_reg), k.val_ty);
+            }
+            fprintf(qbe_out, "@entry\n");
+            if (k.elem_size > 0) {
+                fprintf(qbe_out, "  %%ptr ="SV_format" load"SV_format" %%list_ptr\n", SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+            }
+            fprintf(qbe_out, "  %%len_ptr ="SV_format" add %%list_ptr, %u\n", SV_v_args(ptr_reg), target_info->ptr_size);
+            fprintf(qbe_out, "  %%len =w loaduw %%len_ptr\n");
+            fprintf(qbe_out, "  %%cap_ptr ="SV_format" add %%list_ptr, %u\n", SV_v_args(ptr_reg), target_info->ptr_size + 4);
+            fprintf(qbe_out, "  %%cap =w loaduw %%cap_ptr\n");
+            fprintf(qbe_out, "  %%need_grow =w ceqw %%len, %%cap\n");
+            fprintf(qbe_out, "  jnz %%need_grow, @grow, @store\n");
+
+            fprintf(qbe_out, "@grow\n");
+            fprintf(qbe_out, "  %%dbl =w mul %%cap, 2\n");
+            fprintf(qbe_out, "  %%is_zero =w ceqw %%cap, 0\n");
+            fprintf(qbe_out, "  %%add4 =w mul %%is_zero, 4\n");
+            fprintf(qbe_out, "  %%new_cap =w add %%dbl, %%add4\n");
+            if (k.elem_size > 0) {
+                fprintf(qbe_out, "  %%new_cap_l ="SV_format" extuw %%new_cap\n", SV_v_args(ptr_reg));
+                fprintf(qbe_out, "  %%new_bytes ="SV_format" mul %%new_cap_l, %zu\n", SV_v_args(ptr_reg), k.elem_size);
+                fprintf(qbe_out, "  %%new_ptr ="SV_format" call $realloc("SV_format" %%ptr, "SV_format" %%new_bytes)\n",
+                        SV_v_args(ptr_reg), SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+                fprintf(qbe_out, "  store"SV_format" %%new_ptr, %%list_ptr\n", SV_v_args(ptr_reg));
+            }
+            fprintf(qbe_out, "  storew %%new_cap, %%cap_ptr\n");
+            fprintf(qbe_out, "  jmp @store\n");
+
+            fprintf(qbe_out, "@store\n");
+            if (k.elem_size > 0) {
+                fprintf(qbe_out, "  %%buf ="SV_format" phi @entry %%ptr, @grow %%new_ptr\n", SV_v_args(ptr_reg));
+                fprintf(qbe_out, "  %%len_l ="SV_format" extuw %%len\n", SV_v_args(ptr_reg));
+                fprintf(qbe_out, "  %%off ="SV_format" mul %%len_l, %zu\n", SV_v_args(ptr_reg), k.elem_size);
+                fprintf(qbe_out, "  %%el ="SV_format" add %%buf, %%off\n", SV_v_args(ptr_reg));
+                if (k.is_agg) {
+                    fprintf(qbe_out, "  blit %%val, %%el, %zu\n", k.elem_size);
+                } else {
+                    fprintf(qbe_out, "  store%c %%val, %%el\n", k.st_ty);
+                }
+            }
+            fprintf(qbe_out, "  %%new_len =w add %%len, 1\n");
+            fprintf(qbe_out, "  storew %%new_len, %%len_ptr\n");
+            fprintf(qbe_out, "  ret\n");
+            fprintf(qbe_out, "}\n");
+        } else if (k.kind == BI_HELPER_LIST_RESERVE) {
+            fprintf(qbe_out, "\nfunction $__klep_list_reserve_%zu("SV_format" %%list_ptr, w %%min_cap) {\n",
+                    k.elem_size, SV_v_args(ptr_reg));
+            fprintf(qbe_out, "@entry\n");
+            fprintf(qbe_out, "  %%cap_ptr ="SV_format" add %%list_ptr, %u\n", SV_v_args(ptr_reg), target_info->ptr_size + 4);
+            fprintf(qbe_out, "  %%cap =w loaduw %%cap_ptr\n");
+            fprintf(qbe_out, "  %%need_grow =w cugtw %%min_cap, %%cap\n");
+            fprintf(qbe_out, "  jnz %%need_grow, @grow, @done\n");
+
+            fprintf(qbe_out, "@grow\n");
+            if (k.elem_size > 0) {
+                fprintf(qbe_out, "  %%ptr ="SV_format" load"SV_format" %%list_ptr\n", SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+                fprintf(qbe_out, "  %%min_l ="SV_format" extuw %%min_cap\n", SV_v_args(ptr_reg));
+                fprintf(qbe_out, "  %%new_bytes ="SV_format" mul %%min_l, %zu\n", SV_v_args(ptr_reg), k.elem_size);
+                fprintf(qbe_out, "  %%new_ptr ="SV_format" call $realloc("SV_format" %%ptr, "SV_format" %%new_bytes)\n",
+                        SV_v_args(ptr_reg), SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+                fprintf(qbe_out, "  store"SV_format" %%new_ptr, %%list_ptr\n", SV_v_args(ptr_reg));
+            }
+            fprintf(qbe_out, "  storew %%min_cap, %%cap_ptr\n");
+            fprintf(qbe_out, "  jmp @done\n");
+
+            fprintf(qbe_out, "@done\n");
+            fprintf(qbe_out, "  ret\n");
+            fprintf(qbe_out, "}\n");
+        } else if (k.kind == BI_HELPER_PRINT_BOOL) {
+            fprintf(qbe_out, "\ndata $__klep_str_true = { b \"true\", b 0 }\n");
+            fprintf(qbe_out, "data $__klep_str_false = { b \"false\", b 0 }\n");
+            fprintf(qbe_out, "data $__klep_str_sfmt = { b \"%%s\", b 0 }\n");
+            fprintf(qbe_out, "function $__klep_print_bool(w %%b) {\n");
+            fprintf(qbe_out, "@entry\n");
+            fprintf(qbe_out, "  jnz %%b, @t, @f\n");
+            fprintf(qbe_out, "@t\n");
+            fprintf(qbe_out, "  call $printf("SV_format" $__klep_str_sfmt, ..., "SV_format" $__klep_str_true)\n",
+                    SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+            fprintf(qbe_out, "  ret\n");
+            fprintf(qbe_out, "@f\n");
+            fprintf(qbe_out, "  call $printf("SV_format" $__klep_str_sfmt, ..., "SV_format" $__klep_str_false)\n",
+                    SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+            fprintf(qbe_out, "  ret\n");
+            fprintf(qbe_out, "}\n");
+        }
+    }
+    builtin_helpers_len = 0;
+}
+
+static size_t intern_qbe_str(SVList* restrict string_const_data, const char* s) {
+    const size_t len = strlen(s);
+    for (size_t i = 0; i < string_const_data->len; i++) {
+        if (string_const_data->array[i].len == len && memcmp(string_const_data->array[i].start, s, len) == 0) {
+            return i;
+        }
+    }
+    const size_t idx = string_const_data->len;
+    SVList_push(string_const_data, SV_from_str_len(s, len));
+    return idx;
+}
+
+static const TC_typeid* builtin_list_elem_type(const MIR_instr* restrict instr) {
+    const TC_typeid* mutref_t = &instr->info.builtin_call.arg_types.array[0];
+    if (mutref_t->ty != TC_TY_MutRef || mutref_t->info.contained == NULL) {
+        INTERNAL_ERROR("expected MutRef<List<T>> as first argument to list builtin")
+    }
+    const TC_typeid* list_t = mutref_t->info.contained;
+    if (list_t->ty != TC_TY_List || list_t->info.contained == NULL) {
+        INTERNAL_ERROR("expected List<T> inside MutRef for list builtin")
+    }
+    return list_t->info.contained;
+}
+
+static void mir_instr_builtin_call_to_qbe(
+    const MIR_instr* restrict instr,
+    FILE* restrict qbe_out,
+    const TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info,
+    TC_typeid_LIST* restrict qbe_mat_needing_types,
+    SVList* restrict string_const_data
+) {
+    (void)qbe_mat_needing_types;
+    (void)string_const_data;
+    const uint64_t bid = builtin_qbe_counter++;
+    const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+
+    switch (instr->info.builtin_call.kind) {
+        case BUILTIN_NONE:
+            INTERNAL_ERROR("BUILTIN_NONE in MIR_TY__BUILTIN_CALL")
+        case BUILTIN_LIST_PUSH: {
+            const MIR_temporal_id list_ptr = instr->info.builtin_call.args.array[0];
+            const MIR_temporal_id val_temp = instr->info.builtin_call.args.array[1];
+            const TC_typeid* elem_t = builtin_list_elem_type(instr);
+            const SizeAlign elem_sa = calc_size_of(elem_t, nct, target_info);
+            const bool elem_is_agg = is_aggregate(elem_sa.size, elem_t->ty);
+
+            if (elem_is_agg) {
+                record_builtin_helper((BuiltinHelperKey){
+                    .kind = BI_HELPER_LIST_PUSH,
+                    .is_agg = true,
+                    .val_ty = 'l',
+                    .st_ty = 'l',
+                    .elem_size = elem_sa.size,
+                });
+                fprintf(qbe_out, "  call $__klep_list_push_agg_%zu("SV_format" %%v%lu, "SV_format" %%v%lu)\n",
+                        elem_sa.size, SV_v_args(ptr_reg), list_ptr, SV_v_args(ptr_reg), val_temp);
+            } else {
+                const char val_ty = qbe_val_type(elem_t, target_info);
+                const char st_ty = qbe_store_type(elem_t, target_info);
+                record_builtin_helper((BuiltinHelperKey){
+                    .kind = BI_HELPER_LIST_PUSH,
+                    .is_agg = false,
+                    .val_ty = val_ty,
+                    .st_ty = st_ty,
+                    .elem_size = elem_sa.size,
+                });
+                fprintf(qbe_out, "  call $__klep_list_push_%c_%c_%zu("SV_format" %%v%lu, %c %%v%lu)\n",
+                        val_ty, st_ty, elem_sa.size, SV_v_args(ptr_reg), list_ptr, val_ty, val_temp);
+            }
+            break;
+        }
+        case BUILTIN_LIST_POP: {
+            const MIR_temporal_id list_ptr = instr->info.builtin_call.args.array[0];
+            const TC_typeid* elem_t = builtin_list_elem_type(instr);
+            const SizeAlign elem_sa = calc_size_of(elem_t, nct, target_info);
+            const bool elem_is_agg = is_aggregate(elem_sa.size, elem_t->ty);
+
+            fprintf(qbe_out, "  %%bi_%lu_ptr ="SV_format" load"SV_format" %%v%lu\n",
+                    bid, SV_v_args(ptr_reg), SV_v_args(ptr_reg), list_ptr);
+            fprintf(qbe_out, "  %%bi_%lu_len_ptr ="SV_format" add %%v%lu, %u\n",
+                    bid, SV_v_args(ptr_reg), list_ptr, target_info->ptr_size);
+            fprintf(qbe_out, "  %%bi_%lu_len =w loaduw %%bi_%lu_len_ptr\n", bid, bid);
+            fprintf(qbe_out, "  %%bi_%lu_new_len =w sub %%bi_%lu_len, 1\n", bid, bid);
+            fprintf(qbe_out, "  storew %%bi_%lu_new_len, %%bi_%lu_len_ptr\n", bid, bid);
+
+            if (instr->info.builtin_call.has_dest) {
+                const MIR_temporal_id dest = instr->info.builtin_call.dest;
+                fprintf(qbe_out, "  %%bi_%lu_idx_l ="SV_format" extuw %%bi_%lu_new_len\n",
+                        bid, SV_v_args(ptr_reg), bid);
+                fprintf(qbe_out, "  %%bi_%lu_off ="SV_format" mul %%bi_%lu_idx_l, %zu\n",
+                        bid, SV_v_args(ptr_reg), bid, elem_sa.size);
+                fprintf(qbe_out, "  %%bi_%lu_el ="SV_format" add %%bi_%lu_ptr, %%bi_%lu_off\n",
+                        bid, SV_v_args(ptr_reg), bid, bid);
+                if (elem_is_agg) {
+                    fprintf(qbe_out, "  blit %%bi_%lu_el, %%v%lu, %zu\n", bid, dest, elem_sa.size);
+                } else {
+                    char ck[2];
+                    qbe_fn_call_type(elem_t, target_info, ck);
+                    SV rs;
+                    if (ck[0] == ' ') {
+                        rs = (SV){ .start = &ck[1], .len = 1 };
+                    } else {
+                        rs = (SV){ .start = ck, .len = 2 };
+                    }
+                    const char val_ty = qbe_val_type(elem_t, target_info);
+                    fprintf(qbe_out, "  %%v%lu =%c load"SV_format" %%bi_%lu_el\n",
+                            dest, val_ty, SV_v_args(rs), bid);
+                }
+            }
+            break;
+        }
+        case BUILTIN_LIST_CLEAR: {
+            const MIR_temporal_id list_ptr = instr->info.builtin_call.args.array[0];
+            fprintf(qbe_out, "  %%bi_%lu_len_ptr ="SV_format" add %%v%lu, %u\n",
+                    bid, SV_v_args(ptr_reg), list_ptr, target_info->ptr_size);
+            fprintf(qbe_out, "  storew 0, %%bi_%lu_len_ptr\n", bid);
+            break;
+        }
+        case BUILTIN_LIST_RESERVE: {
+            const MIR_temporal_id list_ptr = instr->info.builtin_call.args.array[0];
+            const MIR_temporal_id min_cap = instr->info.builtin_call.args.array[1];
+            const TC_typeid* elem_t = builtin_list_elem_type(instr);
+            const SizeAlign elem_sa = calc_size_of(elem_t, nct, target_info);
+
+            record_builtin_helper((BuiltinHelperKey){
+                .kind = BI_HELPER_LIST_RESERVE,
+                .is_agg = false,
+                .val_ty = 'w',
+                .st_ty = 'w',
+                .elem_size = elem_sa.size,
+            });
+            fprintf(qbe_out, "  call $__klep_list_reserve_%zu("SV_format" %%v%lu, w %%v%lu)\n",
+                    elem_sa.size, SV_v_args(ptr_reg), list_ptr, min_cap);
+            break;
+        }
+        case BUILTIN_PRINT_SLICE_CHAR: {
+            const MIR_temporal_id slice_ptr = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%.*s");
+            fprintf(qbe_out, "  %%bi_%lu_ptr ="SV_format" load"SV_format" %%v%lu\n",
+                    bid, SV_v_args(ptr_reg), SV_v_args(ptr_reg), slice_ptr);
+            fprintf(qbe_out, "  %%bi_%lu_len_ptr ="SV_format" add %%v%lu, %u\n",
+                    bid, SV_v_args(ptr_reg), slice_ptr, target_info->ptr_size);
+            fprintf(qbe_out, "  %%bi_%lu_len =w loaduw %%bi_%lu_len_ptr\n", bid, bid);
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_len, "SV_format" %%bi_%lu_ptr)\n",
+                    SV_v_args(ptr_reg), fmt_idx, bid, SV_v_args(ptr_reg), bid);
+            break;
+        }
+        case BUILTIN_PRINT_I32: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%d");
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%v%lu)\n",
+                    SV_v_args(ptr_reg), fmt_idx, val);
+            break;
+        }
+        case BUILTIN_PRINT_I64: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%ld");
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., l %%v%lu)\n",
+                    SV_v_args(ptr_reg), fmt_idx, val);
+            break;
+        }
+        case BUILTIN_PRINT_U32: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%u");
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%v%lu)\n",
+                    SV_v_args(ptr_reg), fmt_idx, val);
+            break;
+        }
+        case BUILTIN_PRINT_U64: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%lu");
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., l %%v%lu)\n",
+                    SV_v_args(ptr_reg), fmt_idx, val);
+            break;
+        }
+        case BUILTIN_PRINT_F32: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%f");
+            fprintf(qbe_out, "  %%bi_%lu_f64 =d exts %%v%lu\n", bid, val);
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., d %%bi_%lu_f64)\n",
+                    SV_v_args(ptr_reg), fmt_idx, bid);
+            break;
+        }
+        case BUILTIN_PRINT_F64: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%f");
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., d %%v%lu)\n",
+                    SV_v_args(ptr_reg), fmt_idx, val);
+            break;
+        }
+        case BUILTIN_PRINT_BOOL: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            record_builtin_helper((BuiltinHelperKey){
+                .kind = BI_HELPER_PRINT_BOOL,
+                .is_agg = false,
+                .val_ty = 'w',
+                .st_ty = 'w',
+                .elem_size = 0,
+            });
+            fprintf(qbe_out, "  call $__klep_print_bool(w %%v%lu)\n", val);
+            break;
+        }
+        case BUILTIN_PRINT_CHAR: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            fprintf(qbe_out, "  call $putchar(w %%v%lu)\n", val);
+            break;
+        }
     }
 }
 

@@ -1,0 +1,15 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int main() {
+    Char nl = '\n';
+    Bool bt = true;
+    print!(1, 2, 3);
+    print(nl);
+    print!("x=", 42, " ", bt, nl);
+    print!(99);
+    print(nl);
+    __Builtin_T__PrintToken t = print!("a", "b");
+    print(t, "c\n");
+    return 0;
+}

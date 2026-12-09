@@ -1,0 +1,45 @@
+
+
+export function w $main() {
+@block_0
+  %v5 =l alloc8 12
+  %v1 =w copy 1
+  %v2 =w copy %v1
+  %v3 =w copy 33
+  %v4 =w copy %v3
+  %v9 =w copy 2
+  %v10 =l copy $str0
+  storel %v10, %v5
+  %v11 =l add %v5, 8
+  storew %v9, %v11
+  %bi_0_ptr =l loadl %v5
+  %bi_0_len_ptr =l add %v5, 8
+  %bi_0_len =w loaduw %bi_0_len_ptr
+  call $printf(l $str1, ..., w %bi_0_len, l %bi_0_ptr)
+  %v6 =w copy 42
+  call $printf(l $str2, ..., w %v6)
+  call $__klep_print_bool(w %v2)
+  call $putchar(w %v4)
+  %v7 =w copy 0
+  %v8 =w copy %v7
+  ret %v8
+}
+
+data $__klep_str_true = { b "true", b 0 }
+data $__klep_str_false = { b "false", b 0 }
+data $__klep_str_sfmt = { b "%s", b 0 }
+function $__klep_print_bool(w %b) {
+@entry
+  jnz %b, @t, @f
+@t
+  call $printf(l $__klep_str_sfmt, ..., l $__klep_str_true)
+  ret
+@f
+  call $printf(l $__klep_str_sfmt, ..., l $__klep_str_false)
+  ret
+}
+
+
+data $str0 = { b 104 105, b 0 }
+data $str1 = { b 37 46 42 115, b 0 }
+data $str2 = { b 37 100, b 0 }

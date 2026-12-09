@@ -1,0 +1,10 @@
+Void append_and_print(MutRef<List<Int32>> xs, Int32 val) {
+    xs.reserve(8);
+    xs.push(val);
+    print(val);
+    print("\n");
+}
+
+Int32 pop_last(MutRef<List<Int32>> xs) {
+    return xs.pop();
+}

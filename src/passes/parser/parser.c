@@ -234,7 +234,7 @@ float64_t EX_token_to_float(const Parser* p, const Token t) {
 bool P_is_forbidden_type_name(Parser* restrict p, const Identifier name) {
 
     static bool UNINICIALIZED = true;
-    static Identifier FORBIDDEN[23];
+    static Identifier FORBIDDEN[24];
 
     if (UNINICIALIZED) {
         FORBIDDEN[0] = P_to_identifier(p, &MAKE_SV_LIT("Box"));
@@ -265,11 +265,12 @@ bool P_is_forbidden_type_name(Parser* restrict p, const Identifier name) {
 
         FORBIDDEN[21] = P_to_identifier(p, &MAKE_SV_LIT("MutRef"));
         FORBIDDEN[22] = P_to_identifier(p, &MAKE_SV_LIT("MutSlice"));
+        FORBIDDEN[23] = P_to_identifier(p, &MAKE_SV_LIT("__Builtin_T__PrintToken"));
 
         UNINICIALIZED = false;
     }
 
-    for (size_t n = 0; n < 23; n++) {
+    for (size_t n = 0; n < 24; n++) {
         if (name == FORBIDDEN[n]) {
             return true;
         }
@@ -2851,13 +2852,6 @@ void P_get_top_struct(Parser* p) {
 
     P_get_struct_field_list(p, &fields);
 
-    if (fields.len == 0) {
-        // FORBIDDEN
-        P_syntax_error(p, raw_struct_name, SV_from_str("empty structs are forbidden"));
-        exit(1);
-    }
-
-
     IR_structdef_LIST_push(&p->type_table.structs,
                            (IR_structdef){
                                .name = {struct_name, (TokenSpan){*raw_struct_name}},
@@ -3233,6 +3227,11 @@ void P_get_top_generic_struct(Parser* p) {
     IR_field_LIST fields = IR_field_LIST_new();
 
     P_get_struct_field_list(p, &fields);
+
+    if (fields.len == 0) {
+        P_syntax_error(p, raw_generic_name, SV_from_str("empty generic structs are forbidden"));
+        exit(1);
+    }
 
     IR_generic_structdef_LIST_push(&p->type_table.generic_structs, (IR_generic_structdef){
                                        .name = {generic_name, (TokenSpan){*raw_generic_name}, 0},

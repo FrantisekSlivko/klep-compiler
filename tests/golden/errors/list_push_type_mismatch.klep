@@ -1,0 +1,7 @@
+// TEST: error
+
+Int main() {
+    List<Int32> xs = [];
+    xs.push("not_an_int");
+    return 0;
+}

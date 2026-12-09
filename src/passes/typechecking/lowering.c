@@ -3063,8 +3063,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                         target_fn = over_rs.resolved_fn;
                         free_overload_resolution_result(&over_rs);
                     }
-                    const CompilationModule* callee_mod = find_module_by_id(modules, target_fn->module_id);
+                    const CompilationModule* callee_mod = target_fn->is_builtin ? NULL : find_module_by_id(modules, target_fn->module_id);
                     const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
+                    const ModulePathId callee_module_id = target_fn->is_builtin ? current_module_id : target_fn->module_id;
 
                     // const SV raw_fn_name = target_fn->raw_name;
 
@@ -3076,7 +3077,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         const IR_temporal arg_temp = raw_args->array[k];
                         const TC_typeid arg_t = temporals_map->array[arg_temp.val].type;
                         const TC_typeid expected_t = resolve_tc_type(&target_fn->args.array[k].type, nct,
-                                                                     target_info, callee_source_info, identifier_map, target_fn->module_id, modules);
+                                                                     target_info, callee_source_info, identifier_map, callee_module_id, modules);
 
                         const TokenSpan arg_span = fn.error_info_list.array[instr.error_info_index].info.function_call.
                                 args[k];
@@ -3104,10 +3105,10 @@ MIR_func lowering_and_emission_pass_over_fn(
                     // 3. Handle return value for RETVAL
                     if (is_retval) {
                         const TC_typeid expected_ret_t = temporals_map->array[instr.info.fn_call_retval.dest.val].type;
-                        const TC_typeid fn_ret_t = resolve_tc_type(&target_fn->fn_ret_t, nct, target_info, callee_source_info, identifier_map, target_fn->module_id, modules);
+                        const TC_typeid fn_ret_t = resolve_tc_type(&target_fn->fn_ret_t, nct, target_info, callee_source_info, identifier_map, callee_module_id, modules);
 
 
-                        if (expected_ret_t.ty == TC_TY_Void) {
+                        if (expected_ret_t.ty == TC_TY_Void && fn_ret_t.ty != TC_TY_Void) {
                             const size_t MAX_SIZE = 256;
                             char* r_msg = malloc(sizeof(char) * MAX_SIZE);
                             int len = snprintf(r_msg, MAX_SIZE, "'"SV_format"' function's return value discarded",
@@ -3157,19 +3158,35 @@ MIR_func lowering_and_emission_pass_over_fn(
                             MIR_temporal_id_LIST_push(&args, coerced_args.array[n].val);
                             bool_LIST_push(&arg_is_bound, (n < target_fn->args.len) ? target_fn->args.array[n].is_bound : false);
                         }
-                        mir_emit(&mir_instrs, (MIR_instr){
-                            .type = MIR_TY__CALL,
-                            .info.call = {
-                                .dest = instr.info.fn_call_retval.dest.val,
-                                .has_dest = true,
-                                .fn_name = target_fn->fn_name,
-                                .raw_name = target_fn->raw_name,
-                                .args = args,
-                                .arg_types = coerced_args_types,
-                                .arg_is_bound = arg_is_bound,
-                                .ret_type = TC_typeid_deep_copy(&fn_ret_t)
-                            }
-                        });
+                        const bool has_dest = fn_ret_t.ty != TC_TY_Void;
+                        if (target_fn->is_builtin) {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__BUILTIN_CALL,
+                                .info.builtin_call = {
+                                    .dest = has_dest ? instr.info.fn_call_retval.dest.val : 0,
+                                    .has_dest = has_dest,
+                                    .kind = target_fn->builtin_kind,
+                                    .args = args,
+                                    .arg_types = coerced_args_types,
+                                    .arg_is_bound = arg_is_bound,
+                                    .ret_type = TC_typeid_deep_copy(&fn_ret_t)
+                                }
+                            });
+                        } else {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__CALL,
+                                .info.call = {
+                                    .dest = has_dest ? instr.info.fn_call_retval.dest.val : 0,
+                                    .has_dest = has_dest,
+                                    .fn_name = target_fn->fn_name,
+                                    .raw_name = target_fn->raw_name,
+                                    .args = args,
+                                    .arg_types = coerced_args_types,
+                                    .arg_is_bound = arg_is_bound,
+                                    .ret_type = TC_typeid_deep_copy(&fn_ret_t)
+                                }
+                            });
+                        }
                     } else {
                         MIR_temporal_id_LIST args = MIR_temporal_id_LIST_new_with_capacity(coerced_args.len);
                         bool_LIST arg_is_bound = bool_LIST_new_with_capacity(coerced_args.len);
@@ -3177,19 +3194,34 @@ MIR_func lowering_and_emission_pass_over_fn(
                             MIR_temporal_id_LIST_push(&args, coerced_args.array[n].val);
                             bool_LIST_push(&arg_is_bound, (n < target_fn->args.len) ? target_fn->args.array[n].is_bound : false);
                         }
-                        mir_emit(&mir_instrs, (MIR_instr){
-                            .type = MIR_TY__CALL,
-                            .info.call = {
-                                .dest = 0,
-                                .has_dest = false,
-                                .fn_name = target_fn->fn_name,
-                                .raw_name = target_fn->raw_name,
-                                .args = args,
-                                .arg_types = coerced_args_types,
-                                .arg_is_bound = arg_is_bound,
-                                .ret_type = (TC_typeid){.ty = TC_TY_Void}
-                            }
-                        });
+                        if (target_fn->is_builtin) {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__BUILTIN_CALL,
+                                .info.builtin_call = {
+                                    .dest = 0,
+                                    .has_dest = false,
+                                    .kind = target_fn->builtin_kind,
+                                    .args = args,
+                                    .arg_types = coerced_args_types,
+                                    .arg_is_bound = arg_is_bound,
+                                    .ret_type = (TC_typeid){.ty = TC_TY_Void}
+                                }
+                            });
+                        } else {
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__CALL,
+                                .info.call = {
+                                    .dest = 0,
+                                    .has_dest = false,
+                                    .fn_name = target_fn->fn_name,
+                                    .raw_name = target_fn->raw_name,
+                                    .args = args,
+                                    .arg_types = coerced_args_types,
+                                    .arg_is_bound = arg_is_bound,
+                                    .ret_type = (TC_typeid){.ty = TC_TY_Void}
+                                }
+                            });
+                        }
                         // printf("   ");
                     }
 

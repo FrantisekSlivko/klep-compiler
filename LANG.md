@@ -35,6 +35,9 @@
 - `Slice<T>` = reference with list size (pointer+size, used to index without owning data)
 - `MutSlice<T>` = mutable reference with list size (pointer+size, used to index without owning data)
 
+*built-in structs:*
+- `__Builtin_T__PrintToken` = built-in empty struct used as the accumulator token for `print!` fold calls (cannot be redefined by user code)
+
 
 ## type ownership model
 
@@ -119,7 +122,10 @@ struct TwoTripleInt {
     Array<TripleInt, 2> values;
 }
 
+struct Empty {}
 ```
+
+Non-generic empty (zero-field) structs are supported (`struct Empty {}`, constructed with `new Empty {}`). They have size `0` and alignment `1`, and can be stored in variables, passed to and returned from functions, nested in other structs or enums, and used as generic type arguments.
 
 
 ### enums
@@ -147,6 +153,8 @@ generic struct ListViewer<L> {
     Uint32 position;
 }
 ```
+
+Empty generic structs (e.g. `generic struct Empty<T> {}`) are forbidden.
 
 ### generic enums
 
@@ -274,7 +282,45 @@ Int32 add(Int32 a, Int32 b) {
 }
 
 Int32 sum = add!(1, 2, 3); // equivalent to add(add(add(1), 2), 3)
+print!("sum = ", sum, "\n");  // equivalent to print(print(print("sum = "), sum), "\n")
 ```
+
+
+## built-in functions
+
+Built-in functions are available in all modules without imports and participate in overload resolution and UFCS alongside user-defined functions.
+
+### `List<T>` operations
+
+- `generic Void push<T>(MutRef<List<T>> self, T val)` — appends `val` to the end of the list.
+- `generic T pop<T>(MutRef<List<T>> self)` — removes and returns the last element of the list.
+- `generic Void clear<T>(MutRef<List<T>> self)` — clears all elements from the list (`len` becomes `0`, capacity is preserved).
+- `generic Void reserve<T>(MutRef<List<T>> self, Uint32 min_cap)` — ensures the list has capacity for at least `min_cap` elements.
+
+```text
+List<Int32> xs = [];
+xs.reserve(8);
+xs.push(10);
+xs.push(20);
+Int32 last = xs.pop();
+xs.clear();
+```
+
+### `print`
+
+Built-in `print` overloads are provided for `Slice<Char>`, `Int32`, `Int64`, `Uint32`, `Uint64`, `Float32`, `Float64`, `Bool`, and `Char`:
+
+- **1-argument**: `__Builtin_T__PrintToken print(<T> val)` — prints `val` to stdout and returns a `__Builtin_T__PrintToken`.
+- **2-argument**: `__Builtin_T__PrintToken print(__Builtin_T__PrintToken token, <T> val)` — prints `val` to stdout and returns a `__Builtin_T__PrintToken`.
+
+Because the 1-argument `print` overloads return `__Builtin_T__PrintToken` and the 2-argument overloads accept `__Builtin_T__PrintToken` as their first parameter, multi-argument printing works via fold-call syntax `print!(...)`:
+
+```text
+print(42);
+print!("x = ", 42, ", ok = ", true, '\n');
+```
+
+User-defined `print` overloads (such as `Void print(MyStruct s)`) coexist with the built-in `print` overloads.
 
 
 ## generic functions

@@ -698,7 +698,7 @@ SizeAlign calc_type_size(
             TC_structdef* item = &nct->structs.array[type->info.type_id];
 
             // already calculated
-            if (item->layout.size != 0) {
+            if (item->layout.align != 0) {
                 return (SizeAlign) { item->layout.size, item->layout.align };
             }
 
@@ -729,7 +729,7 @@ SizeAlign calc_type_size(
 
             // const size_t this_in_progress_nth = in_progress_structs->len-1;
 
-            uint32_t* field_offsets = malloc(sizeof(uint32_t)*item->fields.len);
+            uint32_t* field_offsets = item->fields.len == 0 ? NULL : malloc(sizeof(uint32_t)*item->fields.len);
 
 
             uint32_t offset = 0;
@@ -958,6 +958,7 @@ TC_TypeTable close_type_table(
                 },
                 .from_generic = false,
                 .generic_cache_index = 0,
+                .is_builtin = false,
             });
         }
 

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/empty_generic_struct.klep:3:16: error: empty generic structs are forbidden
+  generic struct Boxed<T> {}
+                 ^^^^^

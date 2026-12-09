@@ -1,0 +1,88 @@
+
+
+export function w $main() {
+@block_0
+  %v1 =l alloc8 16
+  %v2 =l alloc8 16
+  %ma1_buf =l call $malloc(l 0)
+  storel %ma1_buf, %v1
+  %ma1_len_val =w copy 0
+  %ma1_len_ptr =l add %v1, 8
+  storew %ma1_len_val, %ma1_len_ptr
+  %ma1_cap_ptr =l add %v1, 12
+  storew %ma1_len_val, %ma1_cap_ptr
+  blit %v1, %v2, 16
+  %v3 =w copy 4
+  %v11 =l copy %v2
+  call $__klep_list_reserve_4(l %v11, w %v3)
+  %v5 =w copy 10
+  %v12 =l copy %v2
+  call $__klep_list_push_w_w_4(l %v12, w %v5)
+  %v13 =l copy %v2
+  %bi_2_ptr =l loadl %v13
+  %bi_2_len_ptr =l add %v13, 8
+  %bi_2_len =w loaduw %bi_2_len_ptr
+  %bi_2_new_len =w sub %bi_2_len, 1
+  storew %bi_2_new_len, %bi_2_len_ptr
+  %bi_2_idx_l =l extuw %bi_2_new_len
+  %bi_2_off =l mul %bi_2_idx_l, 4
+  %bi_2_el =l add %bi_2_ptr, %bi_2_off
+  %v7 =w loadsw %bi_2_el
+  %v8 =w copy %v7
+  %v14 =l copy %v2
+  %bi_3_len_ptr =l add %v14, 8
+  storew 0, %bi_3_len_ptr
+  %v10 =w copy %v8
+  ret %v10
+}
+
+function $__klep_list_reserve_4(l %list_ptr, w %min_cap) {
+@entry
+  %cap_ptr =l add %list_ptr, 12
+  %cap =w loaduw %cap_ptr
+  %need_grow =w cugtw %min_cap, %cap
+  jnz %need_grow, @grow, @done
+@grow
+  %ptr =l loadl %list_ptr
+  %min_l =l extuw %min_cap
+  %new_bytes =l mul %min_l, 4
+  %new_ptr =l call $realloc(l %ptr, l %new_bytes)
+  storel %new_ptr, %list_ptr
+  storew %min_cap, %cap_ptr
+  jmp @done
+@done
+  ret
+}
+
+function $__klep_list_push_w_w_4(l %list_ptr, w %val) {
+@entry
+  %ptr =l loadl %list_ptr
+  %len_ptr =l add %list_ptr, 8
+  %len =w loaduw %len_ptr
+  %cap_ptr =l add %list_ptr, 12
+  %cap =w loaduw %cap_ptr
+  %need_grow =w ceqw %len, %cap
+  jnz %need_grow, @grow, @store
+@grow
+  %dbl =w mul %cap, 2
+  %is_zero =w ceqw %cap, 0
+  %add4 =w mul %is_zero, 4
+  %new_cap =w add %dbl, %add4
+  %new_cap_l =l extuw %new_cap
+  %new_bytes =l mul %new_cap_l, 4
+  %new_ptr =l call $realloc(l %ptr, l %new_bytes)
+  storel %new_ptr, %list_ptr
+  storew %new_cap, %cap_ptr
+  jmp @store
+@store
+  %buf =l phi @entry %ptr, @grow %new_ptr
+  %len_l =l extuw %len
+  %off =l mul %len_l, 4
+  %el =l add %buf, %off
+  storew %val, %el
+  %new_len =w add %len, 1
+  storew %new_len, %len_ptr
+  ret
+}
+
+

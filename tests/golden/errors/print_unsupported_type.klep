@@ -1,0 +1,11 @@
+// TEST: error
+
+struct Custom {
+    Int32 x;
+}
+
+Int main() {
+    Custom c = new Custom { x = 1 };
+    print(c);
+    return 0;
+}

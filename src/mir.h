@@ -55,6 +55,7 @@ typedef enum {
     MIR_TY__BRANCH,
     MIR_TY__JUMP,
     MIR_TY__CALL,
+    MIR_TY__BUILTIN_CALL,
     MIR_TY__INDIRECT_CALL,
     MIR_TY__RETURN,
     MIR_TY__RETURN_VOID,
@@ -222,6 +223,15 @@ typedef struct {
             bool_LIST arg_is_bound;
             TC_typeid ret_type;
         } call;
+        struct {
+            MIR_temporal_id dest;
+            bool has_dest;
+            BuiltinKind kind;
+            MIR_temporal_id_LIST args;
+            TC_typeid_LIST arg_types;
+            bool_LIST arg_is_bound;
+            TC_typeid ret_type;
+        } builtin_call;
         struct {
             MIR_temporal_id dest;
             bool has_dest;

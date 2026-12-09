@@ -1,0 +1,7 @@
+// TEST: error
+
+Int main() {
+    List<Int32> xs = [];
+    xs.reserve("bad");
+    return 0;
+}

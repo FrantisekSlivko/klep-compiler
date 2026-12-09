@@ -234,6 +234,23 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             printf(")");
             break;
         }
+        case MIR_TY__BUILTIN_CALL: {
+            if (instr->info.builtin_call.has_dest) {
+                printf("%%%lu = ", instr->info.builtin_call.dest);
+            }
+            printf("BUILTIN_CALL #%d (", (int)instr->info.builtin_call.kind);
+            for (size_t i = 0; i < instr->info.builtin_call.args.len; i++) {
+                if (i < instr->info.builtin_call.arg_is_bound.len && instr->info.builtin_call.arg_is_bound.array[i]) {
+                    printf("bound ");
+                }
+                printf("%%%lu", instr->info.builtin_call.args.array[i]);
+                if (i + 1 != instr->info.builtin_call.args.len) {
+                    printf(", ");
+                }
+            }
+            printf(")");
+            break;
+        }
         case MIR_TY__INDIRECT_CALL: {
             if (instr->info.indirect_call.has_dest) {
                 printf("%%%lu = ", instr->info.indirect_call.dest);

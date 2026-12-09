@@ -1,0 +1,7 @@
+// TEST: error
+
+Int main() {
+    List<Int32> xs = [];
+    xs.push();
+    return 0;
+}

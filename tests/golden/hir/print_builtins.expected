@@ -1,0 +1,25 @@
+module 0 at '<GOLDEN_DIR>/hir/print_builtins.klep':
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: { 'b' %2, 'c' %4 }
+        %1 = CONST_INT 1
+        VAR_DECL $b %2 {Bool}
+        %2 = MOVE %1
+        %3 = CONST_INT 33
+        VAR_DECL $c %4 {Char}
+        %4 = MOVE %3
+        %5 = CONST_STRING "hi"
+        CALL <print> (%5)
+        %6 = CONST_INT 42
+        CALL <print> (%6)
+        CALL <print> (%2)
+        CALL <print> (%4)
+        %7 = CONST_INT 0
+        %8 = MOVE %7
+        DROP $c %4 'Char'
+        DROP $b %2 'Bool'
+        RETURN %8
+    ]
+  }

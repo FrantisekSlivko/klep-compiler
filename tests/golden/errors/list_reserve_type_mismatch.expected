@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/list_reserve_type_mismatch.klep:5:16: type error: expected type Uint32, but found String literal
+      xs.reserve("bad");
+                 ^^^^^

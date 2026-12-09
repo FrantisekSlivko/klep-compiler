@@ -98,6 +98,22 @@ Int main() {
     Slice<Int> l_slice = l;
     MutSlice<Int> l_mut_slice = l;
 
+    println("-------");
+
+    List<Int> int_list = [];
+    i = 0;
+    while i < 100 {
+        int_list.push(cast<Int>(i));
+        i += 1;
+    }
+    i = 0;
+    print("\n");
+    while int_list.len > 0 {
+        Int val = int_list.pop();
+        print!(val, "\r");
+    }
+    print("\n");
+
     println("DONE");
     return 0;
 }

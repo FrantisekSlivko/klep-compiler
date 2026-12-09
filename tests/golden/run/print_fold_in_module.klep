@@ -1,0 +1,10 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import deps::print_fold_helper::{log_pair};
+
+Int main() {
+    log_pair("a", 10);
+    log_pair("b", 20);
+    return 0;
+}

@@ -1,0 +1,11 @@
+// TEST: ssa
+
+Int main() {
+    Bool b = true;
+    Char c = '!';
+    print("hi");
+    print(42);
+    print(b);
+    print(c);
+    return 0;
+}

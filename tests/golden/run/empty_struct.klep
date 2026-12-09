@@ -1,0 +1,26 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Empty {}
+
+struct Wrapper {
+    Empty e;
+    Int32 x;
+}
+
+Empty id_empty(Empty e) {
+    return e;
+}
+
+Wrapper make_wrapper(Empty e, Int32 x) {
+    return new Wrapper { e = e, x = x };
+}
+
+Int main() {
+    Empty e1 = new Empty {};
+    Empty e2 = id_empty(e1);
+    Wrapper w = make_wrapper(e2, 42);
+    print(w.x);
+    print("\n");
+    return 0;
+}

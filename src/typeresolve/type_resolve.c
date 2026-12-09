@@ -185,6 +185,17 @@ static TC_typeid resolve_tc_type2_inner_env(
                     }
                 }
             }
+            if (type->info.named.path.len == 1) {
+                const Identifier name_id = type->info.named.path.array[0].identifier;
+                for (size_t n = 0; n < nct->structs.len; n++) {
+                    if (nct->structs.array[n].is_builtin && nct->structs.array[n].name.identifier == name_id) {
+                        return (TC_typeid) {
+                            .ty = TC_TY_Struct,
+                            .info.type_id = n
+                        };
+                    }
+                }
+            }
             ModulePathId out_m;
             Identifier out_i;
             if (!resolve_name_path(&type->info.named.path, current_module_id, modules, &out_m, &out_i)) {
@@ -485,7 +496,8 @@ static TC_typeid resolve_tc_type2_inner_env(
                                 NULL
                             },
                             true,
-                            nct->materialized_generics.len
+                            nct->materialized_generics.len,
+                            false
                         };
 
                         const size_t nth = nct->structs.len;

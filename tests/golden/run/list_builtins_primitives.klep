@@ -1,0 +1,46 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int main() {
+    List<Int32> xs = [];
+    if xs.len != 0 { return 1; }
+
+    // Push 10 elements from empty (0 -> 4 -> 8 -> 16)
+    Int32 i = 0;
+    while i < 10 {
+        xs.push(i * 10);
+        i += 1;
+    }
+    if xs.len != 10 { return 2; }
+    if xs[0] != 0 { return 3; }
+    if xs[9] != 90 { return 4; }
+
+    // Free-call syntax
+    push(xs, 100);
+    if xs.len != 11 { return 5; }
+    if xs[10] != 100 { return 6; }
+
+    // Pop with return value and discarded return value
+    Int32 last = xs.pop();
+    if last != 100 { return 7; }
+    if xs.len != 10 { return 8; }
+
+    xs.pop();
+    if xs.len != 9 { return 9; }
+
+    // Reserve and push more
+    xs.reserve(32);
+    if xs.len != 9 { return 10; }
+    xs.push(999);
+    if xs.len != 10 { return 11; }
+    if xs[9] != 999 { return 12; }
+
+    // Clear and reuse
+    xs.clear();
+    if xs.len != 0 { return 13; }
+    xs.push(42);
+    if xs.len != 1 { return 14; }
+    if xs[0] != 42 { return 15; }
+
+    return 0;
+}

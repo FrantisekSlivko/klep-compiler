@@ -1,0 +1,32 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Counter {
+    Int32 val;
+}
+
+Void push(MutRef<Counter> c, Int32 delta) {
+    c.val += delta;
+}
+
+Void clear(MutRef<List<Int32>> xs) {
+    // User concrete overload takes precedence over generic built-in clear<T>
+    xs.push(777);
+}
+
+Int main() {
+    Counter c = new Counter { val = 10 };
+    c.push(5);
+    if c.val != 15 { return 1; }
+
+    List<Int32> xs = [];
+    xs.push(1);
+    xs.push(2);
+    if xs.len != 2 { return 2; }
+
+    xs.clear();
+    if xs.len != 3 { return 3; }
+    if xs[2] != 777 { return 4; }
+
+    return 0;
+}

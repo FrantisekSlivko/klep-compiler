@@ -1,0 +1,19 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import deps::builtins_helper::{append_and_print, pop_last};
+
+Int main() {
+    List<Int32> xs = [];
+    append_and_print(xs, 10);
+    append_and_print(xs, 20);
+    if xs.len != 2 { return 1; }
+
+    Int32 last = pop_last(xs);
+    if last != 20 { return 2; }
+    if xs.len != 1 { return 3; }
+
+    xs.clear();
+    if xs.len != 0 { return 4; }
+    return 0;
+}

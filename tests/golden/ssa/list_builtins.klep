@@ -1,0 +1,10 @@
+// TEST: ssa
+
+Int main() {
+    List<Int32> xs = [];
+    xs.reserve(4);
+    xs.push(10);
+    Int32 v = xs.pop();
+    xs.clear();
+    return v;
+}
