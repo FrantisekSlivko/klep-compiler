@@ -14,5 +14,6 @@ TC_typeid* TC_typeid_new_copy(const TC_typeid* restrict src);
 
 bool tc_type_is_copy(const TC_typeid* t, const TC_TypeTable* nct);
 bool tc_type_needs_drop(const TC_typeid* t, const TC_TypeTable* nct);
+bool tc_type_contains_borrow(const TC_typeid* t, const TC_TypeTable* nct);
 
 #endif //KLEPCOMPILER_TYPE_UTILS_H

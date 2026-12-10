@@ -137,13 +137,13 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
         %1 = CONST_INT 4
         %2 = MAKE_ENUM #0::variant#1 ( %1 )
         %3 = ALLOC_STACK
-        STORE_INIT INTO %3 VALUE %2 (STACK)
+        STORE_INIT INTO %3 VALUE %2 (STACK) (COPY)
         DROP %2
         %4 = CONST_INT 10
         %5 = CONST_INT 20
         %6 = MAKE_ENUM #0::variant#2 ( %4, %5 )
         %7 = ALLOC_STACK
-        STORE_INIT INTO %7 VALUE %6 (STACK)
+        STORE_INIT INTO %7 VALUE %6 (STACK) (COPY)
         DROP %6
         %13 = REF_OF<Ref> %3
         %8 = CALL <eval_op> (%13)

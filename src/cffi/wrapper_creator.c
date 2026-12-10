@@ -230,6 +230,9 @@ MIR_func create_wrap_cffi_fn(
         .temporals = temporals,
         .args = args,
         .has_ret = has_ret,
-        .ret_type = ret_tc_type
+        .ret_type = ret_tc_type,
+        .module_id = current_module_id,
+        .source_info = source_info,
+        .is_cffi_wrapper = true
     };
 }

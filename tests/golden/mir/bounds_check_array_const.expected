@@ -18,7 +18,7 @@ module 0 at '<GOLDEN_DIR>/mir/bounds_check_array_const.klep':
         %3 = CONST_INT 30
         %4 = MAKE_ARRAY [%1, %2, %3]
         %5 = ALLOC_STACK
-        STORE_INIT INTO %5 VALUE %4 (STACK)
+        STORE_INIT INTO %5 VALUE %4 (STACK) (COPY)
         DROP %4
         %6 = CONST_INT 1
         %7 = CALC_PTR[INDEX#0] %5 + 0 + %6 * 4
@@ -49,7 +49,7 @@ module 0 at '<GOLDEN_DIR>/mir/bounds_check_array_const.klep':
         %4 = CONST_INT 30
         %5 = MAKE_ARRAY [%2, %3, %4]
         %6 = ALLOC_STACK
-        STORE_INIT INTO %6 VALUE %5 (STACK)
+        STORE_INIT INTO %6 VALUE %5 (STACK) (COPY)
         DROP %5
         %9 = CONST_INT 3
         BOUNDS_CHECK len=%9, index=%1, loc="<GOLDEN_DIR>/mir/bounds_check_array_const.klep:10:12"

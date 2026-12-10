@@ -38,7 +38,7 @@ module 0 at '<GOLDEN_DIR>/mir/match_early_return_drops.klep':
         %4 = CONST_INT 3
         %5 = MAKE_ARRAY [%2, %3, %4] (HEAP)
         %6 = ALLOC_STACK
-        STORE_INIT INTO %6 VALUE %5 (STACK)
+        STORE_INIT INTO %6 VALUE %5 (STACK) (MOVE)
         DROP %5
         %7 = CONST_INT 0
         %8 = CMP_EQ %1, %7

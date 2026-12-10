@@ -8,6 +8,10 @@ typedef struct {
     TC_typeid type;
     bool is_addressable; // True if it needs a stack slot (e.g., its address is taken)
     SizeAlign sz;
+    bool is_mut;
+    bool is_user_var;
+    SV var_name;
+    TokenSpan decl_span;
 } MIR_temporal;
 
 init_prefixed_full_list_type(MIR_temporal)
@@ -138,6 +142,7 @@ typedef struct {
             MIR_temporal_id ptr;
             MIR_temporal_id val;
             bool is_val_stack;
+            bool is_move;
             TC_typeid val_type;
         } store;
         struct {
@@ -295,6 +300,8 @@ typedef struct {
     bool has_ret;
     TC_typeid ret_type;
     ModulePathId module_id;
+    const SourceInfo* source_info;
+    bool is_cffi_wrapper;
 } MIR_func;
 
 init_prefixed_full_list_type(MIR_func)

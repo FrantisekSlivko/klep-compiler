@@ -61,17 +61,19 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__STORE_INIT: {
-            printf("STORE_INIT INTO %%%lu VALUE %%%lu%s",
+            printf("STORE_INIT INTO %%%lu VALUE %%%lu%s%s",
                 instr->info.store.ptr,
                 instr->info.store.val,
-                instr->info.store.is_val_stack ? " (STACK)" : "");
+                instr->info.store.is_val_stack ? " (STACK)" : "",
+                instr->info.store.is_move ? " (MOVE)" : " (COPY)");
             break;
         }
         case MIR_TY__STORE_ASSIGN: {
-            printf("STORE_ASSIGN INTO %%%lu VALUE %%%lu%s",
+            printf("STORE_ASSIGN INTO %%%lu VALUE %%%lu%s%s",
                 instr->info.store.ptr,
                 instr->info.store.val,
-                instr->info.store.is_val_stack ? " (STACK)" : "");
+                instr->info.store.is_val_stack ? " (STACK)" : "",
+                instr->info.store.is_move ? " (MOVE)" : " (COPY)");
             break;
         }
         case MIR_TY__READ_PTR_COPY: {

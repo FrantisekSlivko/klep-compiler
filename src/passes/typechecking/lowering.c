@@ -381,6 +381,15 @@ MIR_func lowering_and_emission_pass_over_fn(
     size_t has_stack_slot_cap = highest_temporal > 0 ? highest_temporal : 16;
     bool* has_stack_slot = calloc(has_stack_slot_cap, sizeof(bool));
 
+    typedef struct {
+        bool is_user_var;
+        bool is_mut;
+        SV var_name;
+        TokenSpan decl_span;
+    } MIR_temporal_meta;
+    size_t temporal_meta_cap = highest_temporal > 0 ? highest_temporal : 16;
+    MIR_temporal_meta* temporal_meta = calloc(temporal_meta_cap, sizeof(MIR_temporal_meta));
+
     MIR_block_LIST mir_blocks = MIR_block_LIST_new_with_capacity(fn.blocks.len);
     MIR_temporal_LIST mir_temporals = MIR_temporal_LIST_new_with_capacity(highest_temporal);
 
@@ -453,6 +462,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .ptr = instr.info.assign.old.val,
                                 .val = coerced_val.val,
                                 .is_val_stack =is_type_on_stack(&expected_ty, nct, target_info),  //coerced_val.val != instr.info.assign.new.val,
+                                .is_move = !tc_type_is_copy(&expected_ty, nct),
                                 .val_type = TC_typeid_deep_copy(&expected_ty)
                             }
                         });
@@ -517,6 +527,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .ptr = instr.info.assign.old.val,
                                 .val = coerced_val.val,
                                 .is_val_stack = true,
+                                .is_move = !tc_type_is_copy(&expected_ty, nct),
                                 .val_type = TC_typeid_deep_copy(&expected_ty)
                             }
                         });
@@ -795,6 +806,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .ptr = instr.info.move.dest.val,
                                 .val = out.val,
                                 .is_val_stack = val_on_stack,
+                                .is_move = !tc_type_is_copy(&dest_t, nct),
                                 .val_type = TC_typeid_deep_copy(&dest_t)
                             }
                         });
@@ -866,6 +878,29 @@ MIR_func lowering_and_emission_pass_over_fn(
                 }
                 case IR_INST_TY__VAR_DECL: {
                     temporals_map->array[instr.info.var_decl.dest.val].is_addressable = true;
+                    {
+                        const uint64_t decl_temp = instr.info.var_decl.dest.val;
+                        if (decl_temp >= temporal_meta_cap) {
+                            const size_t new_cap = decl_temp + 16;
+                            temporal_meta = realloc(temporal_meta, new_cap * sizeof(MIR_temporal_meta));
+                            memset(temporal_meta + temporal_meta_cap, 0, (new_cap - temporal_meta_cap) * sizeof(MIR_temporal_meta));
+                            temporal_meta_cap = new_cap;
+                        }
+                        TokenSpan decl_span = instr.info.var_decl.var_name.span;
+                        if (instr.error_info_index < fn.error_info_list.len &&
+                            fn.error_info_list.array[instr.error_info_index].kind == IR_IEI_variable_declaration) {
+                            const TokenSpan err_name_span = fn.error_info_list.array[instr.error_info_index].info.variable_declaration.name;
+                            if (err_name_span.sv.start != NULL) {
+                                decl_span = err_name_span;
+                            }
+                        }
+                        temporal_meta[decl_temp] = (MIR_temporal_meta){
+                            .is_user_var = true,
+                            .is_mut = true,
+                            .var_name = instr.info.var_decl.var_name.span.sv,
+                            .decl_span = decl_span,
+                        };
+                    }
                     const TC_typeid t = temporals_map->array[instr.info.var_decl.dest.val].type;
                     const TC_typeid original_t = resolve_tc_type(instr.info.var_decl.type, nct, target_info,
                                                                  source_info, identifier_map, current_module_id, modules);
@@ -942,6 +977,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = instr.info.var_decl.dest.val,
                                     .val = incoming_val,
                                     .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&t, nct),
                                     .val_type = TC_typeid_deep_copy(&t)
                                 }
                             });
@@ -1008,6 +1044,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             .ptr = instr.info.store_ptr.ptr.val,
                             .val = coerced_val.val,
                             .is_val_stack = is_type_on_stack(&expected_ty, nct, target_info), // coerced_val.val != instr.info.store_ptr.value.val,
+                            .is_move = !tc_type_is_copy(&expected_ty, nct),
                             .val_type = TC_typeid_deep_copy(&expected_ty)
                         }
                     });
@@ -1270,6 +1307,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = dest,
                                     .val = raw_ptr_temp,
                                     .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&char_ptr_ty, nct),
                                     .val_type = char_ptr_ty
                                 }
                             });
@@ -1297,6 +1335,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = len_ptr_temp,
                                     .val = len_val,
                                     .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&u32_ty, nct),
                                     .val_type = u32_ty
                                 }
                             });
@@ -1329,6 +1368,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = dest,
                                     .val = raw_ptr_temp,
                                     .is_val_stack = true,
+                                    .is_move = !tc_type_is_copy(&dest_t, nct),
                                     .val_type = TC_typeid_deep_copy(&dest_t)
                                 }
                             });
@@ -1387,6 +1427,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = heap_ptr_temp,
                                     .val = raw_ptr_temp,
                                     .is_val_stack = true,
+                                    .is_move = !tc_type_is_copy(&arr_ty, nct),
                                     .val_type = arr_ty
                                 }
                             });
@@ -1405,6 +1446,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = dest,
                                     .val = heap_ptr_temp,
                                     .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&char_ptr_ty, nct),
                                     .val_type = char_ptr_ty
                                 }
                             });
@@ -1431,6 +1473,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = len_ptr_temp,
                                     .val = len_val,
                                     .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&u32_ty, nct),
                                     .val_type = u32_ty
                                 }
                             });
@@ -1457,6 +1500,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = cap_ptr_temp,
                                     .val = len_val,
                                     .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&u32_ty, nct),
                                     .val_type = u32_ty
                                 }
                             });
@@ -1729,6 +1773,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .ptr = instr.info.math_cmp_boolean_op.dest.val,
                                     .val = out_temporal,
                                     .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&res.t, nct),
                                     .val_type = TC_typeid_deep_copy(&res.t)
                                 }
                             });
@@ -3773,6 +3818,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             .ptr = heap_ptr_temp,
                             .val = out.val,
                             .is_val_stack = is_type_on_stack(&inner_t, nct, target_info),
+                            .is_move = !tc_type_is_copy(&inner_t, nct),
                             .val_type = TC_typeid_deep_copy(&inner_t)
                         }
                     });
@@ -3784,6 +3830,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 .ptr = instr.info.make_box.dest.val,
                                 .val = heap_ptr_temp,
                                 .is_val_stack = false,
+                                .is_move = !tc_type_is_copy(&dest_t, nct),
                                 .val_type = TC_typeid_deep_copy(&dest_t)
                             }
                         });
@@ -3811,6 +3858,7 @@ MIR_func lowering_and_emission_pass_over_fn(
     }
 
     for (size_t t = 0; t < highest_temporal; t++) {
+        const MIR_temporal_meta meta = (t < temporal_meta_cap) ? temporal_meta[t] : (MIR_temporal_meta){0};
         if (t < temporals_map->len && temporals_map->array[t].known_temporal) {
             const TC_Entry* e = &temporals_map->array[t];
             const SizeAlign sa = (e->type.ty == TC_TY_Void || e->type.ty == TC_TY_External_Type)
@@ -3820,12 +3868,20 @@ MIR_func lowering_and_emission_pass_over_fn(
                 .type = TC_typeid_deep_copy(&e->type),
                 .is_addressable = e->is_addressable,
                 .sz = sa,
+                .is_mut = meta.is_mut,
+                .is_user_var = meta.is_user_var,
+                .var_name = meta.var_name,
+                .decl_span = meta.decl_span,
             });
         } else {
             MIR_temporal_LIST_push(&mir_temporals, (MIR_temporal){
                 .type = (TC_typeid){.ty = TC_TY_Void},
                 .is_addressable = false,
                 .sz = (SizeAlign){0, 0},
+                .is_mut = false,
+                .is_user_var = false,
+                .var_name = (SV){0},
+                .decl_span = (TokenSpan){0},
             });
         }
     }
@@ -3847,6 +3903,7 @@ MIR_func lowering_and_emission_pass_over_fn(
     }
 
     free(has_stack_slot);
+    free(temporal_meta);
     IR_temporal_LIST_free(&promoted_temps);
 
     return (MIR_func){
@@ -3859,7 +3916,9 @@ MIR_func lowering_and_emission_pass_over_fn(
         .temporals = mir_temporals,
         .has_ret = fn.fn_ret_t.tt_ty != IR_TY_Void,
         .ret_type = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map, current_module_id, modules),
-        .module_id = current_module_id
+        .module_id = current_module_id,
+        .source_info = source_info,
+        .is_cffi_wrapper = false
     };
 }
 
