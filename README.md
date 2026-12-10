@@ -95,7 +95,6 @@ Implemented and tested:
 
 ## Roadmap
 
-- Complete QBE backend coverage
 - RAII verification pass
 - Additional built-in collection functionality
 - Create a standard library
