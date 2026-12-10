@@ -61,6 +61,7 @@ typedef enum {
     MIR_TY__RETURN_VOID,
     MIR_TY__DROP,
     MIR_TY__PHI,
+    MIR_TY__BOUNDS_CHECK,
 } MIR_instr_ty;
 
 
@@ -266,6 +267,11 @@ typedef struct {
             bool use_size_temp;
             MIR_temporal_id size;
         } alloc_heap;
+        struct {
+            MIR_temporal_id len;
+            MIR_temporal_id index;
+            SV loc;
+        } bounds_check;
     } info;
 } MIR_instr;
 

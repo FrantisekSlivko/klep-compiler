@@ -192,12 +192,14 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     // Parser main_p = initial_parsing(source_info, &global_compiler_state);
 
     CompilationModule_LIST modules = CompilationModule_LIST_new();
+    char* canonical_cwd_cstr = path_canonicalize(".");
+    const SV canonical_cwd = canonical_cwd_cstr != NULL ? SV_from_str(canonical_cwd_cstr) : (SV){0};
     // 1. Add the main input file's canonicalized path to path_map (id = 0)
     const SV main_canon_path = canonicalize_path_or_die(compiler_args->raw_input_filename);
     const ModulePathId main_id = register_module_path(path_map, &modules, main_canon_path);
     modules.array[main_id].source_info = (SourceInfo) {
         .source = source_info.source,
-        .source_filename = main_canon_path,
+        .source_filename = path_relative_to_base(main_canon_path, canonical_cwd),
         .module_path_id = main_id
     };
     modules.array[main_id].source_loaded = true;
@@ -220,7 +222,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             const SV file_source = load_file_contents(canon_path.start);
             modules.array[unparsed_idx].source_info = (SourceInfo) {
                 .source = file_source,
-                .source_filename = canon_path,
+                .source_filename = path_relative_to_base(canon_path, canonical_cwd),
                 .module_path_id = modules.array[unparsed_idx].id
             };
             modules.array[unparsed_idx].source_loaded = true;
@@ -514,8 +516,11 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
 
     if (!backend_close(qbe_in, compiler_args)) {
+        free(canonical_cwd_cstr);
         exit(1);
     }
+
+    free(canonical_cwd_cstr);
 
     // printf("DONE\n");
 

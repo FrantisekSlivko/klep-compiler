@@ -1,0 +1,83 @@
+module 0 at '<GOLDEN_DIR>/mir/bounds_check_array_const.klep':
+  function 'static_in_bounds' (FN__M0_O0__static_in_bounds) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Array<Int32, 3> (addr=0, size=12, align=4)
+      %5: Array<Int32, 3> (addr=1, size=12, align=4)
+      %6: Uint32 (addr=0, size=4, align=4)
+      %7: MutRef<Int32> (addr=0, size=8, align=8)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Int32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %1 = CONST_INT 10
+        %2 = CONST_INT 20
+        %3 = CONST_INT 30
+        %4 = MAKE_ARRAY [%1, %2, %3]
+        %5 = ALLOC_STACK
+        STORE_INIT INTO %5 VALUE %4 (STACK)
+        DROP %4
+        %6 = CONST_INT 1
+        %7 = CALC_PTR[INDEX#0] %5 + 0 + %6 * 4
+        %9 = READ_PTR_COPY %7 (offset=0, size=4)
+        %8 = COPY %9
+        DROP %5
+        RETURN %8
+  }
+  function 'dynamic_index' (FN__M0_O0__dynamic_index) {
+    args: [
+      Uint32 %1
+    ]
+    temporals: [
+      %1: Uint32 (addr=1, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Array<Int32, 3> (addr=0, size=12, align=4)
+      %6: Array<Int32, 3> (addr=1, size=12, align=4)
+      %7: MutRef<Int32> (addr=0, size=8, align=8)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Uint32 (addr=0, size=4, align=4)
+      %10: Int32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %2 = CONST_INT 10
+        %3 = CONST_INT 20
+        %4 = CONST_INT 30
+        %5 = MAKE_ARRAY [%2, %3, %4]
+        %6 = ALLOC_STACK
+        STORE_INIT INTO %6 VALUE %5 (STACK)
+        DROP %5
+        %9 = CONST_INT 3
+        BOUNDS_CHECK len=%9, index=%1, loc="<GOLDEN_DIR>/mir/bounds_check_array_const.klep:10:12"
+        %7 = CALC_PTR[INDEX#0] %6 + 0 + %1 * 4
+        %10 = READ_PTR_COPY %7 (offset=0, size=4)
+        %8 = COPY %10
+        DROP %6
+        DROP %1 (inside)
+        RETURN %8
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: Uint32 (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        %1 = CALL <static_in_bounds> ()
+        %2 = CONST_INT 1
+        %6 = CAST(%2) IMPLICIT
+        %3 = CALL <dynamic_index> (%6)
+        %4 = ADD %1, %3
+        %5 = COPY %4
+        DROP %3 (inside)
+        DROP %1 (inside)
+        RETURN %5
+  }

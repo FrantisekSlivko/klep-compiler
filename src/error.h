@@ -14,4 +14,6 @@ void hint_on_code(const SV* source, const SV* restrict source_filename, const SV
 
 void warn_on_code(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message);
 
+SV format_source_location(const SV* source, const SV* restrict source_filename, const SV* token);
+
 #endif //KLEPCOMPILER_ERROR_H

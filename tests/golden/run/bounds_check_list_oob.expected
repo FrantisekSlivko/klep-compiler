@@ -1,0 +1,2 @@
+
+<GOLDEN_DIR>/run/bounds_check_list_oob.klep:6:12: runtime error: bounds check failed len=0, index=0

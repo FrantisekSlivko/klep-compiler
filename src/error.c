@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "utils/color.h"
 
@@ -181,4 +182,17 @@ void warn_on_code(const SV* source, const SV* restrict source_filename, const SV
 
     const SV line = SV_from_str_len(source->start + tl.line_start, tl.line_len);
     print_diagnostic(source_filename, tl.line_num+1, tl.inline_start+1, C_YELLOW, "warn", message, &line, tl.inline_start, token->len);
+}
+
+SV format_source_location(const SV* source, const SV* restrict source_filename, const SV* token) {
+    const TokenLocation tl = locate_token(source, token);
+    const size_t line = tl.line_num + 1;
+    const size_t col = tl.inline_start + 1;
+    const int needed = snprintf(NULL, 0, SV_format ":%zu:%zu", SV_p_args(source_filename), line, col);
+    if (needed < 0) {
+        return (SV){ .start = "", .len = 0 };
+    }
+    char* buf = malloc((size_t)needed + 1);
+    snprintf(buf, (size_t)needed + 1, SV_format ":%zu:%zu", SV_p_args(source_filename), line, col);
+    return SV_from_str_len(buf, (size_t)needed);
 }

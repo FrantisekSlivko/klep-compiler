@@ -366,6 +366,19 @@ and could find issues with ownership and types, for example using function `add`
 
 note: indexing accepts only Uint32 as index
 
+### runtime bounds check
+
+Indexing into `Array<T, const N>`, `List<T>`, `Slice<T>`, and `MutSlice<T>` is bounds-checked at runtime (`index < len` using unsigned 32-bit comparison).
+
+If an index is out of bounds (`index >= len`), the program prints an error message starting on a new line and terminates with exit code `1`:
+
+```text
+
+<file>:<line>:<col>: runtime error: bounds check failed len=<len>, index=<index>
+```
+
+The leading newline ensures the runtime error is separated from any partial output that may have been printed before the failed index access.
+
 
 ## statements
 

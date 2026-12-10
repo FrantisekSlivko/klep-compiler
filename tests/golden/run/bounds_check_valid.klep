@@ -1,0 +1,33 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int read_slice(Slice<Int> s, Uint idx) {
+    return s[idx];
+}
+
+Void write_mut_slice(MutSlice<Int> s, Uint idx, Int val) {
+    s[idx] = val;
+}
+
+Int read_array(Array<Int, 3> a, Uint idx) {
+    return a[idx];
+}
+
+Int main() {
+    Array<Int, 3> arr = [10, 20, 30];
+    print(arr[1]);
+    Uint idx = 2;
+    print(read_array(arr, idx));
+
+    List<Int> xs = [100, 200];
+    print(read_slice(xs, 0));
+    write_mut_slice(xs, 1, 250);
+    print(xs[1]);
+
+    Array<Array<Int, 2>, 2> matrix = [[1, 2], [3, 4]];
+    Uint row = 1;
+    Uint col = 0;
+    print(matrix[row][col]);
+
+    return 0;
+}

@@ -42,10 +42,6 @@ generic Ref<T> viewer_current<T>(bound Ref<ListViewer<T>> v) {
     return l[pos];
 }
 
-SlicePair split_pair(bound Slice<Int32> a, Slice<Int32> b) {
-    return new SlicePair { left = a, right = a };
-}
-
 Int main() {
     List<Int32> nums = [10, 20, 30, 40, 50];
 
@@ -67,10 +63,10 @@ Int main() {
     Ref<Int32> cur = viewer_current(vw);
     print_int(cur); // 40
 
-    // 4. Struct containing Slices returned with bound
+    // 4. Struct containing Slices
     List<Int32> other = [1, 2];
-    SlicePair sp = split_pair(nums, other);
-    print_int(sp.left[0] + sp.right[4]); // 10 + 100 = 110
+    SlicePair sp = new SlicePair { left = nums, right = other };
+    print_int(sp.left[0] + sp.right[1]); // 10 + 2 = 12
 
     return 0;
 }

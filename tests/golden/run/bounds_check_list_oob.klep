@@ -1,0 +1,7 @@
+// TEST: run
+// EXPECT_EXIT: 1
+
+Int main() {
+    List<Int> xs = [];
+    return xs[0];
+}

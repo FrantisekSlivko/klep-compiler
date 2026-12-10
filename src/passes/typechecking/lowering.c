@@ -2203,7 +2203,6 @@ MIR_func lowering_and_emission_pass_over_fn(
                     };
                     const SV list_ty_sv = format_TC_typeid(&list.type, identifier_map, nct);
                     // 2. Extract the inner element type
-                    // TODO: assert array/list size check
                     TC_typeid* element_ty;
                     switch (list.type.ty) {
                         case TC_TY_Void: INTERNAL_ERROR()
@@ -2259,6 +2258,90 @@ MIR_func lowering_and_emission_pass_over_fn(
                         target_info,
                         &mir_instrs
                     );
+                    // 3b. Emit MIR_TY__BOUNDS_CHECK before pointer arithmetic unless statically proven in-bounds
+                    if (list.type.ty == TC_TY_Array) {
+                        bool skip_bounds_check = false;
+                        if (temporals_map->array[index_temp.val].is_value_known &&
+                            temporals_map_values.array[index_temp.val].kind == TC_VK_Int) {
+                            const int64_t idx_val = temporals_map_values.array[index_temp.val].Int;
+                            if (idx_val >= 0 && (uint64_t)idx_val < (uint64_t)list.type.info.t_array.array_size) {
+                                skip_bounds_check = true;
+                            }
+                        }
+                        if (!skip_bounds_check) {
+                            const uint64_t len_temp = highest_temporal++;
+                            if (temporals_map->cap < len_temp + 1) {
+                                TC_Entry_LIST_inflate(temporals_map, len_temp + 5);
+                            }
+                            while (temporals_map->len <= len_temp) {
+                                TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+                            }
+                            temporals_map->array[len_temp] = (TC_Entry){
+                                .known_temporal = true,
+                                .type = TC_typeid_deep_copy(&uint32_ty),
+                                .is_value_known = false,
+                                .is_addressable = false,
+                            };
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__CONST_INT,
+                                .info.const_int = {
+                                    .dest = len_temp,
+                                    .val = (int64_t)list.type.info.t_array.array_size,
+                                    .type = TC_typeid_deep_copy(&uint32_ty),
+                                }
+                            });
+                            const SV loc = format_source_location(
+                                &source_info->source,
+                                &source_info->source_filename,
+                                &fn.error_info_list.array[instr.error_info_index].info.index_array.whole.sv
+                            );
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__BOUNDS_CHECK,
+                                .info.bounds_check = {
+                                    .len = len_temp,
+                                    .index = index_temp.val,
+                                    .loc = loc,
+                                }
+                            });
+                        }
+                    } else {
+                        const uint64_t len_temp = highest_temporal++;
+                        if (temporals_map->cap < len_temp + 1) {
+                            TC_Entry_LIST_inflate(temporals_map, len_temp + 5);
+                        }
+                        while (temporals_map->len <= len_temp) {
+                            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+                        }
+                        temporals_map->array[len_temp] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = TC_typeid_deep_copy(&uint32_ty),
+                            .is_value_known = false,
+                            .is_addressable = false,
+                        };
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__READ_PTR_COPY,
+                            .info.read_ptr = {
+                                .dest = len_temp,
+                                .ptr = list.temporal.val,
+                                .offset = target_info->ptr_size,
+                                .read_size = 4,
+                                .value_type = TC_typeid_deep_copy(&uint32_ty),
+                            }
+                        });
+                        const SV loc = format_source_location(
+                            &source_info->source,
+                            &source_info->source_filename,
+                            &fn.error_info_list.array[instr.error_info_index].info.index_array.whole.sv
+                        );
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__BOUNDS_CHECK,
+                            .info.bounds_check = {
+                                .len = len_temp,
+                                .index = index_temp.val,
+                                .loc = loc,
+                            }
+                        });
+                    }
                     // 4. Wrap element type in Ref<T> / MutRef<T> and register destination temporal
                     const TC_typeid ref_ty = (TC_typeid){
                         .ty = is_mut ? TC_TY_MutRef : TC_TY_Ref,

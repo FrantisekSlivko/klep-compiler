@@ -1,0 +1,12 @@
+// TEST: run
+// EXPECT_EXIT: 1
+
+Int read_array(Array<Int, 3> a, Uint idx) {
+    return a[idx];
+}
+
+Int main() {
+    Array<Int, 3> arr = [10, 20, 30];
+    Uint idx = 3;
+    return read_array(arr, idx);
+}

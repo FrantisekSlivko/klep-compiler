@@ -112,6 +112,7 @@ Int main() {
         Int val = int_list.pop();
         print!(val, "\r");
     }
+    i = int_list[100];
     print("\n");
 
     Uint ci = 3;

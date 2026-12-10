@@ -1,0 +1,12 @@
+// TEST: run
+// EXPECT_EXIT: 1
+
+Int read_slice(Slice<Int> s, Uint idx) {
+    return s[idx];
+}
+
+Int main() {
+    List<Int> xs = [1, 2];
+    Uint idx = 2;
+    return read_slice(xs, idx);
+}

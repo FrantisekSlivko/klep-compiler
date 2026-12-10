@@ -1,5 +1,9 @@
 #include "path_canonicalization.h"
 
+#ifdef _WIN32
+#include <ctype.h>
+#endif
+
 
 
 
@@ -89,3 +93,52 @@ char* path_canonicalize(const char* path) {
 }
 
 #endif
+
+static bool path_is_sep(const char c) {
+    return c == '/' || c == '\\';
+}
+
+static bool path_prefix_matches(const char* path, const char* base, const size_t len) {
+#ifdef _WIN32
+    for (size_t i = 0; i < len; i++) {
+        const char a = path[i];
+        const char b = base[i];
+        if (path_is_sep(a) && path_is_sep(b)) {
+            continue;
+        }
+        if (tolower((unsigned char)a) != tolower((unsigned char)b)) {
+            return false;
+        }
+    }
+    return true;
+#else
+    return memcmp(path, base, len) == 0;
+#endif
+}
+
+SV path_relative_to_base(const SV canonical_path, const SV canonical_base_dir) {
+    if (canonical_base_dir.len == 0 || canonical_path.len <= canonical_base_dir.len) {
+        return canonical_path;
+    }
+
+    if (!path_prefix_matches(canonical_path.start, canonical_base_dir.start, canonical_base_dir.len)) {
+        return canonical_path;
+    }
+
+    if (path_is_sep(canonical_base_dir.start[canonical_base_dir.len - 1])) {
+        return SV_from_str_len(
+            canonical_path.start + canonical_base_dir.len,
+            canonical_path.len - canonical_base_dir.len
+        );
+    }
+
+    if (!path_is_sep(canonical_path.start[canonical_base_dir.len]) ||
+        canonical_path.len <= canonical_base_dir.len + 1) {
+        return canonical_path;
+    }
+
+    return SV_from_str_len(
+        canonical_path.start + canonical_base_dir.len + 1,
+        canonical_path.len - canonical_base_dir.len - 1
+    );
+}
