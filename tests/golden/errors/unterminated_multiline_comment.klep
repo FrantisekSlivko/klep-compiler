@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    /* unterminated comment
+    return 0;
+}

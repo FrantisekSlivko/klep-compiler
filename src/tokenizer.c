@@ -1,6 +1,9 @@
 #include "tokenizer.h"
 
 #include <stdbool.h>
+#include <stdlib.h>
+
+#include "error.h"
 
 
 bool is_operator(const char c) {
@@ -59,7 +62,8 @@ static inline bool p_is_digit(const char c) {
 }
 
 /// tokenization function
-SVList p_tokenize(const SV text) {
+SVList p_tokenize(const SourceInfo source_info) {
+    const SV text = source_info.source;
     SVList ot = SVList_new();
     size_t i = 0;
     while (i < text.len) {
@@ -74,6 +78,28 @@ SVList p_tokenize(const SV text) {
         // comment
         if (c == '/' && i + 1 < text.len && text.start[i + 1] == '/') {
             while (i < text.len && text.start[i] != '\n') i++;
+            continue;
+        }
+
+        // multiline comment
+        if (c == '/' && i + 1 < text.len && text.start[i + 1] == '*') {
+            const size_t open_start = i;
+            i += 2;
+            bool closed = false;
+            while (i + 1 < text.len) {
+                if (text.start[i] == '*' && text.start[i + 1] == '/') {
+                    i += 2;
+                    closed = true;
+                    break;
+                }
+                i++;
+            }
+            if (!closed) {
+                const SV open_tok = SV_lrslice_from_SV(&text, open_start, 2);
+                const SV msg = SV_from_str("unterminated multiline comment");
+                syntax_error(&source_info.source, &source_info.source_filename, &open_tok, &msg);
+                exit(1);
+            }
             continue;
         }
 

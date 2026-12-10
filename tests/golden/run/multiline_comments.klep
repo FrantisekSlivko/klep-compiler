@@ -1,0 +1,27 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+/*
+   Top-level multiline comment
+   spanning multiple lines
+*/
+Int/*inline*/helper(Int/**/a, /* /* non-nested */ Int b) {
+    /*
+       // single-line comment inside multiline comment
+       Int ignored = 999;
+    */
+    return a + b;
+}
+
+Int main() {
+    Int/*comment*/x = 10;
+    Int y = /* inline before expr */ 32;
+    Slice<Char> s = "/* not a comment */";
+
+    print(helper(x, y));
+    print('\n');
+    print(s);
+    print('\n');
+
+    return 0;
+}

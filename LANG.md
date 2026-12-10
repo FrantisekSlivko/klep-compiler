@@ -1,5 +1,24 @@
 # Language
 
+## comments
+
+Klep supports C-style single-line and multiline comments:
+- **Single-line (`//`)**: Skips everything from `//` to the end of the line.
+- **Multiline / inline (`/* ... */`)**: Skips everything from `/*` through the first closing `*/`, whether spanning multiple lines or placed inline between tokens.
+  - Multiline comments do **not** nest: an inner `/*` has no special effect, and the first `*/` closes the comment.
+  - An unterminated `/*` that reaches the end of the file without a matching `*/` is a syntax error.
+
+```text
+// Single-line comment
+
+/*
+   Multiline comment
+   spanning multiple lines
+*/
+Int/*inline*/x = 1;
+```
+
+
 ## type system
 
 ### built-in types

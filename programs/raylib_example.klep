@@ -6,6 +6,8 @@ import std::{*};
 
 
 Int main() {
+	SetTraceLogLevel(6); // only fatal errors logging
+
 	Slice<Char> win_title = "Window title!";
 	InitWindow(800, 450, win_title[0]);
 	SetTargetFPS(60);
@@ -39,6 +41,20 @@ Int main() {
 
 
 // externs for RAYLIB
+
+/*
+LOG_ALL	    0 All logs
+LOG_TRACE	  1 Trace
+LOG_DEBUG	  2 Debug
+LOG_INFO	  3 Info
+LOG_WARNING	4 Warnings and above
+LOG_ERROR	  5 Errors and above
+LOG_FATAL	  6 Fatal errors only
+LOG_NONE	  7 Disable all logging
+*/
+extern void SetTraceLogLevel(int logLevel) 
+	into
+Void SetTraceLogLevel(Int logLevel);
 
 extern void InitWindow(int width, int height, char* title)
 	into

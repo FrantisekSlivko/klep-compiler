@@ -166,7 +166,7 @@ static ModulePathId register_module_path(
 
 
 Parser initial_parsing(const SourceInfo source_info, GlobalCompilerState* restrict global_compiler_state) {
-    SVList tokens = p_tokenize(source_info.source);
+    SVList tokens = p_tokenize(source_info);
 
     const Parser p = parse(&tokens, source_info, global_compiler_state);
 
