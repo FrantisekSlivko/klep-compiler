@@ -418,6 +418,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                    .info.const_int = {
                        .dest = rs,
                        .val = (Token_cmp(t, "true") || Token_cmp(t, "True")) ? 1 : 0,
+                       .default_to_type = TC_Primitive__Bool,
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_literal,
@@ -922,6 +923,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                    .info.const_int = {
                        .dest = res,
                        .val = result_val,
+                       .default_to_type = TC_Primitive__Char,
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_literal,
@@ -1250,6 +1252,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                    .info.const_int = {
                        .dest = res,
                        .val = val,
+                       .default_to_type = TC_Primitive__Int32,
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_literal,

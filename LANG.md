@@ -308,7 +308,7 @@ xs.clear();
 
 ### `print`
 
-Built-in `print` overloads are provided for `Slice<Char>`, `Int32`, `Int64`, `Uint32`, `Uint64`, `Float32`, `Float64`, `Bool`, and `Char`:
+Built-in `print` overloads are provided for `Slice<Char>`, `Int8`, `Int16`, `Int32`, `Int64`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Float32`, `Float64`, `Bool`, and `Char`:
 
 - **1-argument**: `__Builtin_T__PrintToken print(<T> val)` — prints `val` to stdout and returns a `__Builtin_T__PrintToken`.
 - **2-argument**: `__Builtin_T__PrintToken print(__Builtin_T__PrintToken token, <T> val)` — prints `val` to stdout and returns a `__Builtin_T__PrintToken`.

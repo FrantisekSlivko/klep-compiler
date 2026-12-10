@@ -3,13 +3,22 @@
 
 Int main() {
     Char nl = '\n';
+    Char ch = 'Z';
     Bool bt = true;
+    Bool bf = false;
+    Int8 i8 = -128;
+    Int16 i16 = -32768;
+    Uint8 u8 = 255;
+    Uint16 u16 = 65535;
     print!(1, 2, 3);
     print(nl);
     print!("x=", 42, " ", bt, nl);
+    print!("small: ", i8, " ", i16, " ", u8, " ", u16, " ", bf, " ", ch, nl);
     print!(99);
     print(nl);
     __Builtin_T__PrintToken t = print!("a", "b");
+    t = print(t, i8);
+    t = print(t, u16);
     print(t, "c\n");
     return 0;
 }

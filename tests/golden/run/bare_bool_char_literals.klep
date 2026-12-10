@@ -1,0 +1,36 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int main() {
+    print(false);
+    print('\n');
+    print(true);
+    print('\n');
+    print(False);
+    print('\n');
+    print(True);
+    print('\n');
+    print('Z');
+    print('\n');
+    print(42);
+    print('\n');
+
+    Bool b = false;
+    Char ch = 'Z';
+    Int32 x = false;
+    Int32 y = true;
+    Uint8 c = 'Z';
+
+    print(b);
+    print('\n');
+    print(ch);
+    print('\n');
+    print(x);
+    print('\n');
+    print(y);
+    print('\n');
+    print(c);
+    print('\n');
+
+    return 0;
+}

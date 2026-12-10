@@ -1,0 +1,42 @@
+struct Vec2 {
+    Int32 x;
+    Int32 y;
+}
+
+generic enum Option<T> {
+    None,
+    Some(T)
+}
+
+Int32 dot(Ref<Vec2> a, Ref<Vec2> b) {
+    return a.x * b.x + a.y * b.y;
+}
+
+Int32 dot(Ref<Vec2> v) {
+    return v.dot(v);
+}
+
+Int main() {
+    Vec2 origin = new Vec2 { x = 3, y = 4 };
+    List<Option<Vec2>> items = [
+        new Option::Some(origin),
+        new Option::None,
+        new Option::Some(new Vec2 { x = 1, y = 2 })
+    ];
+    items.push(new Option::Some(new Vec2 { x = 5, y = 0 }));
+
+    Uint i = 0;
+    while i < items.len {
+        match items[i] {
+            Option::Some(v) => {
+                print!("item ", i, ": |v|^2 = ", v.dot(), "\n");
+            }
+            Option::None => {
+                print!("item ", i, ": empty\n");
+            }
+        }
+        i += 1;
+    }
+
+    return 0;
+}

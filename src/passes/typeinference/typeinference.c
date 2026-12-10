@@ -363,13 +363,16 @@ void type_inference_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__CONST_INT: {
-                    // set as INT32 if unknown temporal and make the pass repeat
+                    // set as default_to_type (or INT32 fallback) if unknown temporal and make the pass repeat
                     if (!temporals_map->array[instr.info.const_int.dest.val].known_temporal) {
+                        const TC_Primitive_TY default_prim = instr.info.const_int.default_to_type != 0
+                            ? instr.info.const_int.default_to_type
+                            : TC_Primitive__Int32;
                         temporals_map->array[instr.info.const_int.dest.val] = (TC_Entry){
                             .known_temporal = true,
                             .type = (TC_typeid){
                                 .ty = TC_TY_Primitive,
-                                .info.primitive = TC_Primitive__Int32,
+                                .info.primitive = default_prim,
                                 // .full_typeuse_span = (TokenSpan){.sv = SV_from_str_len("Int32", 5)}
                             },
                             .is_value_known = false,
@@ -1553,7 +1556,8 @@ void type_inference_pass_over_fn(
                         .ty = IR_INST_TY__CONST_INT,
                         .info.const_int = {
                             .dest = instr.info.enum_variant_number_from_type.dest,
-                            .val = variant_n
+                            .val = variant_n,
+                            .default_to_type = TC_Primitive__Int32
                         }
                     };
                     instr_nth = instr_nth + 1;

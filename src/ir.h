@@ -373,6 +373,7 @@ typedef struct {
         struct {
             IR_temporal dest;
             int64_t val;
+            TC_Primitive_TY default_to_type;
         } const_int;
         struct {
             IR_temporal dest;

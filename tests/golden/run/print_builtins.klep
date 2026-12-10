@@ -10,16 +10,28 @@ Int main() {
     print(bang);
     print(nl);
 
+    Int8 i8 = -128;
+    Int16 i16 = -32768;
     Int32 i32 = -42;
     Int64 i64 = -1234567890123;
+    Uint8 u8 = 255;
+    Uint16 u16 = 65535;
     Uint32 u32 = 42;
     Uint64 u64 = 9876543210;
     Float32 f32 = 3.5;
     Float64 f64 = 2.25;
 
+    print(i8);
+    print(nl);
+    print(i16);
+    print(nl);
     print(i32);
     print(nl);
     print(i64);
+    print(nl);
+    print(u8);
+    print(nl);
+    print(u16);
     print(nl);
     print(u32);
     print(nl);

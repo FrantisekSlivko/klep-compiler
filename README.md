@@ -156,52 +156,55 @@ klep programs/out_test.klep --cc-bin="x86_64-w64-mingw32-cc" --qbe-target="amd64
 ```
 
 ## example program
-> Prints 'Hello World!' and returns with exit number 26.
+> Computes squared lengths for a list of optional 2D vectors using structs, generic enums, pattern matching, UFCS overloads, and `print!` (also in `programs/readme_example.klep`).
 
-```
-struct A {
-    Int v1;
-    Int v2;
+```klep
+struct Vec2 {
+    Int32 x;
+    Int32 y;
 }
 
-Int add(Int a, Int b) {
-    return a + b;
+generic enum Option<T> {
+    None,
+    Some(T)
 }
 
-Int add(Ref<A> a) {
-    return a.v1 + a.v2;
+Int32 dot(Ref<Vec2> a, Ref<Vec2> b) {
+    return a.x * b.x + a.y * b.y;
+}
+
+Int32 dot(Ref<Vec2> v) {
+    return v.dot(v);
 }
 
 Int main() {
-    Int v1 = 5;
-    Int v2 = v1 + 3;
-    Int res = add(v1, v2);
+    Vec2 origin = new Vec2 { x = 3, y = 4 };
+    List<Option<Vec2>> items = [
+        new Option::Some(origin),
+        new Option::None,
+        new Option::Some(new Vec2 { x = 1, y = 2 })
+    ];
+    items.push(new Option::Some(new Vec2 { x = 5, y = 0 }));
 
-    A s1 = new A { v1=1, v2=2 };
-    Ref<A> s2 = s1;
-    Int res1 = add(s1);
-
-    Slice<Char> str = "Hello World!\n";
-    print_str(str);
-
-    Int i = 0;
-    while i < 10 {
+    Uint i = 0;
+    while i < items.len {
+        match items[i] {
+            Option::Some(v) => {
+                print!("item ", i, ": |v|^2 = ", v.dot(), "\n");
+            }
+            Option::None => {
+                print!("item ", i, ": empty\n");
+            }
+        }
         i += 1;
     }
-    return i + res + res1;
+
+    return 0;
 }
-
-generic Void print_str<T>(T str) {
-    Uint c_index = 0;
-    while c_index < str.len {
-        putc(str[c_index]);
-        c_index += 1;
-    }
-}
-
-
-extern void putchar(char c)
-    into
-    Void putc(Char c);
-
 ```
+
+
+## AI Usage
+
+AI tools were used as a development aid for design discussions, documentation review, and generation of some test cases. 
+All language design decisions, compiler architecture, implementation, and final validation were performed by the author.

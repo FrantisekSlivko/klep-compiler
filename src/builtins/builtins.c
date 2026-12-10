@@ -211,6 +211,30 @@ void register_builtins(
         .param_name = NULL,
         .inner = NULL,
     };
+    static const BuiltinTypeSpec int8_type = {
+        .kind = BT_PRIMITIVE,
+        .primitive = TC_Primitive__Int8,
+        .param_name = NULL,
+        .inner = NULL,
+    };
+    static const BuiltinTypeSpec int16_type = {
+        .kind = BT_PRIMITIVE,
+        .primitive = TC_Primitive__Int16,
+        .param_name = NULL,
+        .inner = NULL,
+    };
+    static const BuiltinTypeSpec uint8_type = {
+        .kind = BT_PRIMITIVE,
+        .primitive = TC_Primitive__Uint8,
+        .param_name = NULL,
+        .inner = NULL,
+    };
+    static const BuiltinTypeSpec uint16_type = {
+        .kind = BT_PRIMITIVE,
+        .primitive = TC_Primitive__Uint16,
+        .param_name = NULL,
+        .inner = NULL,
+    };
     static const BuiltinTypeSpec uint32_type = {
         .kind = BT_PRIMITIVE,
         .primitive = TC_Primitive__Uint32,
@@ -326,6 +350,28 @@ void register_builtins(
         },
         {
             .name = "print",
+            .kind = BUILTIN_PRINT_I8,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "val", .type = int8_type, .is_bound = false },
+            },
+            .params_len = 1,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
+            .kind = BUILTIN_PRINT_I16,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "val", .type = int16_type, .is_bound = false },
+            },
+            .params_len = 1,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
             .kind = BUILTIN_PRINT_I32,
             .generic_params = {0},
             .generic_params_len = 0,
@@ -342,6 +388,28 @@ void register_builtins(
             .generic_params_len = 0,
             .params = {
                 { .name = "val", .type = int64_type, .is_bound = false },
+            },
+            .params_len = 1,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
+            .kind = BUILTIN_PRINT_U8,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "val", .type = uint8_type, .is_bound = false },
+            },
+            .params_len = 1,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
+            .kind = BUILTIN_PRINT_U16,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "val", .type = uint16_type, .is_bound = false },
             },
             .params_len = 1,
             .ret_type = print_token_type,
@@ -426,6 +494,30 @@ void register_builtins(
         },
         {
             .name = "print",
+            .kind = BUILTIN_PRINT_I8,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "token", .type = print_token_type, .is_bound = false },
+                { .name = "val", .type = int8_type, .is_bound = false },
+            },
+            .params_len = 2,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
+            .kind = BUILTIN_PRINT_I16,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "token", .type = print_token_type, .is_bound = false },
+                { .name = "val", .type = int16_type, .is_bound = false },
+            },
+            .params_len = 2,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
             .kind = BUILTIN_PRINT_I32,
             .generic_params = {0},
             .generic_params_len = 0,
@@ -444,6 +536,30 @@ void register_builtins(
             .params = {
                 { .name = "token", .type = print_token_type, .is_bound = false },
                 { .name = "val", .type = int64_type, .is_bound = false },
+            },
+            .params_len = 2,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
+            .kind = BUILTIN_PRINT_U8,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "token", .type = print_token_type, .is_bound = false },
+                { .name = "val", .type = uint8_type, .is_bound = false },
+            },
+            .params_len = 2,
+            .ret_type = print_token_type,
+        },
+        {
+            .name = "print",
+            .kind = BUILTIN_PRINT_U16,
+            .generic_params = {0},
+            .generic_params_len = 0,
+            .params = {
+                { .name = "token", .type = print_token_type, .is_bound = false },
+                { .name = "val", .type = uint16_type, .is_bound = false },
             },
             .params_len = 2,
             .ret_type = print_token_type,

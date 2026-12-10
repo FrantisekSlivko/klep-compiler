@@ -1237,6 +1237,22 @@ static void mir_instr_builtin_call_to_qbe(
                     SV_v_args(ptr_reg), fmt_idx, bid, SV_v_args(ptr_reg), bid);
             break;
         }
+        case BUILTIN_PRINT_I8: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%d");
+            fprintf(qbe_out, "  %%bi_%lu_ext =w extsb %%v%lu\n", bid, val);
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
+                    SV_v_args(ptr_reg), fmt_idx, bid);
+            break;
+        }
+        case BUILTIN_PRINT_I16: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%d");
+            fprintf(qbe_out, "  %%bi_%lu_ext =w extsh %%v%lu\n", bid, val);
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
+                    SV_v_args(ptr_reg), fmt_idx, bid);
+            break;
+        }
         case BUILTIN_PRINT_I32: {
             const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
             const size_t fmt_idx = intern_qbe_str(string_const_data, "%d");
@@ -1249,6 +1265,22 @@ static void mir_instr_builtin_call_to_qbe(
             const size_t fmt_idx = intern_qbe_str(string_const_data, "%ld");
             fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., l %%v%lu)\n",
                     SV_v_args(ptr_reg), fmt_idx, val);
+            break;
+        }
+        case BUILTIN_PRINT_U8: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%u");
+            fprintf(qbe_out, "  %%bi_%lu_ext =w extub %%v%lu\n", bid, val);
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
+                    SV_v_args(ptr_reg), fmt_idx, bid);
+            break;
+        }
+        case BUILTIN_PRINT_U16: {
+            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
+            const size_t fmt_idx = intern_qbe_str(string_const_data, "%u");
+            fprintf(qbe_out, "  %%bi_%lu_ext =w extuh %%v%lu\n", bid, val);
+            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
+                    SV_v_args(ptr_reg), fmt_idx, bid);
             break;
         }
         case BUILTIN_PRINT_U32: {
