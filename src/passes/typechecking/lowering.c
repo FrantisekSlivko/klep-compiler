@@ -271,6 +271,23 @@ IR_instr instr_rewrite_process(const IR_instr instr, const IR_rewrite_LIST* rest
 
 
 
+static void mark_temporal_has_stack_slot(bool** has_stack_slot, size_t* cap, const uint64_t id) {
+    if (id >= *cap) {
+        size_t new_cap = *cap > 0 ? *cap : 16;
+        while (new_cap <= id) {
+            new_cap *= 2;
+        }
+        bool* grown = realloc(*has_stack_slot, new_cap * sizeof(bool));
+        if (!grown) {
+            INTERNAL_ERROR("realloc failed");
+        }
+        memset(grown + *cap, 0, (new_cap - *cap) * sizeof(bool));
+        *has_stack_slot = grown;
+        *cap = new_cap;
+    }
+    (*has_stack_slot)[id] = true;
+}
+
 static void ensure_temporal_entry(
     TC_Entry_LIST* restrict temporals_map,
     const uint64_t id,
@@ -361,6 +378,8 @@ MIR_func lowering_and_emission_pass_over_fn(
 
     TC_Value_LIST temporals_map_values = TC_Value_LIST_new_with_capacity(fn.highest_temporal_number + 1);
     size_t highest_temporal = fn.highest_temporal_number + 1;
+    size_t has_stack_slot_cap = highest_temporal > 0 ? highest_temporal : 16;
+    bool* has_stack_slot = calloc(has_stack_slot_cap, sizeof(bool));
 
     MIR_block_LIST mir_blocks = MIR_block_LIST_new_with_capacity(fn.blocks.len);
     MIR_temporal_LIST mir_temporals = MIR_temporal_LIST_new_with_capacity(highest_temporal);
@@ -699,7 +718,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__DROP: {
-                    const TC_typeid t = resolve_tc_type(instr.info.drop.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
+                    const TC_typeid t = instr.info.drop.type != NULL
+                        ? resolve_tc_type(instr.info.drop.type, nct, target_info, source_info, identifier_map, current_module_id, modules)
+                        : temporals_map->array[instr.info.drop.dest.val].type;
                     mir_emit(&mir_instrs, (MIR_instr) {
                         .type = MIR_TY__DROP,
                         .info.drop = {
@@ -2780,10 +2801,16 @@ MIR_func lowering_and_emission_pass_over_fn(
                 }
                 case IR_INST_TY__GET_STRUCT_FIELD_PTR: {
                     // instr.info.get_struct_field_ptr.struct_ptr
-                    const TC_typeid struct_ptr_t = temporals_map->array[instr.info.get_struct_field_ptr.struct_ptr.val].
-                            type;
+                    const uint64_t struct_ptr_id = instr.info.get_struct_field_ptr.struct_ptr.val;
+                    const TC_typeid struct_ptr_t = temporals_map->array[struct_ptr_id].type;
+                    const bool ptr_is_addressable = temporals_map->array[struct_ptr_id].is_addressable;
+                    const bool ptr_has_stack_slot = struct_ptr_id < has_stack_slot_cap && has_stack_slot[struct_ptr_id];
                     // const SV struct_ptr_t_sv = format_TC_typeid(&struct_ptr_t, identifier_map, nct);
-                    if (struct_ptr_t.ty != TC_TY_Ref && struct_ptr_t.ty != TC_TY_MutRef && !temporals_map->array[instr.info.get_struct_field_ptr.struct_ptr.val].is_addressable) {
+                    if (struct_ptr_t.ty != TC_TY_Ref &&
+                        struct_ptr_t.ty != TC_TY_MutRef &&
+                        !ptr_is_addressable &&
+                        !ptr_has_stack_slot &&
+                        struct_ptr_t.ty != TC_TY_Array) {
                         INTERNAL_ERROR("expected REF<T> or addressable value")
                     }
                     const TC_typeid struct_t = (struct_ptr_t.ty == TC_TY_Ref || struct_ptr_t.ty == TC_TY_MutRef)
@@ -3688,6 +3715,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                 if (mir_instrs.array[mi].span.sv.start == NULL) {
                     mir_instrs.array[mi].span = instr_span;
                 }
+                if (mir_instrs.array[mi].type == MIR_TY__ALLOC_STACK) {
+                    mark_temporal_has_stack_slot(&has_stack_slot, &has_stack_slot_cap, mir_instrs.array[mi].info.alloc_stack.dest);
+                }
             }
         }
 
@@ -3733,6 +3763,7 @@ MIR_func lowering_and_emission_pass_over_fn(
         });
     }
 
+    free(has_stack_slot);
     IR_temporal_LIST_free(&promoted_temps);
 
     return (MIR_func){

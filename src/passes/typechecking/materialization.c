@@ -454,9 +454,11 @@ size_t materialize_function(
             IR_instr instr = gf->fn.blocks.array[block_n].instructions.array[ii];
             switch (instr.ty) {
                 case IR_INST_TY__DROP: {
-                    const IR_typeuse out = materialization_fn_type_patch(instr.info.drop.type, &map, nct);
-                    instr.info.drop.type = malloc(sizeof(IR_typeuse));
-                    *instr.info.drop.type = out;
+                    if (instr.info.drop.type != NULL) {
+                        const IR_typeuse out = materialization_fn_type_patch(instr.info.drop.type, &map, nct);
+                        instr.info.drop.type = malloc(sizeof(IR_typeuse));
+                        *instr.info.drop.type = out;
+                    }
                     break;
                 }
                 case IR_INST_TY__VAR_DECL: {

@@ -449,6 +449,7 @@ void type_inference_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__DROP: {
+                    if (instr.info.drop.type == NULL) break;
                     if (temporals_map->array[instr.info.drop.dest.val].known_temporal) break;
 
                     const TC_typeid type = resolve_tc_type(instr.info.drop.type, nct, target_info, source_info, identifier_map, current_module_id, modules);

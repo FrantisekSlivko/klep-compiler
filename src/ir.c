@@ -207,8 +207,21 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
         }
 
         case IR_INST_TY__DROP: {
-            const SV d_t_sv = format_IR_typeuse(instr->info.drop.type, identifier_map);
-            printf("DROP $"SV_format" %%%lu '"SV_format"'", SV_v_args(instr->info.drop.var_name.span.sv), instr->info.drop.dest.val, SV_v_args(d_t_sv));
+            const SV var_sv = instr->info.drop.var_name.span.sv;
+            if (instr->info.drop.type != NULL) {
+                const SV d_t_sv = format_IR_typeuse(instr->info.drop.type, identifier_map);
+                if (var_sv.len > 0) {
+                    printf("DROP $"SV_format" %%%lu '"SV_format"'", SV_v_args(var_sv), instr->info.drop.dest.val, SV_v_args(d_t_sv));
+                } else {
+                    printf("DROP %%%lu '"SV_format"'", instr->info.drop.dest.val, SV_v_args(d_t_sv));
+                }
+            } else {
+                if (var_sv.len > 0) {
+                    printf("DROP $"SV_format" %%%lu <inferred>", SV_v_args(var_sv), instr->info.drop.dest.val);
+                } else {
+                    printf("DROP %%%lu <inferred>", instr->info.drop.dest.val);
+                }
+            }
             break;
         }
 

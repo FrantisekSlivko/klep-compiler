@@ -7,16 +7,21 @@ module 0 at '<GOLDEN_DIR>/hir/list_builtins.klep':
         %1 = MAKE_ARRAY []
         VAR_DECL $xs %2 {List<Int32>}
         %2 = MOVE %1
+        DROP %1 <inferred>
         %3 = CONST_INT 4
         %4 = CALL <reserve> (%2, %3)
+        DROP %4 <inferred>
         %5 = CONST_INT 10
         %6 = CALL <push> (%2, %5)
+        DROP %6 <inferred>
         %7 = CONST_INT 20
         CALL <push> (%2, %7)
         %8 = CALL <pop> (%2)
         VAR_DECL $v %9 {Int32}
         %9 = MOVE %8
+        DROP %8 <inferred>
         %10 = CALL <clear> (%2)
+        DROP %10 <inferred>
         %11 = MOVE %9
         DROP $v %9 'Int32'
         DROP $xs %2 'List<Int32>'

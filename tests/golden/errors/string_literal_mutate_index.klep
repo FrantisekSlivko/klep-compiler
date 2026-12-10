@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    "123"[0] = 'a';
+    return 0;
+}

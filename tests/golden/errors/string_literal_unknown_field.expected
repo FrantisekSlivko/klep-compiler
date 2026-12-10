@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/string_literal_unknown_field.klep:4:22: error: struct Slice<Char> does not have field 'unknown'
+      Uint32 x = "123".unknown;
+                       ^^^^^^^

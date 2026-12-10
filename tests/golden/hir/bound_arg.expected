@@ -41,9 +41,11 @@ module 0 at '<GOLDEN_DIR>/hir/bound_arg.klep':
         %2 = CALL <id> (%1)
         VAR_DECL $x %3 {Int32}
         %3 = MOVE %2
+        DROP %2 <inferred>
         %4 = CONST_INT 0
         %5 = CALL <second> (%4, %3)
         %6 = MOVE %5
+        DROP %5 <inferred>
         DROP $x %3 'Int32'
         RETURN %6
     ]

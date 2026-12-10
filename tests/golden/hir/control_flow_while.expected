@@ -54,6 +54,7 @@ module 0 at '<GOLDEN_DIR>/hir/control_flow_while.klep':
         %1 = CONST_INT 10
         %2 = CALL <sum_up_to> (%1)
         %3 = MOVE %2
+        DROP %2 <inferred>
         RETURN %3
     ]
   }

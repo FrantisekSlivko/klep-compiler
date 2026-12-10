@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    Uint32 x = "123".unknown;
+    return 0;
+}

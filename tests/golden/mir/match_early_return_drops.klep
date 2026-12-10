@@ -1,0 +1,44 @@
+// TEST: mir
+
+enum Boxed {
+    A(List<Int>),
+    B(List<Int>)
+}
+
+Uint32 id32(Uint32 x) { return x; }
+
+List<Boxed> make_list(Int kind) {
+    List<Int> xs = [1, 2, 3];
+    if kind == 0 {
+        return [new Boxed::A(xs)];
+    }
+    return [new Boxed::B(xs)];
+}
+
+Int all_return(Int kind) {
+    match make_list(kind)[0] {
+        Boxed::A(v) => {
+            return cast<Int>(id32(v.len)) + 10;
+        }
+        Boxed::B(v) => {
+            return cast<Int>(id32(v.len)) + 20;
+        }
+    }
+}
+
+Int partial_return(Int kind) {
+    Int res = 0;
+    match make_list(kind)[0] {
+        Boxed::A(v) => {
+            return cast<Int>(id32(v.len)) + 100;
+        }
+        Boxed::B(v) => {
+            res = cast<Int>(id32(v.len)) + 200;
+        }
+    }
+    return res;
+}
+
+Int main() {
+    return all_return(0) + partial_return(1);
+}

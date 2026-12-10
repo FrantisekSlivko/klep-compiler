@@ -498,14 +498,18 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     // mir_emit_type_table(&qbe_type_table, &nct, qbe_type_out, &target_info, identifier_map);
     fprintf(qbe_in, "\n\n");
     for (size_t n = 0; n < global_string_const_table.len; n++) {
-        fprintf(qbe_in, "data $str%lu = { b ", n);
-        for (size_t c = 0; c < global_string_const_table.array[n].len; c++) {
-            fprintf(qbe_in, "%u", global_string_const_table.array[n].start[c]);
-            if (c + 1 != global_string_const_table.array[n].len) {
-                fprintf(qbe_in, " ");
+        fprintf(qbe_in, "data $str%lu = { ", n);
+        if (global_string_const_table.array[n].len > 0) {
+            fprintf(qbe_in, "b ");
+            for (size_t c = 0; c < global_string_const_table.array[n].len; c++) {
+                fprintf(qbe_in, "%u", global_string_const_table.array[n].start[c]);
+                if (c + 1 != global_string_const_table.array[n].len) {
+                    fprintf(qbe_in, " ");
+                }
             }
+            fprintf(qbe_in, ", ");
         }
-        fprintf(qbe_in, ", b 0 }\n");
+        fprintf(qbe_in, "b 0 }\n");
     }
 
 

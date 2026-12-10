@@ -114,6 +114,10 @@ Int main() {
     }
     print("\n");
 
+    Uint ci = 3;
+    Char c = "ABCDEFGH"[ci];
+    print!("\"ABCDEFGH\"[",ci,"] = '",c,"'\n");
+
     println("DONE");
     return 0;
 }

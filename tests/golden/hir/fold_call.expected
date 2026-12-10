@@ -91,16 +91,20 @@ module 0 at '<GOLDEN_DIR>/hir/fold_call.klep':
         %1 = CALL <add> ()
         VAR_DECL $r0 %2 {Int32}
         %2 = MOVE %1
+        DROP %1 <inferred>
         %3 = CONST_INT 1
         %4 = CALL <add> (%3)
         VAR_DECL $r1 %5 {Int32}
         %5 = MOVE %4
+        DROP %4 <inferred>
         %6 = CONST_INT 1
         %7 = CALL <add> (%6)
         %8 = CONST_INT 2
         %9 = CALL <add> (%7, %8)
         VAR_DECL $r2 %10 {Int32}
         %10 = MOVE %9
+        DROP %9 <inferred>
+        DROP %7 <inferred>
         %11 = CONST_INT 1
         %12 = CALL <add> (%11)
         %13 = CONST_INT 2
@@ -109,12 +113,17 @@ module 0 at '<GOLDEN_DIR>/hir/fold_call.klep':
         %16 = CALL <add> (%14, %15)
         VAR_DECL $r3 %17 {Int32}
         %17 = MOVE %16
+        DROP %16 <inferred>
+        DROP %14 <inferred>
+        DROP %12 <inferred>
         %18 = CONST_INT 1
         %19 = CALL <deps::fold_mod::add> (%18)
         %20 = CONST_INT 2
         %21 = CALL <deps::fold_mod::add> (%19, %20)
         VAR_DECL $rq %22 {Int32}
         %22 = MOVE %21
+        DROP %21 <inferred>
+        DROP %19 <inferred>
         CALL <sink> ()
         %23 = CONST_INT 1
         CALL <sink> (%23)
@@ -122,10 +131,12 @@ module 0 at '<GOLDEN_DIR>/hir/fold_call.klep':
         %25 = CALL <sink> (%24)
         %26 = CONST_INT 2
         CALL <sink> (%25, %26)
+        DROP %25 <inferred>
         %27 = CONST_INT 1
         %28 = CALL <deps::fold_mod::sink> (%27)
         %29 = CONST_INT 2
         CALL <deps::fold_mod::sink> (%28, %29)
+        DROP %28 <inferred>
         %30 = ADD %2, %5
         %31 = ADD %30, %10
         %32 = ADD %31, %17

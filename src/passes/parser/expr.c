@@ -191,6 +191,7 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
                            .whole = whole,
                        }
                    });
+            P_track_temp_drop(p, fn_call, whole);
 
             return (IR_temporal_with_span) {
                 .temp = fn_call,
@@ -484,6 +485,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                 .whole = whole
             }
         });
+        P_track_temp_drop(p, dest, whole);
 
         const IR_temporal_with_span wrapped_result = P_expr_accesors_wrapper(p, (IR_temporal_with_span){dest, whole});
         return wrapped_result;
@@ -561,6 +563,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                                .whole = whole
                            }
                        });
+                P_track_temp_drop(p, rs, whole);
                 return (IR_temporal_with_span){rs, whole};
             } else {
                 P_next_token(p); // (
@@ -614,6 +617,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                                .whole = whole
                            }
                        });
+                P_track_temp_drop(p, rs, whole);
                 return (IR_temporal_with_span){rs, whole};
             }
         } else {
@@ -673,6 +677,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                            .whole = whole,
                        }
                    });
+            P_track_temp_drop(p, out, whole);
             return (IR_temporal_with_span){out, whole};
         }
     }
@@ -727,6 +732,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                            .whole = whole
                        }
                    });
+            P_track_temp_drop(p, dest, whole);
             return (IR_temporal_with_span){dest, whole};
         }
 
@@ -775,7 +781,8 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                        .items_cnt = itemss_spans.len,
                        .whole = whole
                    }
-               });
+                      });
+        P_track_temp_drop(p, dest, whole);
         return (IR_temporal_with_span){dest, whole};
     }
 
@@ -909,8 +916,9 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                    .kind = IR_IEI_literal,
                    .info.literal = (TokenSpan){.sv = *t}
                });
+        P_track_temp_drop(p, dest, (TokenSpan){.sv = *t});
 
-        return (IR_temporal_with_span){dest, (TokenSpan){.sv = *t}};
+        return P_expr_accesors_wrapper(p, (IR_temporal_with_span){dest, (TokenSpan){.sv = *t}});
     }
 
     if (t->start[0] == '\'') {
@@ -988,6 +996,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                                        .whole = whole,
                                    }
                                });
+                        P_track_temp_drop(p, fn_call, whole);
                         dest = fn_call;
                         dest_span = whole;
                     } else {
@@ -1032,6 +1041,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                                        .whole = acc_span,
                                    }
                                });
+                        P_track_temp_drop(p, acc, acc_span);
 
                         if (!done_after_first) {
                             while (1) {
@@ -1079,6 +1089,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                                                .whole = next_span,
                                            }
                                        });
+                                P_track_temp_drop(p, next_acc, next_span);
 
                                 acc = next_acc;
                                 acc_span = next_span;
@@ -1147,6 +1158,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                                    .whole = whole,
                                }
                            });
+                    P_track_temp_drop(p, fn_call, whole);
 
                     dest = fn_call;
                     dest_span = whole;
@@ -1289,6 +1301,7 @@ IR_temporal_with_span P_get_expr_and_base(Parser* p) {
 
         P_append_block_with_bindings(p, IR_SSA_bindings_deep_clone(&left_bindings));
         const size_t right_start_block = P_get_current_block_index(p);
+        P_push_temp_drop_scope(p);
         const IR_temporal_with_span r_right = P_get_expr_base(p);
 
         const IR_temporal_with_span right = (IR_temporal_with_span) {P_new_temporal(p), r_right.span};
@@ -1302,6 +1315,13 @@ IR_temporal_with_span P_get_expr_and_base(Parser* p) {
 
         const size_t right_end_block = P_get_current_block_index(p);
         const IR_SSA_binding_LIST right_bindings = IR_SSA_bindings_deep_clone(P_get_current_block_bindings(p));
+
+        bool right_end_block_terminated = P_block_is_terminated(p, right_end_block);
+        if (!right_end_block_terminated) {
+            P_flush_temp_drop_scope(p);
+        } else {
+            P_discard_temp_drop_scope(p);
+        }
 
         P_append_block(p);
         const size_t merge_block = P_get_current_block_index(p);
@@ -1317,7 +1337,6 @@ IR_temporal_with_span P_get_expr_and_base(Parser* p) {
         }, (IR_instr_error_info) {});
 
 
-        bool right_end_block_terminated = P_block_is_terminated(p, right_end_block);
         if (!right_end_block_terminated) {
             P_emit_to_block(p, right_end_block, (IR_instr){
                 .ty = IR_INST_TY__JUMP,
@@ -1389,6 +1408,7 @@ IR_temporal_with_span P_get_expr(Parser* p) {
 
         P_append_block_with_bindings(p, IR_SSA_bindings_deep_clone(&left_bindings));
         const size_t right_start_block = P_get_current_block_index(p);
+        P_push_temp_drop_scope(p);
         const IR_temporal_with_span r_right = P_get_expr_and_base(p);
 
         const IR_temporal_with_span right = (IR_temporal_with_span) {P_new_temporal(p), r_right.span};
@@ -1402,6 +1422,13 @@ IR_temporal_with_span P_get_expr(Parser* p) {
 
         const size_t right_end_block = P_get_current_block_index(p);
         const IR_SSA_binding_LIST right_bindings = IR_SSA_bindings_deep_clone(P_get_current_block_bindings(p));
+
+        bool right_end_block_terminated = P_block_is_terminated(p, right_end_block);
+        if (!right_end_block_terminated) {
+            P_flush_temp_drop_scope(p);
+        } else {
+            P_discard_temp_drop_scope(p);
+        }
 
         P_append_block(p);
         const size_t merge_block = P_get_current_block_index(p);
@@ -1417,7 +1444,6 @@ IR_temporal_with_span P_get_expr(Parser* p) {
         }, (IR_instr_error_info) {});
 
 
-        bool right_end_block_terminated = P_block_is_terminated(p, right_end_block);
         if (!right_end_block_terminated) {
             P_emit_to_block(p, right_end_block, (IR_instr){
                 .ty = IR_INST_TY__JUMP,

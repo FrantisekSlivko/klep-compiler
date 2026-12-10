@@ -1,0 +1,5 @@
+
+<GOLDEN_DIR>/errors/string_literal_mutref_forbidden.klep:7:5: type error: no matching overload for function 'takes_mut_ref' with argument types (Slice<Char>)
+      takes_mut_ref("123");
+      ^^^^^^^^^^^^^
+note: candidate: Void takes_mut_ref(MutRef<Slice<Char>> s)

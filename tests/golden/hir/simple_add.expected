@@ -25,6 +25,7 @@ module 0 at '<GOLDEN_DIR>/hir/simple_add.klep':
         %2 = CONST_INT 3
         %3 = CALL <add> (%1, %2)
         %4 = MOVE %3
+        DROP %3 <inferred>
         RETURN %4
     ]
   }

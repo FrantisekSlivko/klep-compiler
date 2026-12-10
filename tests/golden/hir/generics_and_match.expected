@@ -47,6 +47,7 @@ module 0 at '<GOLDEN_DIR>/hir/generics_and_match.klep':
         binds: { 'm' %1, 'fallback' %2, 'out' %14, 'v' %12 }
         %13 = CALL <id32> (%12)
         %14 = ASSIGN .old=%3, .new=%13
+        DROP %13 <inferred>
         JUMP BLOCK<5>
       block 5 {
         binds: { 'm' %1, 'fallback' %2, 'out' %15 }
@@ -68,18 +69,22 @@ module 0 at '<GOLDEN_DIR>/hir/generics_and_match.klep':
         %2 = MAKE_STRUCT 'Boxed' {'.val' = %1}
         VAR_DECL $b %3 {Boxed<Int32>}
         %3 = MOVE %2
+        DROP %2 <inferred>
         %4 = GET_FIELD_PTR %3, '.val'
         VAR_DECL $bv %5 {Int32}
         %5 = MOVE %4
         %6 = CALL <identity> (%5)
         VAR_DECL $v %7 {Int32}
         %7 = MOVE %6
+        DROP %6 <inferred>
         %8 = MAKE_ENUM 'Maybe'::'Just' ( %7 )
         VAR_DECL $m %9 {Maybe<Int32>}
         %9 = MOVE %8
+        DROP %8 <inferred>
         %10 = CONST_INT 0
         %11 = CALL <unwrap_or_int> (%9, %10)
         %12 = MOVE %11
+        DROP %11 <inferred>
         DROP $m %9 'Maybe<Int32>'
         DROP $v %7 'Int32'
         DROP $bv %5 'Int32'

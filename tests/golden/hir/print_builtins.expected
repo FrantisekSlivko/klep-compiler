@@ -12,6 +12,7 @@ module 0 at '<GOLDEN_DIR>/hir/print_builtins.klep':
         %4 = MOVE %3
         %5 = CONST_STRING "hi"
         CALL <print> (%5)
+        DROP %5 <inferred>
         %6 = CONST_INT 42
         CALL <print> (%6)
         CALL <print> (%2)

@@ -39,12 +39,15 @@ module 0 at '<GOLDEN_DIR>/hir/struct_and_enum.klep':
         %2 = MAKE_ENUM 'Shape'::'Circle' ( %1 )
         VAR_DECL $s1 %3 {Shape}
         %3 = MOVE %2
+        DROP %2 <inferred>
         %4 = CONST_INT 3
         %5 = CONST_INT 4
         %6 = MAKE_STRUCT 'Vec2' {'.x' = %4, '.y' = %5}
         %7 = MAKE_ENUM 'Shape'::'Rect' ( %6 )
         VAR_DECL $s2 %8 {Shape}
         %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP %6 <inferred>
         %9 = CONST_INT 0
         VAR_DECL $out %10 {Int32}
         %10 = MOVE %9
@@ -63,6 +66,7 @@ module 0 at '<GOLDEN_DIR>/hir/struct_and_enum.klep':
         %17 = CALL <double_val> (%16)
         %18 = ADD %10, %17
         %19 = ASSIGN .old=%10, .new=%18
+        DROP %17 <inferred>
         JUMP BLOCK<6>
       block 3 {
         binds: { 's1' %3, 's2' %8, 'out' %10 }
@@ -79,6 +83,7 @@ module 0 at '<GOLDEN_DIR>/hir/struct_and_enum.klep':
         %25 = CALL <sum_vec> (%24)
         %26 = ADD %10, %25
         %27 = ASSIGN .old=%10, .new=%26
+        DROP %25 <inferred>
         JUMP BLOCK<6>
       block 6 {
         binds: { 's1' %3, 's2' %8, 'out' %28 }
@@ -99,6 +104,7 @@ module 0 at '<GOLDEN_DIR>/hir/struct_and_enum.klep':
         %35 = CALL <double_val> (%34)
         %36 = ADD %28, %35
         %37 = ASSIGN .old=%28, .new=%36
+        DROP %35 <inferred>
         JUMP BLOCK<12>
       block 9 {
         binds: { 's1' %3, 's2' %8, 'out' %28 }
@@ -115,6 +121,7 @@ module 0 at '<GOLDEN_DIR>/hir/struct_and_enum.klep':
         %43 = CALL <sum_vec> (%42)
         %44 = ADD %28, %43
         %45 = ASSIGN .old=%28, .new=%44
+        DROP %43 <inferred>
         JUMP BLOCK<12>
       block 12 {
         binds: { 's1' %3, 's2' %8, 'out' %46 }

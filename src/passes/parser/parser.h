@@ -61,4 +61,10 @@ IR_SSA_binding_LIST P_PHI_CONDITIONAL_BRANCHING_MERGER(Parser* restrict p, const
                                                        const size_t a_block_id, const IR_SSA_binding_LIST* restrict b,
                                                        const size_t b_block_id, const TokenSpan trigger);
 
+void P_push_temp_drop_scope(Parser* p);
+void P_track_temp_drop(Parser* p, IR_temporal temp, TokenSpan span);
+void P_emit_active_temp_drop_scopes(Parser* p);
+void P_flush_temp_drop_scope(Parser* p);
+void P_discard_temp_drop_scope(Parser* p);
+
 #endif //KLEPCOMPILER_PARSER_H

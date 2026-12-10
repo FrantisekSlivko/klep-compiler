@@ -1,0 +1,9 @@
+// TEST: error
+
+Void takes_mut_ref(MutRef<Slice<Char>> s) {
+}
+
+Int main() {
+    takes_mut_ref("123");
+    return 0;
+}

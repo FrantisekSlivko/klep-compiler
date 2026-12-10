@@ -85,6 +85,12 @@ typedef struct {
 
 init_full_list_type(P_compilation_scope, P_compilation_scope_LIST)
 
+typedef struct {
+    IR_temporal_with_span_LIST temps;
+} P_temp_drop_scope;
+
+init_full_list_type(P_temp_drop_scope, P_temp_drop_scope_LIST)
+
 
 
 
@@ -116,6 +122,7 @@ typedef struct {
     IR_incomplete_TypeTable type_table;
     CFFI_IR_extern_fn_LIST external_functions;
     IR_generic_function_LIST generic_functions;
+    P_temp_drop_scope_LIST temp_drop_scopes;
 } Parser;
 
 #include "compiler.h"

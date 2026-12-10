@@ -85,6 +85,7 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
         %17 = ADD %15, %16
         %18 = COPY %17
         DROP %3 (inside)
+        DROP %15 (inside)
         JUMP BLOCK<8>
       block 5 {
         %21 = READ_PTR_COPY %4 (offset=0, size=1)
@@ -104,6 +105,8 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
         %28 = ADD %26, %27
         %29 = COPY %28
         DROP %3 (inside)
+        DROP %27 (inside)
+        DROP %26 (inside)
         JUMP BLOCK<8>
       block 8 {
         %30 = PHI { %9 BLOCK<1>, %18 BLOCK<4>, %29 BLOCK<7>, %3 BLOCK<5>}
@@ -135,11 +138,13 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
         %2 = MAKE_ENUM #0::variant#1 ( %1 )
         %3 = ALLOC_STACK
         STORE_INIT INTO %3 VALUE %2 (STACK)
+        DROP %2
         %4 = CONST_INT 10
         %5 = CONST_INT 20
         %6 = MAKE_ENUM #0::variant#2 ( %4, %5 )
         %7 = ALLOC_STACK
         STORE_INIT INTO %7 VALUE %6 (STACK)
+        DROP %6
         %13 = REF_OF<Ref> %3
         %8 = CALL <eval_op> (%13)
         %14 = REF_OF<Ref> %7
@@ -147,6 +152,8 @@ module 0 at '<GOLDEN_DIR>/mir/enum_match.klep':
         %10 = ADD %8, %9
         %11 = CAST(%10) EXPLICIT
         %12 = COPY %11
+        DROP %9 (inside)
+        DROP %8 (inside)
         DROP %7
         DROP %3
         RETURN %12

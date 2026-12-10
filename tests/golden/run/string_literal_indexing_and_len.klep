@@ -1,0 +1,39 @@
+// TEST: run
+
+Int main() {
+    Uint ci = 3;
+    Char c = "ABCDEFGH"[ci];
+    putc(c);
+    putc('\n');
+
+    Char pc = ("ABCDEFGH")[ci];
+    putc(pc);
+    putc('\n');
+
+    Uint32 len1 = "123".len;
+    print_uint(len1);
+
+    Uint32 len2 = ("123").len;
+    print_uint(len2);
+
+    Uint32 empty_len = "".len;
+    print_uint(empty_len);
+
+    Uint32 esc_len = "\n\t".len;
+    print_uint(esc_len);
+
+    Char esc_c = "\nA"[1];
+    putc(esc_c);
+    putc('\n');
+
+    return 0;
+}
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_uint(Uint32 x) {
+    putc(cast<Char>(48 + x));
+    putc('\n');
+}

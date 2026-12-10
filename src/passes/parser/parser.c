@@ -607,6 +607,56 @@ IR_temporal P_new_temporal(Parser* p) {
     return (IR_temporal){.val = ++p->temporal_fn_cnt};
 }
 
+void P_push_temp_drop_scope(Parser* p) {
+    P_temp_drop_scope_LIST_push(&p->temp_drop_scopes, (P_temp_drop_scope){
+        .temps = IR_temporal_with_span_LIST_new()
+    });
+}
+
+void P_track_temp_drop(Parser* p, const IR_temporal temp, const TokenSpan span) {
+    if (p->temp_drop_scopes.len == 0) return;
+    P_temp_drop_scope* top = P_temp_drop_scope_LIST_peek_last(&p->temp_drop_scopes);
+    IR_temporal_with_span_LIST_push(&top->temps, (IR_temporal_with_span){
+        .temp = temp,
+        .span = span
+    });
+}
+
+static void P_emit_temp_drop_scope(Parser* p, const P_temp_drop_scope* scope) {
+    for (size_t i = scope->temps.len; i-- > 0;) {
+        P_emit(p, (IR_instr){
+            .ty = IR_INST_TY__DROP,
+            .info.drop = {
+                .var_name = {0},
+                .dest = scope->temps.array[i].temp,
+                .type = NULL
+            }
+        }, (IR_instr_error_info){
+            .kind = IR_IEI_drop,
+            .info.drop = {.span = scope->temps.array[i].span}
+        });
+    }
+}
+
+void P_emit_active_temp_drop_scopes(Parser* p) {
+    for (size_t s = p->temp_drop_scopes.len; s-- > 0;) {
+        P_emit_temp_drop_scope(p, &p->temp_drop_scopes.array[s]);
+    }
+}
+
+void P_flush_temp_drop_scope(Parser* p) {
+    if (p->temp_drop_scopes.len == 0) return;
+    P_temp_drop_scope* pop = P_temp_drop_scope_LIST_pop(&p->temp_drop_scopes);
+    P_emit_temp_drop_scope(p, pop);
+    IR_temporal_with_span_LIST_free(&pop->temps);
+}
+
+void P_discard_temp_drop_scope(Parser* p) {
+    if (p->temp_drop_scopes.len == 0) return;
+    P_temp_drop_scope* pop = P_temp_drop_scope_LIST_pop(&p->temp_drop_scopes);
+    IR_temporal_with_span_LIST_free(&pop->temps);
+}
+
 
 
 void P_get_var_dec_stmt(Parser* p) {
@@ -654,6 +704,7 @@ void P_get_var_dec_stmt(Parser* p) {
     // const IR_block* last = &p->func_scope_blocks->array[var_decl_block];
     // const size_t var_decl_nth = last->instructions.len - 1;
 
+    P_push_temp_drop_scope(p);
     const IR_temporal_with_span expr_rs = P_get_expr(p);
     const IR_temporal move_dest = P_new_temporal(p);
     const IR_temporal_with_span rs = (IR_temporal_with_span){move_dest, expr_rs.span};
@@ -719,6 +770,7 @@ void P_get_var_dec_stmt(Parser* p) {
     }
 
     P_require_semicolon();
+    P_flush_temp_drop_scope(p);
 }
 
 bool P_block_is_terminated(const Parser* p, const size_t block_nth) {
@@ -786,7 +838,9 @@ void P_get_if_stmt(Parser* p) {
     }
 
 
+    P_push_temp_drop_scope(p);
     const IR_temporal_with_span cmp_rs = P_get_expr(p);
+    P_flush_temp_drop_scope(p);
 
     const size_t block_with_cmp = P_get_current_block_index(p);
     const IR_SSA_binding_LIST cmp_bindings = *P_get_current_block_bindings(p);
@@ -967,7 +1021,9 @@ void P_get_while_stmt(Parser* p) {
     const IR_SSA_binding_LIST header_temp_bindings = *P_get_current_block_bindings(p);
 
 
+    P_push_temp_drop_scope(p);
     const IR_temporal_with_span condition = P_get_expr(p);
+    P_flush_temp_drop_scope(p);
     const size_t header_block_end = P_get_current_block_index(p);
 
     P_append_block_with_bindings(p, IR_SSA_bindings_deep_clone(&header_temp_bindings)); // body start
@@ -1279,6 +1335,8 @@ void P_get_return_stmt(Parser* p) {
     P_require_having_next_token(p, TT_Semicolon);
     const Token nx = P_peek_token(p);
     if (Token_cmp(nx, ";")) {
+        P_emit_active_temp_drop_scopes(p);
+
         // get all scopes, and drop 1by1
         {
             const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
@@ -1347,6 +1405,7 @@ void P_get_return_stmt(Parser* p) {
         return;
     }
 
+    P_push_temp_drop_scope(p);
     const IR_temporal_with_span ret = P_get_expr(p);
 
     const IR_temporal move_dest = P_new_temporal(p);
@@ -1358,6 +1417,8 @@ void P_get_return_stmt(Parser* p) {
                }
            }, (IR_instr_error_info){.kind = IR_IEI_move, .info.move = {.value = ret.span}});
     const IR_temporal_with_span final_out = (IR_temporal_with_span){move_dest, ret.span};
+    P_flush_temp_drop_scope(p);
+    P_emit_active_temp_drop_scopes(p);
 
 
     // get all scopes, and drop 1by1
@@ -1629,6 +1690,7 @@ void P_get_assignment(Parser* p) {
     const Identifier name = P_to_identifier(p, origin_name);
     const TokenSpan name_span = (TokenSpan){*origin_name};
     const IR_temporal dest = P_variable_lookup(p, origin_name, name);
+    P_push_temp_drop_scope(p);
     const IR_temporal_with_span wrapped_result = P_expr_accesors_wrapper(p, (IR_temporal_with_span){dest, name_span});
     const bool has_accessors = dest.val != wrapped_result.temp.val;
     P_require_having_next_token(p, TT_Equal);
@@ -1758,6 +1820,7 @@ void P_get_assignment(Parser* p) {
             });
         }
     }
+    P_flush_temp_drop_scope(p);
 }
 
 
@@ -1787,6 +1850,7 @@ void P_get_function_call_stmt(Parser* p) {
     }
 
     if (is_fold) {
+        P_push_temp_drop_scope(p);
         P_require_having_next_token(p, TT_EndBracket);
         const Token kx = P_peek_token(p);
         if (Token_cmp(kx, ")")) {
@@ -1810,6 +1874,7 @@ void P_get_function_call_stmt(Parser* p) {
                        }
                    });
             P_require_semicolon();
+            P_flush_temp_drop_scope(p);
             return;
         }
 
@@ -1846,6 +1911,7 @@ void P_get_function_call_stmt(Parser* p) {
                        }
                    });
             P_require_semicolon();
+            P_flush_temp_drop_scope(p);
             return;
         }
 
@@ -1871,6 +1937,7 @@ void P_get_function_call_stmt(Parser* p) {
                        .whole = acc_span
                    }
                });
+        P_track_temp_drop(p, acc, acc_span);
 
         while (1) {
             const IR_temporal_with_span expr_k = P_get_expr(p);
@@ -1914,6 +1981,7 @@ void P_get_function_call_stmt(Parser* p) {
                        });
                 SpannedIdentifier_LIST_free(&path_list);
                 P_require_semicolon();
+                P_flush_temp_drop_scope(p);
                 return;
             }
 
@@ -1936,11 +2004,13 @@ void P_get_function_call_stmt(Parser* p) {
                            .whole = next_span
                        }
                    });
+            P_track_temp_drop(p, next_acc, next_span);
             acc = next_acc;
             acc_span = next_span;
         }
     }
 
+    P_push_temp_drop_scope(p);
     IR_temporal_LIST* args = malloc(sizeof(IR_temporal_LIST));
     *args = IR_temporal_LIST_new();
     TokenSpan_LIST args_spans = TokenSpan_LIST_new();
@@ -1991,6 +2061,7 @@ void P_get_function_call_stmt(Parser* p) {
            });
 
     P_require_semicolon();
+    P_flush_temp_drop_scope(p);
 }
 
 Pattern* P_get_pattern(Parser* p) {
@@ -2314,6 +2385,7 @@ void P_get_match_stmt(Parser* p) {
     const Token match_kw_token = P_next_token(p); // consume "match"
     const TokenSpan match_kw = (TokenSpan){.sv = *match_kw_token};
 
+    P_push_temp_drop_scope(p);
     const IR_temporal_with_span raw_target = P_get_expr(p);
     IR_temporal_with_span target;
 
@@ -2641,6 +2713,11 @@ void P_get_match_stmt(Parser* p) {
            });
 
     P_match_arm_info_LIST_free(&arms);
+    if (non_terminated_count > 0) {
+        P_flush_temp_drop_scope(p);
+    } else {
+        P_discard_temp_drop_scope(p);
+    }
 }
 
 void P_get_stmt(Parser* p) {
@@ -2717,8 +2794,10 @@ void P_get_stmt(Parser* p) {
 
     // <name>.<fn>(<args>)
     if (Token_cmp(t2, ".") && (Token_cmp(t4, "<") || Token_cmp(t4, "(")) && P_is_valid_identifier(t3)) {
+        P_push_temp_drop_scope(p);
         P_get_expr(p);
         P_require_semicolon()
+        P_flush_temp_drop_scope(p);
         return;
     }
 
@@ -2911,6 +2990,7 @@ IR_fn_arg_LIST P_parse_fn_args(Parser* restrict p) {
 void P_get_top_fn(Parser* p) {
     p->temporal_fn_cnt = 0;
     p->compilation_scope = P_compilation_scope_LIST_new();
+    p->temp_drop_scopes = P_temp_drop_scope_LIST_new();
 
     const IR_typeuse fn_ret_t = P_get_typeuse(p, true);
 
@@ -3079,6 +3159,7 @@ void P_get_top_fn(Parser* p) {
 
     // cleanup
     P_compilation_scope_LIST_free(&p->compilation_scope);
+    P_temp_drop_scope_LIST_free(&p->temp_drop_scopes);
 }
 
 void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restrict variants,
@@ -3755,6 +3836,7 @@ Implement a local helper (inline in the loop) that compares two IR_typeuse struc
 void P_get_top_generic_function(Parser* restrict p) {
     p->temporal_fn_cnt = 0;
     p->compilation_scope = P_compilation_scope_LIST_new();
+    p->temp_drop_scopes = P_temp_drop_scope_LIST_new();
 
     const IR_typeuse fn_ret_t = P_get_typeuse(p, true);
 
@@ -3953,6 +4035,7 @@ void P_get_top_generic_function(Parser* restrict p) {
 
     // cleanup
     P_compilation_scope_LIST_free(&p->compilation_scope);
+    P_temp_drop_scope_LIST_free(&p->temp_drop_scopes);
 }
 
 void P_get_top_import(Parser* restrict p) {
@@ -4177,7 +4260,8 @@ Parser parse(
             IR_import_LIST_new()
         },
         CFFI_IR_extern_fn_LIST_new(),
-        IR_generic_function_LIST_new()
+        IR_generic_function_LIST_new(),
+        (P_temp_drop_scope_LIST){0}
     };
 
     init__compiler_builtin__tc_types(p.global_compiler_state->identifier_map, &p.global_compiler_state->identifier_map_cnt, &p.global_compiler_state->target_info);
