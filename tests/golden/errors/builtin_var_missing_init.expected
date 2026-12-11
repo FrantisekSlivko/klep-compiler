@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/builtin_var_missing_init.klep:4:10: error: expected '='
+      Int x;
+           ^

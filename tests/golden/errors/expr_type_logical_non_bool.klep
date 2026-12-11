@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    Bool x = "hello" && true;
+    return 0;
+}

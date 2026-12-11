@@ -131,7 +131,7 @@ def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golde
                     print(exec_res.stderr)
                 sys.exit(1)
 
-            return normalize_output(exec_res.stdout, golden_dir)
+            return normalize_output(exec_res.stdout + exec_res.stderr, golden_dir)
 
         if mode in ("hir", "mir"):
             compile_res = subprocess.run(

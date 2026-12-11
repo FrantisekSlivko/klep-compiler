@@ -1,7 +1,4 @@
 
-
-import std::{print, println};
-
 struct Point {
     Int x;
     Int y;

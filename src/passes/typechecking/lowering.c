@@ -1237,7 +1237,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     const SV t_sv = format_TC_typeid(&dest_t, identifier_map, nct);
 
                     bool valid_t = false;
-                    if (dest_t.ty == TC_TY_Slice || dest_t.ty == TC_TY_MutSlice || dest_t.ty == TC_TY_List) {
+                    if (dest_t.ty == TC_TY_Slice || dest_t.ty == TC_TY_List) {
                         if (dest_t.info.contained->ty == TC_TY_Primitive && dest_t.info.contained->info.primitive == TC_Primitive__Char) {
                             valid_t = true;
                         }
@@ -1266,8 +1266,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     const SV val = SV_from_identifiermap_lookup(identifier_map, instr.info.const_string.string);
 
                     switch (dest_t.ty) {
-                        case TC_TY_Slice:
-                        case TC_TY_MutSlice: {
+                        case TC_TY_Slice: {
                             const uint64_t dest = instr.info.const_string.dest.val;
                             const TC_typeid u32_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Uint32 };
                             const TC_typeid char_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Char };
@@ -2643,7 +2642,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     }
                     const TC_typeid dest_t = temporals_map->array[instr.info.make_array.dest.val].type;
                     TC_typeid base_type = dest_t;
-                    while (base_type.ty != TC_TY_Array && base_type.ty != TC_TY_List) {
+                    while (base_type.ty != TC_TY_Array && base_type.ty != TC_TY_List && base_type.ty != TC_TY_Slice) {
                         switch (base_type.ty) {
                             case TC_TY_Ref:
                             case TC_TY_MutRef:
@@ -2651,8 +2650,14 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 base_type = *base_type.info.contained;
                                 break;
                             }
-                            default:
-                                INTERNAL_ERROR("INTERNAL TYPE ERROR")
+                            default: {
+                                const SV t_sv = format_TC_typeid(&dest_t, identifier_map, nct);
+                                char r_msg[256] = {0};
+                                const int len = snprintf(r_msg, sizeof(r_msg), "expected type "C_BOLD""SV_format""C_RESET", but found "C_BOLD"Array"C_RESET" literal", SV_v_args(t_sv));
+                                const SV msg = SV_from_str_len(r_msg, len);
+                                type_error(&source_info->source, &source_info->source_filename, &fn.error_info_list.array[instr.error_info_index].info.make_array.whole.sv, &msg);
+                                exit(1);
+                            }
                         }
                     }
                     TC_typeid inner_type;
@@ -2661,7 +2666,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                             inner_type = *base_type.info.t_array.contained;
                             break;
                         }
-                        case TC_TY_List: {
+                        case TC_TY_List:
+                        case TC_TY_Slice: {
                             inner_type = *base_type.info.contained;
                             break;
                         }
@@ -2698,20 +2704,122 @@ MIR_func lowering_and_emission_pass_over_fn(
                         MIR_temporal_id_LIST_push(&mir_items, items.array[n].val);
                     }
 
-                    if (base_type.ty != TC_TY_Array && base_type.ty != TC_TY_List) {
-                        INTERNAL_ERROR()
-                    }
-
-                    mir_emit(&mir_instrs, (MIR_instr) {
-                        .type = MIR_TY__MAKE_ARRAY,
-                        .info.make_array = {
-                            .dest = instr.info.make_array.dest.val,
-                            .array_type = TC_typeid_deep_copy(&base_type),
-                            .item_type = TC_typeid_deep_copy(&inner_type),
-                            .items = mir_items,
-                            .is_heap = base_type.ty != TC_TY_Array
+                    if (base_type.ty == TC_TY_Slice) {
+                        if (items.len > 0) {
+                            const TC_typeid arr_ty = (TC_typeid){
+                                .ty = TC_TY_Array,
+                                .info.t_array = {
+                                    .contained = TC_typeid_new_copy(&inner_type),
+                                    .array_size = (uint32_t)items.len
+                                }
+                            };
+                            const uint64_t arr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, arr_temp, &arr_ty, false);
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__MAKE_ARRAY,
+                                .info.make_array = {
+                                    .dest = arr_temp,
+                                    .array_type = TC_typeid_deep_copy(&arr_ty),
+                                    .item_type = TC_typeid_deep_copy(&inner_type),
+                                    .items = mir_items,
+                                    .is_heap = false
+                                }
+                            });
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__CAST,
+                                .info.cast = {
+                                    .dest = instr.info.make_array.dest.val,
+                                    .src = arr_temp,
+                                    .from_type = arr_ty,
+                                    .to_type = TC_typeid_deep_copy(&base_type),
+                                    .cast_kind = MIR_CAST_IMPLICIT
+                                }
+                            });
+                        } else {
+                            const uint64_t dest = instr.info.make_array.dest.val;
+                            const TC_typeid u32_ty = (TC_typeid){ .ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Uint32 };
+                            const TC_typeid inner_ptr_ty = (TC_typeid){ .ty = TC_TY_Ref, .info.contained = TC_typeid_new_copy(&inner_type) };
+                            const TC_typeid u32_mutref_ty = (TC_typeid){ .ty = TC_TY_MutRef, .info.contained = TC_typeid_new_copy(&u32_ty) };
+                            const uint64_t null_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, null_ptr_temp, &inner_ptr_ty, false);
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__CONST_INT,
+                                .info.const_int = {
+                                    .dest = null_ptr_temp,
+                                    .val = 0,
+                                    .type = TC_typeid_deep_copy(&inner_ptr_ty)
+                                }
+                            });
+                            const uint64_t len_val = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, len_val, &u32_ty, false);
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__CONST_INT,
+                                .info.const_int = {
+                                    .dest = len_val,
+                                    .val = 0,
+                                    .type = u32_ty
+                                }
+                            });
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__ALLOC_STACK,
+                                .info.alloc_stack = {
+                                    .dest = dest,
+                                    .type = TC_typeid_deep_copy(&base_type),
+                                }
+                            });
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__STORE_INIT,
+                                .info.store = {
+                                    .ptr = dest,
+                                    .val = null_ptr_temp,
+                                    .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&inner_ptr_ty, nct),
+                                    .val_type = inner_ptr_ty
+                                }
+                            });
+                            const uint64_t len_ptr_temp = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, len_ptr_temp, &u32_mutref_ty, false);
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__CALC_PTR,
+                                .info.calc_ptr = {
+                                    .dest = len_ptr_temp,
+                                    .base = dest,
+                                    .offset = target_info->ptr_size,
+                                    .scale = 4,
+                                    .index = 0,
+                                    .has_index = false,
+                                    .result_type = TC_typeid_deep_copy(&u32_mutref_ty),
+                                    .origin = MIR_PTR_STRUCT_FIELD,
+                                    .field_or_variant_idx = 1
+                                }
+                            });
+                            mir_emit(&mir_instrs, (MIR_instr) {
+                                .type = MIR_TY__STORE_INIT,
+                                .info.store = {
+                                    .ptr = len_ptr_temp,
+                                    .val = len_val,
+                                    .is_val_stack = false,
+                                    .is_move = !tc_type_is_copy(&u32_ty, nct),
+                                    .val_type = u32_ty
+                                }
+                            });
                         }
-                    });
+                    } else {
+                        if (base_type.ty != TC_TY_Array && base_type.ty != TC_TY_List) {
+                            INTERNAL_ERROR()
+                        }
+
+                        mir_emit(&mir_instrs, (MIR_instr) {
+                            .type = MIR_TY__MAKE_ARRAY,
+                            .info.make_array = {
+                                .dest = instr.info.make_array.dest.val,
+                                .array_type = TC_typeid_deep_copy(&base_type),
+                                .item_type = TC_typeid_deep_copy(&inner_type),
+                                .items = mir_items,
+                                .is_heap = base_type.ty != TC_TY_Array
+                            }
+                        });
+                    }
 
                     // printf("   %%%lu = MAKE_ARRAY (stack: size %lu, align %lu) ", instr.info.make_array.dest.val,
                     //        sa.size, sa.align);

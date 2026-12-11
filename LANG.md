@@ -57,6 +57,9 @@ Int/*inline*/x = 1;
 *built-in structs:*
 - `__Builtin_T__PrintToken` = built-in empty struct used as the accumulator token for `print!` fold calls (cannot be redefined by user code)
 
+*built-in extern types (`std/base.klep`):*
+- `FILE` = opaque external stream type (`extern type FILE;`), automatically imported into all modules and used behind `Ref<FILE>` or `MutRef<FILE>`
+
 
 ## type ownership model
 
@@ -307,7 +310,9 @@ print!("sum = ", sum, "\n");  // equivalent to print(print(print("sum = "), sum)
 
 ## built-in functions
 
-Built-in functions are available in all modules without imports and participate in overload resolution and UFCS alongside user-defined functions.
+Built-in functions are available in all modules without explicit imports and participate in overload resolution and UFCS alongside user-defined functions. They come from two sources:
+- **Compiler built-ins**: `List<T>` operations (`push`, `pop`, `clear`, `reserve`) and `print` overloads.
+- **Standard base (`std/base.klep`)**: automatically wildcard-imported into every module (`FILE`, `stdin`, `stdout`, `stderr`, `flush`).
 
 ### `List<T>` operations
 
@@ -340,6 +345,20 @@ print!("x = ", 42, ", ok = ", true, '\n');
 ```
 
 User-defined `print` overloads (such as `Void print(MyStruct s)`) coexist with the built-in `print` overloads.
+
+### standard I/O streams (`std/base.klep`)
+
+- `MutRef<FILE> stdin()` — returns the standard input stream (`stdin`).
+- `MutRef<FILE> stdout()` — returns the standard output stream (`stdout`).
+- `MutRef<FILE> stderr()` — returns the standard error stream (`stderr`).
+- `Void flush(MutRef<FILE> file)` — flushes buffered output for `file` (supports UFCS, e.g., `stdout().flush()`).
+
+```text
+MutRef<FILE> out = stdout();
+print("hello");
+out.flush();
+flush(stderr());
+```
 
 
 ## generic functions
@@ -412,6 +431,10 @@ k.val[0].work.do[n + 4] = "Hi";
 
 Any string literal is compiled into type inferred by destination type.
 Valid destination types for string literals are `Slice<Char>`, `Array<Char, const N>`, and `List<Char>`.
+
+- **`Slice<Char>`** (default when untyped): points directly to the static string literal data without copying.
+- **`Array<Char, const N>`**: copies the literal bytes into a stack-allocated array of exact length `N`.
+- **`List<Char>`**: allocates a heap buffer and copies the literal bytes into it.
 
 
 ### cast

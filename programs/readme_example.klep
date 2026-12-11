@@ -3,10 +3,13 @@ struct Vec2 {
     Int32 y;
 }
 
+// base type
+/* 
 generic enum Option<T> {
     None,
     Some(T)
 }
+*/
 
 Int32 dot(Ref<Vec2> a, Ref<Vec2> b) {
     return a.x * b.x + a.y * b.y;

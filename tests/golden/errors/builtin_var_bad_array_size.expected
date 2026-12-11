@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/builtin_var_bad_array_size.klep:4:16: error: failed to parse as Int
+      Array<Int, -1> arr = [1];
+                 ^

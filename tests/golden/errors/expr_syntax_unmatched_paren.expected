@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/expr_syntax_unmatched_paren.klep:4:19: error: expected ')'
+      Int x = (1 + 2;
+                    ^

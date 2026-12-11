@@ -1,0 +1,84 @@
+// TEST: run
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+struct Point {
+    Int32 x;
+    Int32 y;
+}
+
+Void print_digit(Int64 x) {
+    putc(cast<Char>(48 + x));
+}
+
+Void print_i32_slice(Slice<Int32> s) {
+    Uint32 i = 0;
+    while (i < s.len) {
+        print_digit(s[i]);
+        i = i + 1;
+    }
+    putc('\n');
+}
+
+Void print_char_slice(Slice<Char> s) {
+    Uint32 i = 0;
+    while (i < s.len) {
+        putc(s[i]);
+        i = i + 1;
+    }
+    putc('\n');
+}
+
+Void ov(Slice<Int32> s) {
+    putc('S');
+    print_i32_slice(s);
+}
+
+Void ov(MutSlice<Int32> s) {
+    putc('M');
+    print_digit(s.len);
+    putc('\n');
+}
+
+generic T first<T>(Slice<T> s) {
+    return s[0];
+}
+
+Int main() {
+    Slice<Char> cs = "hello";
+    print_char_slice(cs);
+
+    Slice<Char> ce = "";
+    print_digit(ce.len);
+    putc('\n');
+
+    print_char_slice("abc");
+
+    Slice<Int32> s = [1, 2, 3];
+    print_i32_slice(s);
+
+    Slice<Int64> w = [4, 5];
+    print_digit(w.len);
+    print_digit(w[0]);
+    print_digit(w[1]);
+    putc('\n');
+
+    Slice<Int32> empty = [];
+    print_digit(empty.len);
+    putc('\n');
+
+    print_i32_slice([6, 7]);
+    ov([8, 9]);
+
+    print_digit(first([3, 4, 5]));
+    putc('\n');
+
+    Slice<Point> pts = [new Point { x = 1, y = 2 }, new Point { x = 3, y = 4 }];
+    print_digit(pts[0].x);
+    print_digit(pts[1].y);
+    putc('\n');
+
+    return 0;
+}

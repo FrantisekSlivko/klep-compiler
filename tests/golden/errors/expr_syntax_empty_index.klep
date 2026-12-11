@@ -1,0 +1,7 @@
+// TEST: error
+
+Int main() {
+    Array<Int, 2> arr = [1, 2];
+    Int x = arr[];
+    return 0;
+}

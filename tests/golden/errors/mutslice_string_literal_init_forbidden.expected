@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/mutslice_string_literal_init_forbidden.klep:4:24: type error: expected type MutSlice<Char>, but found String literal
+      MutSlice<Char> s = "hello";
+                         ^^^^^^^

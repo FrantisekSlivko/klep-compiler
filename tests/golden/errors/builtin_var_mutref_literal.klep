@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    MutRef<Int> r = 42;
+    return 0;
+}

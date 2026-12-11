@@ -981,7 +981,6 @@ typedef enum {
     BI_HELPER_LIST_PUSH = 0,
     BI_HELPER_LIST_RESERVE,
     BI_HELPER_PRINT_BOOL,
-    BI_HELPER_BOUNDS_CHECK,
 } BuiltinHelperKind;
 
 typedef struct {
@@ -1106,21 +1105,6 @@ void mir_emit_pending_builtin_helpers(FILE* restrict qbe_out, const TargetInfo* 
                     SV_v_args(ptr_reg), SV_v_args(ptr_reg));
             fprintf(qbe_out, "  ret\n");
             fprintf(qbe_out, "}\n");
-        } else if (k.kind == BI_HELPER_BOUNDS_CHECK) {
-            fprintf(qbe_out, "\ndata $__klep_str_bounds_err = { b \"\\n%%s: runtime error: bounds check failed len=%%u, index=%%u\\n\", b 0 }\n");
-            fprintf(qbe_out, "function $__klep_bounds_check(w %%len, w %%index, "SV_format" %%loc) {\n",
-                    SV_v_args(ptr_reg));
-            fprintf(qbe_out, "@entry\n");
-            fprintf(qbe_out, "  %%oob =w cugew %%index, %%len\n");
-            fprintf(qbe_out, "  jnz %%oob, @fail, @ok\n");
-            fprintf(qbe_out, "@fail\n");
-            fprintf(qbe_out, "  call $printf("SV_format" $__klep_str_bounds_err, ..., "SV_format" %%loc, w %%len, w %%index)\n",
-                    SV_v_args(ptr_reg), SV_v_args(ptr_reg));
-            fprintf(qbe_out, "  call $exit(w 1)\n");
-            fprintf(qbe_out, "  ret\n");
-            fprintf(qbe_out, "@ok\n");
-            fprintf(qbe_out, "  ret\n");
-            fprintf(qbe_out, "}\n");
         }
     }
     builtin_helpers_len = 0;
@@ -1148,20 +1132,14 @@ static void mir_instr_bounds_check_to_qbe(
     const TargetInfo* restrict target_info,
     SVList* restrict string_const_data
 ) {
-    record_builtin_helper((BuiltinHelperKey){
-        .kind = BI_HELPER_BOUNDS_CHECK,
-        .is_agg = false,
-        .val_ty = 'w',
-        .st_ty = 'w',
-        .elem_size = 0,
-    });
     const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
     const size_t loc_idx = intern_qbe_sv(string_const_data, instr->info.bounds_check.loc);
-    fprintf(qbe_out, "  call $__klep_bounds_check(w %%v%lu, w %%v%lu, "SV_format" $str%zu)\n",
+    fprintf(qbe_out, "  call $__klep_bounds_check(w %%v%lu, w %%v%lu, "SV_format" $str%zu, w %zu)\n",
             instr->info.bounds_check.len,
             instr->info.bounds_check.index,
             SV_v_args(ptr_reg),
-            loc_idx);
+            loc_idx,
+            instr->info.bounds_check.loc.len);
 }
 
 static const TC_typeid* builtin_list_elem_type(const MIR_instr* restrict instr) {

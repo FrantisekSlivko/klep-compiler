@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    MutSlice<Char> s = "hello";
+    return 0;
+}

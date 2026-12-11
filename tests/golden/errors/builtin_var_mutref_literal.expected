@@ -1,0 +1,5 @@
+
+<GOLDEN_DIR>/errors/builtin_var_mutref_literal.klep:4:21: type error: cannot take reference of temporary value
+      MutRef<Int> r = 42;
+                      ^^
+hint: 

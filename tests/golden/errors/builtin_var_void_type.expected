@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/builtin_var_void_type.klep:4:5: error: void as type not allowed here
+      Void x = 0;
+      ^^^^

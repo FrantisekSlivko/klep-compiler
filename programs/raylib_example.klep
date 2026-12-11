@@ -1,6 +1,4 @@
 
-import std::{*};
-
 // compile:
 // klep programs/raylib_example.klep -o out --cc-args "-lraylib"
 

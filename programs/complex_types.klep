@@ -1,10 +1,4 @@
 
-import std::{print, println};
-
-generic enum Option<T> {
-    None,
-    Some(T)
-}
 
 generic struct Node<T> {
     T value;

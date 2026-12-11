@@ -1,9 +1,7 @@
-import std::{*};
 
 Void greet() {
     print("I'm STD. Your new friend.\n");
 }
-
 
 generic struct Double<A, B> {
     A v1;

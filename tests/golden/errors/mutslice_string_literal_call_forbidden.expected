@@ -1,0 +1,5 @@
+
+<GOLDEN_DIR>/errors/mutslice_string_literal_call_forbidden.klep:7:5: type error: no matching overload for function 'takes_mut_slice' with argument types (Slice<Char>)
+      takes_mut_slice("hello");
+      ^^^^^^^^^^^^^^^
+note: candidate: Void takes_mut_slice(MutSlice<Char> s)

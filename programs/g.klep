@@ -2,10 +2,6 @@ extern void exit(int status)
     into
     Void exit(Int32 status);
 
-Void print_str(Slice<Char> str) {
-    // dummy fn
-}
-
 
 enum Semaphore {
     Red,
@@ -40,24 +36,24 @@ Int main() {
     Int x = 0;
     match x {
         0 => {
-            print_str("zero");
+            print("zero\n");
             x += 1;
         }
         1 => {
-            print_str("one");
+            print("one\n");
             x += 2;
         }
         2 => {
-            print_str("two");
+            print("two\n");
             x += 2;
         }
         n => {
             Int k = n + 4;
-            print_str("any");
+            print("any\n");
             if k < 20 {
-                print_str("any1");
+                print("any1\n");
             } else {
-                print_str("any2");
+                print("any2\n");
             }
         }
     }
@@ -73,41 +69,37 @@ Int main() {
 
      match s {
          Semaphore::Green => {
-             print_str("Green");
+             print("Green");
              x += 1;
          }
          Semaphore::Yellow => {
-             print_str("Yellow");
+             print("Yellow");
              x += 2;
          }
          Semaphore::Red => {
-             print_str("Red");
+             print("Red");
              x += 3;
          }
      }
      Int l = x.add(5);
- }
-
-generic enum Option<T> {
-    Some(T),
-    None
 }
+
 
 Void generic_enum_match_test() {
     Option<Int> v = new Option::Some(4);
 
     match v {
-        Option::Some(1) => {print_str("one");}
-        Option::Some(4) => {print_str("four");}
+        Option::Some(1) => { print("one"); }
+        Option::Some(4) => { print("four"); }
         Option::Some(n) => {
             if n > 10 {
-                print_str("big number");
+                print("big number");
             } else {
-                print_str("small number");
+                print("small number");
             }
         }
         Option::None => {
-            print_str("empty?");
+            print("empty?");
         }
     }
 }
@@ -134,7 +126,7 @@ generic T unwrap<T>(Option<T> item) {
             return n;
         }
         Option::None => {
-            print_str("unwrap failed\n");
+            print("unwrap failed\n");
             exit(1);
         }
     }
@@ -149,8 +141,8 @@ Void first_usage() {
     Int first = items.first();
 }
 
-// Void unwrap_usage() {
-//     Option<Int32> val = new Option::Some(15);
-//     Int32 v = val.unwrap();
-// }
+Void unwrap_usage() {
+    Option<Int32> val = new Option::Some(15);
+    Int32 v = val.unwrap();
+}
 

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/expr_type_bool_arith.klep:4:13: type error: expected type Int32, but found String literal
+      Int x = "hello" + 1;
+              ^^^^^^^

@@ -1,0 +1,32 @@
+extern type FILE;
+
+extern FILE* __klep_stdin()
+    into
+    MutRef<FILE> stdin();
+
+extern FILE* __klep_stdout()
+    into
+    MutRef<FILE> stdout();
+
+extern FILE* __klep_stderr()
+    into
+    MutRef<FILE> stderr();
+
+extern void __klep_flush(FILE* file)
+    into
+    Void flush(MutRef<FILE> file);
+
+generic enum Option<T> {
+    None,
+    Some(T)
+}
+
+generic enum Result<V, E> {
+    Ok(V),
+    Err(E)
+}
+
+generic void println<T>(T v) {
+    print(v);
+    print('\n');
+}

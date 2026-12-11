@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    Int x;
+    return 0;
+}

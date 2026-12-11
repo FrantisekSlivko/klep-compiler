@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/expr_syntax_empty_index.klep:5:17: error: failed to parse as Int
+      Int x = arr[];
+                  ^

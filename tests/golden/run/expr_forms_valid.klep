@@ -1,0 +1,83 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int add_two(Int a, Int b) {
+    return a + b;
+}
+
+Int mul_add(Int x) {
+    return x;
+}
+
+Int mul_add(Int acc, Int x) {
+    return acc * 10 + x;
+}
+
+Bool side_effect_false() {
+    print("SE ");
+    return false;
+}
+
+Bool side_effect_true() {
+    print("SE ");
+    return true;
+}
+
+Int main() {
+    // 1. Literals
+    Int lit_i = 42;
+    Float lit_f = 1.5;
+    Char lit_c = 'A';
+    Bool lit_b = true;
+    Array<Char, 2> lit_s = "hi";
+    Array<Int, 3> lit_a = [10, 20, 30];
+    print!(lit_i, ' ', lit_f, ' ', lit_c, ' ', lit_b, ' ', lit_s, '\n');
+
+    // 2. Arithmetic, precedence, parentheses
+    Int arith1 = 2 + 3 * 4 - 8 / 2;       // 2 + 12 - 4 = 10
+    Int arith2 = (2 + 3) * (4 - 1);       // 15
+    Int arith3 = 20 - 6 / 2 + 1;          // 20 - 3 + 1 = 18
+    print!(arith1, ' ', arith2, ' ', arith3, '\n');
+
+    // 3. Unary and negative literal forms
+    Int neg = -42;
+    Bool inv = !false;
+    Bool dbl_inv = !!lit_b;
+    print!(neg, ' ', inv, ' ', dbl_inv, '\n');
+
+    // 4. Comparisons
+    Bool c_eq = 5 == 5;
+    Bool c_ne = 5 != 6;
+    Bool c_lt = 3 < 4;
+    Bool c_le = 4 <= 4;
+    Bool c_gt = 7 > 2;
+    Bool c_ge = 7 >= 7;
+    print!(c_eq, ' ', c_ne, ' ', c_lt, ' ', c_le, ' ', c_gt, ' ', c_ge, '\n');
+
+    // 5. Short-circuit logical operators
+    Bool sc1 = false && side_effect_false(); // should NOT print SE
+    Bool sc2 = true || side_effect_true();   // should NOT print SE
+    Bool sc3 = true && side_effect_true();   // prints SE once
+    Bool sc4 = false || side_effect_false(); // prints SE once
+    print!(sc1, ' ', sc2, ' ', sc3, ' ', sc4, '\n');
+
+    // 6. cast<T>(expr) and box(expr)
+    Int64 widened = cast<Int64>(lit_i) + 8;
+    Box<Int> boxed = box(123);
+    Int unboxed = boxed;
+    print!(widened, ' ', unboxed, '\n');
+
+    // 7. Indexing and .len
+    Int elem = lit_a[1];
+    Uint len_a = lit_a.len;
+    Uint len_s = "klep".len;
+    print!(elem, ' ', len_a, ' ', len_s, '\n');
+
+    // 8. Function call, UFCS, and fold call
+    Int fn_res = add_two(10, 20);
+    Int ufcs_res = lit_i.add_two(25);
+    Int fold_res = mul_add!(1, 2, 3);
+    print!(fn_res, ' ', ufcs_res, ' ', fold_res, '\n');
+
+    return 0;
+}

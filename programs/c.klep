@@ -82,51 +82,7 @@ struct Single {
     Int64 x;
 }
 
-// struct Empty {}
-
-// struct Cycle {
-//     Cycle b;
-// }
-
-// struct CycleA {
-//     CycleB b;
-// }
-// struct CycleB {
-//     CycleA a;
-// }
-
-// generic enum Option<T> {
-//     Some(T),
-//     None
-// }
-//
-// generic struct Double<A> {
-//     A v1;
-//     A v2;
-// }
-//
-// struct Generics_Use {
-//     Option<Int32> val;
-//     Option<List<Option<Char>>> val2;
-// }
-//
-// enum Semaphore {
-//     Red,
-//     Yellow,
-//     Green,
-// }
-//
-// enum Int32_Option {
-//     Some(Int32),
-//     None,
-// }
-//
-// void test() {
-//     if ( 1 != 2 ) {
-//         print(10);
-//     }
-//
-// }
+struct Empty {}
 
 
 Int add(Int a, Int b) {

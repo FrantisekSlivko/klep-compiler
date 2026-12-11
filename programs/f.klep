@@ -30,12 +30,6 @@ Void loop() {
 }
 
 
-// Assuming an Option-like enum exists: enum Option<T> { Some(T), None }
-generic enum Option<T> {
-    Some(T),
-    None
-}
-
 List<List<Option<Ref<Int>>>> inference_nightmare(Slice<Int> base_ptr) {
     // The compiler must infer the types of deeply nested empty arrays,
     // payload-less enums, and explicit casts solely from the function's return type!

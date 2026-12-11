@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/expr_syntax_missing_rhs.klep:4:17: error: failed to parse as Int
+      Int x = 1 + ;
+                  ^

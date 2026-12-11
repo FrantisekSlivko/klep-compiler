@@ -13,14 +13,6 @@ extern int puts(char* s)
   Int32 my_puts(Ref<Char> s);
 
 
-// Option<Int32> main() {
-//     Int a = 3+4;
-//     Uint b = 100+2;
-//
-//     a = 10;
-//     b = a + 3;
-// }
-
 
 Int max(Uint a, Int8 b) {
     if (cast<Int32>(a) > cast<Int32>(b)) {
@@ -83,10 +75,6 @@ enum Color {
   Blue,
   Green,
   RGB(Uint8, Uint8, Uint8)
-}
-generic enum Option<T> {
-  Some(T),
-  None
 }
 
 Void struct_and_enum_constructors() {

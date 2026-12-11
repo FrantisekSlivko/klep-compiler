@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    Box<Int> b = 42;
+    return 0;
+}

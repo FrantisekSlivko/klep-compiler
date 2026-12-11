@@ -1,0 +1,28 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Void flush_helper(MutRef<FILE> f) {
+    f.flush();
+}
+
+Int main() {
+    MutRef<FILE> in_stream = stdin();
+    MutRef<FILE> out_stream = stdout();
+    MutRef<FILE> err_stream = stderr();
+
+    print("before flush ");
+    flush(out_stream);
+
+    print("after direct flush ");
+    out_stream.flush();
+
+    err_stream.flush();
+    flush(in_stream);
+    flush_helper(err_stream);
+
+    stdout();
+
+    print("done\n");
+    out_stream.flush();
+    return 0;
+}

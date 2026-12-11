@@ -1,0 +1,9 @@
+// TEST: error
+
+Void takes_mut_slice(MutSlice<Char> s) {
+}
+
+Int main() {
+    takes_mut_slice("hello");
+    return 0;
+}

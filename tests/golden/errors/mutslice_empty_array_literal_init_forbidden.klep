@@ -1,0 +1,6 @@
+// TEST: error
+
+Int main() {
+    MutSlice<Int32> s = [];
+    return 0;
+}

@@ -60,16 +60,6 @@ generic struct ListViewer<L> {
     Uint32 position;
 }
 
-generic enum Option<T> {
-    Some(T),
-    None
-}
-
-generic enum Result<T, E> {
-    Ok(T),
-    Err(E)
-}
-
 
 generic struct Double<A, B> {
     A a;

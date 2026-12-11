@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/builtin_var_box_without_box.klep:4:18: type error: expected type Box<Int32>, but found Integer literal
+      Box<Int> b = 42;
+                   ^^

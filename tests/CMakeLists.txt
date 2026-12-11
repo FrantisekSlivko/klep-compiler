@@ -6,7 +6,7 @@ function(add_golden_test name)
         COMMAND
             ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/run_golden.py
-            --compiler $<TARGET_FILE:main>
+            --compiler $<TARGET_FILE:klep>
             --input ${CMAKE_CURRENT_SOURCE_DIR}/golden/${name}.klep
             --expected ${CMAKE_CURRENT_SOURCE_DIR}/golden/${name}.expected
     )

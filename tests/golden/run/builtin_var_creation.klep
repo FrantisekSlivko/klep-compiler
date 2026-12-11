@@ -1,0 +1,55 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int main() {
+    // Signed integers
+    Int8 i8 = -10;
+    Int16 i16 = -200;
+    Int32 i32 = -3000;
+    Int64 i64 = -40000;
+
+    // Unsigned integers
+    Uint8 u8 = 10;
+    Uint16 u16 = 200;
+    Uint32 u32 = 3000;
+    Uint64 u64 = 40000;
+
+    // Floats, Char, Bool
+    Float32 f32 = 1.5;
+    Float64 f64 = 2.25;
+    Char ch = 'K';
+    Bool b_true = true;
+    Bool b_false = false;
+
+    // Type aliases
+    Int a_int = 42;
+    Uint a_uint = 84;
+    Float a_float = 3.5;
+
+    // Storage types
+    Array<Int, 3> arr = [1, 2, 3];
+    Array<Char, 4> str_arr = "klep";
+    List<Int> lst = [10, 20];
+    Ref<Int> r_int = a_int;
+    Int mut_target = 5;
+    MutRef<Int> mr_int = mut_target;
+    Box<Int> bx = box(99);
+    Slice<Int> sl_arr = arr;
+    Slice<Int> sl_lst = lst;
+    MutSlice<Int> msl_lst = lst;
+
+    // Mutate through MutRef and MutSlice to confirm mutability
+    mr_int = 15;
+    msl_lst[0] = 11;
+
+    print!(i8, ' ', i16, ' ', i32, ' ', i64, '\n');
+    print!(u8, ' ', u16, ' ', u32, ' ', u64, '\n');
+    print!(f32, ' ', f64, ' ', ch, ' ', b_true, ' ', b_false, '\n');
+    print!(a_int, ' ', a_uint, ' ', a_float, '\n');
+    print!(arr[0], ' ', arr[1], ' ', arr[2], ' ', str_arr, '\n');
+    print!(lst[0], ' ', lst[1], '\n');
+    print!(r_int, ' ', mr_int, ' ', mut_target, ' ', bx, '\n');
+    print!(sl_arr.len, ' ', sl_arr[1], ' ', sl_lst.len, ' ', sl_lst[0], '\n');
+
+    return 0;
+}

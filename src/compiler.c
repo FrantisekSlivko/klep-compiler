@@ -203,6 +203,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         .module_path_id = main_id
     };
     modules.array[main_id].source_loaded = true;
+
     // Steps 2-4 iterative parsing loop
     while (1) {
         // 4. Go through path_map / sequential modules list, find first unparsed path; if all parsed, stop
@@ -243,6 +244,38 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             imports.array[n].resolved_module_id = register_module_path(path_map, &modules, import_canon_path);
         }
     }
+
+    char base_klep_path_buf[1024];
+    if (!resolve_std_file_path("base.klep", base_klep_path_buf, sizeof(base_klep_path_buf))) {
+        free(canonical_cwd_cstr);
+        exit(1);
+    }
+    const SV base_klep_canon_path = canonicalize_path_or_die(base_klep_path_buf);
+    const ModulePathId base_module_id = register_module_path(path_map, &modules, base_klep_canon_path);
+    if (!modules.array[base_module_id].source_loaded) {
+        const SV canon_path = modules.array[base_module_id].canonical_path;
+        const SV file_source = load_file_contents(canon_path.start);
+        modules.array[base_module_id].source_info = (SourceInfo) {
+            .source = file_source,
+            .source_filename = path_relative_to_base(canon_path, canonical_cwd),
+            .module_path_id = modules.array[base_module_id].id
+        };
+        modules.array[base_module_id].source_loaded = true;
+    }
+    if (!modules.array[base_module_id].parsed) {
+        modules.array[base_module_id].parser = initial_parsing(modules.array[base_module_id].source_info, &global_compiler_state);
+        modules.array[base_module_id].parsed = true;
+    }
+    for (size_t m = 0; m < modules.len; m++) {
+        if (m == base_module_id || !modules.array[m].parsed) continue;
+        IR_import_LIST_push(&modules.array[m].parser.type_table.imports, (IR_import){
+            .kind = IR_IMPORT_KIND__Wildcard,
+            .module_path = SpannedIdentifier_LIST_new_with_capacity(0),
+            .items = SpannedIdentifier_LIST_new_with_capacity(0),
+            .span = (TokenSpan){0},
+            .resolved_module_id = base_module_id,
+        });
+    }
     // All parsers are now available in `modules.array[0 .. modules.len - 1]` for building the global type table.
     // Parser main_p = modules.array[main_id].parser;
 
@@ -255,6 +288,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     if (compiler_args->emit_hir) {
         printf("HIR EMISSION START\n");
         for (size_t m = 0; m < modules.len; m++) {
+            if (m == base_module_id) continue;
             const CompilationModule* cm = &modules.array[m];
             printf("module %lu at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
             for (size_t f = 0; f < cm->parser.functions.len; f++) {
@@ -400,11 +434,32 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     MIR_func_LIST mir_funcs = TC_typecheck_and_lower(identifier_map, &modules.array[main_id].parser.functions, &nct, &target_info, &source_info, &type_needing_destructor, main_id, &modules);
 
     // create CFFI wrappers for all parsed modules
+    const size_t user_mir_funcs_len = mir_funcs.len;
     for (size_t m = 0; m < modules.len; m++) {
         const CompilationModule* mod = &modules.array[m];
         if (!mod->parsed) continue;
         for (size_t f = 0; f < mod->parser.external_functions.len; f++) {
             const CFFI_IR_extern_fn fn = mod->parser.external_functions.array[f];
+            if (m == base_module_id) {
+                const SV mangled_name = mangle_function_name(&fn.kelp_fn_name, mod->id, 0);
+                bool used = false;
+                for (size_t mf_idx = 0; mf_idx < user_mir_funcs_len && !used; mf_idx++) {
+                    const MIR_func* mf = &mir_funcs.array[mf_idx];
+                    for (size_t b = 0; b < mf->blocks.len && !used; b++) {
+                        const MIR_block* blk = &mf->blocks.array[b];
+                        for (size_t i = 0; i < blk->instructions.len; i++) {
+                            const MIR_instr* instr = &blk->instructions.array[i];
+                            if (instr->type == MIR_TY__CALL &&
+                                instr->info.call.raw_name.len == mangled_name.len &&
+                                (mangled_name.len == 0 || memcmp(instr->info.call.raw_name.start, mangled_name.start, mangled_name.len) == 0)) {
+                                used = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!used) continue;
+            }
             const MIR_func mir_func = create_wrap_cffi_fn(fn, &nct, &target_info, &mod->source_info, identifier_map, mod->id, &modules);
             MIR_func_LIST_push(&mir_funcs, mir_func);
         }
@@ -414,6 +469,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     if (compiler_args->emit_mir) {
         printf("MIR EMISSION START\n");
         for (size_t m = 0; m < modules.len; m++) {
+            if (m == base_module_id) continue;
             const CompilationModule* cm = &modules.array[m];
             printf("module %lu at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
             for (size_t f = 0; f < mir_funcs.len; f++) {
@@ -480,12 +536,12 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
 
 
-    FILE* qbe_in = backend_open(compiler_args);
-
-    if (qbe_in == NULL) {
-        perror("backend_open");
+    BackendHandle backend_handle = {0};
+    if (!backend_open(&backend_handle, compiler_args)) {
+        free(canonical_cwd_cstr);
         exit(1);
     }
+    FILE* qbe_in = backend_handle.file;
 
     TC_typeid_LIST qbe_type_table = TC_typeid_LIST_new();
     SVList global_string_const_table = SVList_new();
@@ -515,7 +571,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     }
 
 
-    if (!backend_close(qbe_in, compiler_args)) {
+    if (!backend_close(&backend_handle, compiler_args)) {
         free(canonical_cwd_cstr);
         exit(1);
     }
