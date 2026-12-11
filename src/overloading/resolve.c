@@ -96,6 +96,22 @@ static OverloadMatchRank score_argument_compatibility(
             is_type_eq(unwrapped_arg_t.info.contained, param_t->info.contained)) {
             return OVERLOAD_MATCH_INCOMPATIBLE;
         }
+        if (unwrapped_arg_t.ty == TC_TY_MutRef &&
+            unwrapped_arg_t.info.contained->ty == TC_TY_List &&
+            (param_t->ty == TC_TY_Slice || param_t->ty == TC_TY_MutSlice) &&
+            is_type_eq(unwrapped_arg_t.info.contained->info.contained, param_t->info.contained)) {
+            return did_deref ? OVERLOAD_MATCH_AUTO_DEREF_CONVERT : OVERLOAD_MATCH_WIDENING;
+        }
+        if (unwrapped_arg_t.ty == TC_TY_Ref &&
+            unwrapped_arg_t.info.contained->ty == TC_TY_List &&
+            param_t->ty == TC_TY_Slice &&
+            is_type_eq(unwrapped_arg_t.info.contained->info.contained, param_t->info.contained)) {
+            return did_deref ? OVERLOAD_MATCH_AUTO_DEREF_CONVERT : OVERLOAD_MATCH_WIDENING;
+        }
+        if (unwrapped_arg_t.ty == TC_TY_Ref &&
+            param_t->ty == TC_TY_MutSlice) {
+            return OVERLOAD_MATCH_INCOMPATIBLE;
+        }
         unwrapped_arg_t = *unwrapped_arg_t.info.contained;
         did_deref = true;
     }
@@ -684,6 +700,7 @@ uint64_t calc_type_specificity(const IR_typeuse* t, const SpannedIdentifier_LIST
 typedef struct {
     IR_generic_function* gf;
     size_t auto_refs;
+    size_t auto_derefs;
     size_t penalty;
 } ViableGenericCandidate;
 
@@ -692,6 +709,12 @@ static bool generic_candidate_dominates(const ViableGenericCandidate* a, const V
         return true;
     }
     if (a->auto_refs > b->auto_refs) {
+        return false;
+    }
+    if (a->auto_derefs < b->auto_derefs) {
+        return true;
+    }
+    if (a->auto_derefs > b->auto_derefs) {
         return false;
     }
     bool one_greater = false;
@@ -792,6 +815,7 @@ OverloadResolutionResult resolve_function_overload(
         const ModulePathId cand_mod_id = gf->fn.is_builtin ? current_module_id : gf->fn.module_id;
 
         TC_GenericArgMap_LIST map = TC_GenericArgMap_LIST_new_with_capacity(gf->generic_args.len);
+        size_t cand_auto_derefs = 0;
 
         const bool b = try_match_generic_function_args(
             gf,
@@ -801,12 +825,13 @@ OverloadResolutionResult resolve_function_overload(
             nct,
             target_info,
             cand_source_info,
-            identifier_map
+            identifier_map,
+            &cand_auto_derefs
         );
         TC_GenericArgMap_LIST_free(&map);
         if (b) {
             size_t cand_auto_refs = 0;
-            size_t cand_penalty = 0;
+            size_t cand_penalty = cand_auto_derefs * rank_to_penalty(OVERLOAD_MATCH_AUTO_DEREF);
             for (size_t a = 0; a < args.len; a++) {
                 const IR_typeuse* param_type = &gf->fn.args.array[a].type;
                 size_t arg_penalty = 0;
@@ -855,6 +880,7 @@ OverloadResolutionResult resolve_function_overload(
             viable_generics[viable_generics_len++] = (ViableGenericCandidate){
                 .gf = gf,
                 .auto_refs = cand_auto_refs,
+                .auto_derefs = cand_auto_derefs,
                 .penalty = cand_penalty
             };
         } else {

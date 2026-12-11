@@ -34,3 +34,18 @@ generic void println<T>(T v) {
     print(v);
     print('\n');
 }
+
+extern char* __klep_read_line(uint32_t* out_len, bool* failed)
+    into
+MutRef<Char> __klep_read_line(MutRef<Uint32> out_len, MutRef<Bool> failed);
+
+Option<List<Char>> read_line() {
+    Uint32 len = 0;
+    Bool failed = false;
+    MutRef<Char> ptr = __klep_read_line(len, failed);
+    if failed {
+        return new Option::None;
+    }
+    return new Option::Some(__klep_list_from_raw(ptr, len));
+}
+

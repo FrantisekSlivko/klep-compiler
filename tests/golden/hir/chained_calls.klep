@@ -1,0 +1,40 @@
+// TEST: hir
+
+struct BoxVal {
+    Int val;
+}
+
+struct Holder {
+    BoxVal inner;
+}
+
+BoxVal make_box(Int v) {
+    return new BoxVal { val = v };
+}
+
+BoxVal bump(BoxVal b) {
+    return new BoxVal { val = b.val + 1 };
+}
+
+Int get_val(BoxVal b) {
+    return b.val;
+}
+
+Void emit(BoxVal b) {
+    Int x = b.val;
+    print(x);
+}
+
+Int main() {
+    make_box(1).bump().emit();
+
+    Holder h = new Holder { inner = make_box(2) };
+    h.inner.emit();
+
+    List<BoxVal> list = [make_box(3)];
+    list[0].emit();
+
+    Int a = make_box(4).bump().get_val();
+    Int b = h.inner.val;
+    return a + b;
+}

@@ -308,6 +308,71 @@ static void ensure_temporal_entry(
     };
 }
 
+typedef struct {
+    uint64_t ptr_temp;
+    TC_typeid enum_ty;
+    bool is_mut;
+} UnwrappedEnumPtr;
+
+static UnwrappedEnumPtr unwrap_enum_ptr(
+    const IR_temporal enum_src,
+    size_t* restrict highest_temporal,
+    TC_Entry_LIST* restrict temporals_map,
+    IR_temporal_LIST* restrict promoted_temps,
+    TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info,
+    MIR_instr_LIST* restrict mir_instrs
+) {
+    const TC_typeid src_ty = temporals_map->array[enum_src.val].type;
+    if (src_ty.ty != TC_TY_Ref && src_ty.ty != TC_TY_MutRef && src_ty.ty != TC_TY_Box) {
+        INTERNAL_ERROR()
+    }
+
+    bool is_mut = true;
+    TC_typeid cur_ty = TC_typeid_deep_copy(&src_ty);
+    uint64_t cur_temp = use_value(
+        enum_src,
+        highest_temporal,
+        temporals_map,
+        promoted_temps,
+        nct,
+        target_info,
+        mir_instrs
+    ).val;
+
+    while (cur_ty.ty == TC_TY_Ref || cur_ty.ty == TC_TY_MutRef || cur_ty.ty == TC_TY_Box) {
+        if (cur_ty.ty == TC_TY_Ref) {
+            is_mut = false;
+        }
+        const TC_typeid* inner = cur_ty.info.contained;
+        if (inner->ty == TC_TY_Ref || inner->ty == TC_TY_MutRef || inner->ty == TC_TY_Box) {
+            const uint64_t new_temporal = (*highest_temporal)++;
+            mir_emit(mir_instrs, (MIR_instr){
+                .type = MIR_TY__READ_PTR_COPY,
+                .info.read_ptr = {
+                    .dest = new_temporal,
+                    .ptr = cur_temp,
+                    .offset = 0,
+                    .read_size = target_info->ptr_size,
+                    .value_type = TC_typeid_deep_copy(inner)
+                }
+            });
+            cur_temp = new_temporal;
+            cur_ty = TC_typeid_deep_copy(inner);
+            ensure_temporal_entry(temporals_map, new_temporal, &cur_ty, false);
+        } else {
+            cur_ty = TC_typeid_deep_copy(inner);
+            break;
+        }
+    }
+
+    return (UnwrappedEnumPtr){
+        .ptr_temp = cur_temp,
+        .enum_ty = cur_ty,
+        .is_mut = is_mut,
+    };
+}
+
 static TokenSpan ir_error_info_to_span(const IR_func* fn, const IR_instr* instr) {
     if (instr->error_info_index >= fn->error_info_list.len) {
         return (TokenSpan){0};
@@ -823,6 +888,12 @@ MIR_func lowering_and_emission_pass_over_fn(
 
 
                     if (instr_nth + 1 < block.instructions.len && block.instructions.array[instr_nth+1].ty == IR_INST_TY__MATCH_META__TARGET && (src_t.ty == TC_TY_Ref || src_t.ty == TC_TY_MutRef)) {
+                        if (instr.info.ref_of.is_mut && src_t.ty == TC_TY_Ref) {
+                            const SV msg = SV_from_str("cannot mutably match on an immutable reference");
+                            type_error(&source_info->source, &source_info->source_filename,
+                                       &fn.error_info_list.array[instr.error_info_index].info.ref_of.value.sv, &msg);
+                            exit(1);
+                        }
                         const IR_temporal src_val = use_value(
                             instr.info.ref_of.src,
                             &highest_temporal,
@@ -2249,7 +2320,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     // 2. Extract the inner element type
                     TC_typeid* element_ty;
                     switch (list.type.ty) {
-                        case TC_TY_Void: INTERNAL_ERROR()
+                        case TC_TY_Void: // INTERNAL_ERROR()
                         case TC_TY_Primitive:
                         case TC_TY_Struct:
                         case TC_TY_Box:
@@ -2262,7 +2333,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                                SV_v_args(list_ty_sv));
                             const SV msg = SV_from_str_len(r_msg, len);
                             type_error(&source_info->source, &source_info->source_filename,
-                                       &fn.error_info_list.array[instr.error_info_index].info.index_array.index_expr.sv,
+                                       &fn.error_info_list.array[instr.error_info_index].info.index_array.origin.sv,
                                        &msg);
                             exit(1);
                         }
@@ -3574,6 +3645,13 @@ MIR_func lowering_and_emission_pass_over_fn(
                 }
                 case IR_INST_TY__MATCH_META__TARGET: {
                     const TC_typeid target_t = temporals_map->array[instr.info.match_meta__target.target.val].type;
+                    if (instr.info.match_meta__target.is_mut && target_t.ty == TC_TY_Ref) {
+                        const SV msg = SV_from_str("cannot mutably match on an immutable reference");
+                        type_error(&source_info->source, &source_info->source_filename,
+                                   &fn.error_info_list.array[instr.error_info_index].info.match_meta__target.expr.sv,
+                                   &msg);
+                        exit(1);
+                    }
                     // const IR_temporal_and_TC_type res = perf_auto_deref(&target_t, &instr.info.match_meta__target.target, &highest_temporal, temporals_map);
 
                     TC_typeid res_t = target_t;
@@ -3690,14 +3768,17 @@ MIR_func lowering_and_emission_pass_over_fn(
                     break;
                 }
                 case ENUM_GET_FIELD_PTR: {
-                    const TC_typeid et = temporals_map->array[instr.info.enum_get_field_ptr.enum_src.val].type;
+                    const UnwrappedEnumPtr unwrapped = unwrap_enum_ptr(
+                        instr.info.enum_get_field_ptr.enum_src,
+                        &highest_temporal,
+                        temporals_map,
+                        &promoted_temps,
+                        nct,
+                        target_info,
+                        &mir_instrs
+                    );
 
-                    // const IR_temporal_and_TC_type et_t = perf_auto_deref(&et, &instr.info.enum_value_extract.enum_src, &highest_temporal, temporals_map);
-                    if (et.ty != TC_TY_Ref && et.ty != TC_TY_MutRef) {
-                        INTERNAL_ERROR()
-                    }
-
-                    const TC_typeid et_t_type = *et.info.contained;
+                    const TC_typeid et_t_type = unwrapped.enum_ty;
 
                     if (et_t_type.ty != TC_TY_Enum) {
                         const SV et_sv = format_TC_typeid(&et_t_type, identifier_map, nct);
@@ -3747,7 +3828,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     TC_typeid* extracted_val_t_r = malloc(sizeof(TC_typeid));
                     *extracted_val_t_r = edef.variants.array[v_nth].values[instr.info.enum_get_field_ptr.value_nth];
                     const TC_typeid extracted_val_t = (TC_typeid) {
-                        .ty = (et.ty == TC_TY_MutRef) ? TC_TY_MutRef : TC_TY_Ref,
+                        .ty = unwrapped.is_mut ? TC_TY_MutRef : TC_TY_Ref,
                         .info.contained = extracted_val_t_r,
                     };
                     const TC_typeid should_be_t = temporals_map->array[instr.info.enum_get_field_ptr.dest.val].type;
@@ -3777,7 +3858,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         .type = MIR_TY__CALC_PTR,
                         .info.calc_ptr = {
                             .dest = instr.info.enum_get_field_ptr.dest.val,
-                            .base = instr.info.enum_get_field_ptr.enum_src.val,
+                            .base = unwrapped.ptr_temp,
                             .offset = val_offset,
                             .scale = sz.size,
                             .index = 0,
@@ -3804,14 +3885,17 @@ MIR_func lowering_and_emission_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__ENUM_VARIANT_NUMBER_EXTRACT: {
-                    const TC_typeid enum_t = temporals_map->array[instr.info.enum_variant_number_extract.enum_src.val].type;
-                    // const IR_temporal_and_TC_type au_t = perf_auto_deref(&enum_t, &instr.info.enum_variant_number_extract.enum_src, &highest_temporal, temporals_map);
+                    const UnwrappedEnumPtr unwrapped = unwrap_enum_ptr(
+                        instr.info.enum_variant_number_extract.enum_src,
+                        &highest_temporal,
+                        temporals_map,
+                        &promoted_temps,
+                        nct,
+                        target_info,
+                        &mir_instrs
+                    );
 
-                    if (enum_t.ty != TC_TY_Ref && enum_t.ty != TC_TY_MutRef) {
-                        INTERNAL_ERROR()
-                    }
-
-                    const TC_typeid au_t_type = *enum_t.info.contained;
+                    const TC_typeid au_t_type = unwrapped.enum_ty;
 
                     if (au_t_type.ty != TC_TY_Enum) {
                         // type_error(&source_info->source, &source_info->source_filename);
@@ -3851,7 +3935,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         .type = MIR_TY__READ_PTR_COPY,
                         .info.read_ptr = {
                             .dest = instr.info.enum_variant_number_extract.dest.val,
-                            .ptr = instr.info.enum_variant_number_extract.enum_src.val,
+                            .ptr = unwrapped.ptr_temp,
                             .offset = 0,
                             .read_size = edef.discriminant_size,
                             .value_type = (TC_typeid) {

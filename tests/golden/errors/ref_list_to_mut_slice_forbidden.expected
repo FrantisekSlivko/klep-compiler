@@ -1,0 +1,5 @@
+
+<GOLDEN_DIR>/errors/ref_list_to_mut_slice_forbidden.klep:8:5: type error: no matching overload for function 'takes_mut_slice' with argument types (Ref<List<Int32>>)
+      takes_mut_slice(r);
+      ^^^^^^^^^^^^^^^
+note: candidate: Void takes_mut_slice(MutSlice<Int32> s)

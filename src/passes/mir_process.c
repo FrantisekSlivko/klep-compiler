@@ -50,7 +50,7 @@ MIR_func TC_process_fn(
     /// determine if variable is no longer a pure temporal, but ALLOC->PTR
     IR_temporal_LIST promote_to_stack_temps = IR_temporal_LIST_new();
 
-    variable_storage_promotion_pass(fn, identifier_map, temporals, &promote_to_stack_temps, &call_cache, nct, target_info, source_info, modules);
+    variable_storage_promotion_pass(fn, identifier_map, functions, temporals, &promote_to_stack_temps, &call_cache, nct, target_info, source_info, current_module_id, modules);
 
     // printf("------- promote_to_stack_temps ---- \n");
     // for(size_t n = 0; n < promote_to_stack_temps.len; n++) {

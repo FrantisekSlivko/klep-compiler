@@ -738,6 +738,9 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 (instr->info.cast.from_type.ty == TC_TY_MutRef && instr->info.cast.to_type.ty == TC_TY_Ref) ||
                 (instr->info.cast.from_type.ty == TC_TY_MutSlice && instr->info.cast.to_type.ty == TC_TY_Slice) ||
                 (instr->info.cast.from_type.ty == TC_TY_List &&
+                 (instr->info.cast.to_type.ty == TC_TY_Slice || instr->info.cast.to_type.ty == TC_TY_MutSlice)) ||
+                ((instr->info.cast.from_type.ty == TC_TY_MutRef || instr->info.cast.from_type.ty == TC_TY_Ref) &&
+                 instr->info.cast.from_type.info.contained->ty == TC_TY_List &&
                  (instr->info.cast.to_type.ty == TC_TY_Slice || instr->info.cast.to_type.ty == TC_TY_MutSlice))
             ) {
                 const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
@@ -1264,6 +1267,22 @@ static void mir_instr_builtin_call_to_qbe(
             });
             fprintf(qbe_out, "  call $__klep_list_reserve_%zu("SV_format" %%v%lu, w %%v%lu)\n",
                     elem_sa.size, SV_v_args(ptr_reg), list_ptr, min_cap);
+            break;
+        }
+        case BUILTIN_LIST_FROM_RAW: {
+            if (instr->info.builtin_call.has_dest) {
+                const MIR_temporal_id ptr = instr->info.builtin_call.args.array[0];
+                const MIR_temporal_id len = instr->info.builtin_call.args.array[1];
+                const MIR_temporal_id dest = instr->info.builtin_call.dest;
+                fprintf(qbe_out, "  store"SV_format" %%v%lu, %%v%lu\n",
+                        SV_v_args(ptr_reg), ptr, dest);
+                fprintf(qbe_out, "  %%bi_%lu_len_ptr ="SV_format" add %%v%lu, %u\n",
+                        bid, SV_v_args(ptr_reg), dest, target_info->ptr_size);
+                fprintf(qbe_out, "  storew %%v%lu, %%bi_%lu_len_ptr\n", len, bid);
+                fprintf(qbe_out, "  %%bi_%lu_cap_ptr ="SV_format" add %%v%lu, %u\n",
+                        bid, SV_v_args(ptr_reg), dest, target_info->ptr_size + 4);
+                fprintf(qbe_out, "  storew %%v%lu, %%bi_%lu_cap_ptr\n", len, bid);
+            }
             break;
         }
         case BUILTIN_PRINT_SLICE_CHAR: {

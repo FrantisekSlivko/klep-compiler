@@ -1,0 +1,108 @@
+type :t0 = align 4 { w }
+type :t1 = align 8 { b 24 }
+
+
+function :t0 $FN__M0_O0__make_box(w %v1) {
+@block_0
+  %v2 =l alloc4 4
+  %si2off0 =l add %v2, 0
+  storew %v1, %si2off0
+  %v3 =l copy %v2
+  ret %v3
+}
+
+
+function :t0 $FN__M0_O0__bump(:t0 %v1) {
+@block_0
+  %v5 =l alloc4 4
+  %v2 =l copy %v1
+  %v3 =w copy 1
+  %v7 =w loadsw %v2
+  %v4 =w add %v7, %v3
+  %si5off0 =l add %v5, 0
+  storew %v4, %si5off0
+  %v6 =l copy %v5
+  ret %v6
+}
+
+
+function w $FN__M0_O0__get_val(:t0 %v1) {
+@block_0
+  %v2 =l copy %v1
+  %v4 =w loadsw %v2
+  %v3 =w copy %v4
+  ret %v3
+}
+
+
+function $FN__M0_O0__touch(:t0 %v1) {
+@block_0
+  %v2 =l copy %v1
+  %v4 =w loadsw %v2
+  %v3 =w copy %v4
+  ret
+}
+
+
+export function w $main() {
+@block_0
+  %v1 =w copy 1
+  %v2 =:t0 call $FN__M0_O0__make_box (w  %v1)
+  %v3 =:t0 call $FN__M0_O0__bump (:t0  %v2)
+  call $FN__M0_O0__touch (:t0  %v3)
+  %v5 =w copy 4
+  %v6 =:t0 call $FN__M0_O0__make_box (w  %v5)
+  %v7 =:t0 call $FN__M0_O0__bump (:t0  %v6)
+  %v8 =w call $FN__M0_O0__get_val (:t0  %v7)
+  %v9 =w copy %v8
+  %v10 =w copy %v9
+  %v11 =w copy %v10
+  ret %v11
+}
+
+
+function :t1 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_0_len_ptr =l add %v9, 8
+  storew %v15, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v9, 12
+  storew %v15, %bi_0_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+

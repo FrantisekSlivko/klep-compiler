@@ -1,6 +1,7 @@
 
 #include "variable_storage_promotion.h"
 
+#include "overloading/resolve.h"
 #include "passes/type_utils.h"
 #include "passes/typechecking/perf.h"
 #include "typeresolve/type_resolve.h"
@@ -9,12 +10,14 @@
 void variable_storage_promotion_pass(
     const IR_func fn,
     khash_t(sv_u64_map)* restrict identifier_map,
+    const IR_func_LIST* restrict functions,
     const TC_Entry_LIST temporals,
     IR_temporal_LIST* restrict promote_to_stack_temps,
     const TC_FnCallCache* restrict call_cache,
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
+    ModulePathId current_module_id,
     const CompilationModule_LIST* restrict modules
 ) {
 
@@ -151,20 +154,46 @@ void variable_storage_promotion_pass(
                 case IR_INST_TY__OP_NOT:
                 case IR_INST_TY__RETURN_VOID:
                 case IR_INST_TY__RETURN:
+                    break;
                 case IR_INST_TY__FN_CALL_RETVOID:
                 case IR_INST_TY__FN_CALL_RETVAL: {
+                    const bool is_retval = (instr.ty == IR_INST_TY__FN_CALL_RETVAL);
+                    const IR_temporal_LIST* call_args = is_retval
+                                                            ? instr.info.fn_call_retval.args
+                                                            : instr.info.fn_call_retvoid.args;
                     const IR_func* target_fn = TC_FnCallCache_get(call_cache, (size_t)block_id, instr_nth, nct);
+                    if (target_fn == NULL) {
+                        const IR_path fn_path = is_retval
+                                                    ? instr.info.fn_call_retval.path
+                                                    : instr.info.fn_call_retvoid.path;
+                        OverloadResolutionResult over_rs = resolve_function_overload(
+                            fn_path,
+                            call_args,
+                            is_retval ? instr.info.fn_call_retval.dest : (IR_temporal){0},
+                            &temporals,
+                            functions,
+                            nct,
+                            target_info,
+                            source_info,
+                            identifier_map,
+                            NULL,
+                            current_module_id,
+                            modules
+                        );
+                        if (over_rs.status == OVERLOAD_RESULT_SUCCESS) {
+                            target_fn = over_rs.resolved_fn;
+                        }
+                        free_overload_resolution_result(&over_rs);
+                    }
                     if (target_fn == NULL) {
                         break;
                     }
-                    const IR_temporal_LIST* call_args = instr.ty == IR_INST_TY__FN_CALL_RETVAL
-                                                            ? instr.info.fn_call_retval.args
-                                                            : instr.info.fn_call_retvoid.args;
                     if (target_fn->args.len != call_args->len) {
                         break;
                     }
-                    const CompilationModule* callee_mod = find_module_by_id(modules, target_fn->module_id);
+                    const CompilationModule* callee_mod = target_fn->is_builtin ? NULL : find_module_by_id(modules, target_fn->module_id);
                     const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
+                    const ModulePathId callee_module_id = target_fn->is_builtin ? current_module_id : target_fn->module_id;
 
                     for (size_t a = 0; a < call_args->len; a++) {
                         const IR_temporal arg_temp = call_args->array[a];
@@ -178,7 +207,7 @@ void variable_storage_promotion_pass(
                             target_info,
                             callee_source_info,
                             identifier_map,
-                            target_fn->module_id,
+                            callee_module_id,
                             modules
                         );
                         if ((expected_t.ty == TC_TY_Ref || expected_t.ty == TC_TY_MutRef) &&

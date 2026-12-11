@@ -1,0 +1,15 @@
+// TEST: error
+
+Void takes_mut_slice(MutSlice<Int32> s) {
+    s[0] = 99;
+}
+
+Void helper(Ref<List<Int32>> r) {
+    takes_mut_slice(r);
+}
+
+Int main() {
+    List<Int32> nums = [1, 2, 3];
+    helper(nums);
+    return 0;
+}

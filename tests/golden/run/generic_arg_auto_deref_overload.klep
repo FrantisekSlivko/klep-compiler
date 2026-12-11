@@ -1,0 +1,37 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+generic T id<T>(T val) {
+    return val;
+}
+
+generic Int32 pick<T>(Ref<T> x) {
+    return 1;
+}
+
+generic Int32 pick<T>(T x) {
+    return 2;
+}
+
+Int32 choose(Char c) {
+    return 10;
+}
+
+generic Int32 choose<T>(T x) {
+    return 20;
+}
+
+Int main() {
+    Int32 x = 42;
+    Ref<Int32> xr = x;
+    Ref<Int32> same = id(xr);
+    print!(same, "\n");
+
+    print!(pick(xr), "\n");
+    print!(pick(x), "\n");
+
+    Slice<Char> s = "Z";
+    print!(choose(s[0]), "\n");
+
+    return 0;
+}

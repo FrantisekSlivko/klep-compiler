@@ -2330,6 +2330,7 @@ IR_temporal P_match_partial_case_eval(Parser* restrict p, const Pattern pat, con
             for (size_t n = 0; n < pl.len; n++) {
                 const IR_temporal exprt_val = P_new_temporal(p);
 
+                const TokenSpan field_span = pl.array[n].span.sv.start != NULL ? pl.array[n].span : pat.span;
                 // P_emit_to_block(p, vn_true_block, (IR_instr){
                 P_emit(p, (IR_instr){
                                     .ty = ENUM_GET_FIELD_PTR,
@@ -2340,7 +2341,12 @@ IR_temporal P_match_partial_case_eval(Parser* restrict p, const Pattern pat, con
                                         .variant_name = variant_name,
                                         .value_nth = n
                                     }
-                                }, (IR_instr_error_info){});
+                                }, (IR_instr_error_info){
+                                    .kind = IR_IEI_enum_get_field_ptr,
+                                    .info.enum_get_field_ptr = {
+                                        .whole = field_span
+                                    }
+                                });
 
                 const IR_temporal nx = P_match_partial_case_eval(p, pl.array[n], exprt_val, pl.array[n].span, match_kw,
                                                                  patches, case_nth);
@@ -2385,6 +2391,12 @@ void P_get_match_stmt(Parser* p) {
     const Token match_kw_token = P_next_token(p); // consume "match"
     const TokenSpan match_kw = (TokenSpan){.sv = *match_kw_token};
 
+    bool is_mut = false;
+    if (P_has_next(p) && Token_cmp(P_peek_token(p), "mut")) {
+        P_next_token(p); // consume "mut"
+        is_mut = true;
+    }
+
     P_push_temp_drop_scope(p);
     const IR_temporal_with_span raw_target = P_get_expr(p);
     IR_temporal_with_span target;
@@ -2411,7 +2423,8 @@ void P_get_match_stmt(Parser* p) {
         .ty = IR_INST_TY__REF_OF,
         .info.ref_of = {
             .dest = target.temp,
-            .src = raw_target.temp
+            .src = raw_target.temp,
+            .is_mut = is_mut
         }
     }, (IR_instr_error_info) {
         .kind = IR_IEI_ref_of,
@@ -2444,9 +2457,9 @@ void P_get_match_stmt(Parser* p) {
 
 
     P_emit(p, (IR_instr){
-               .ty = IR_INST_TY__MATCH_META__TARGET,
-               .info.match_meta__target = {.target = target.temp}
-           }, (IR_instr_error_info){
+              .ty = IR_INST_TY__MATCH_META__TARGET,
+              .info.match_meta__target = {.target = target.temp, .is_mut = is_mut}
+          }, (IR_instr_error_info){
                .kind = IR_IEI__MATCH_META__target,
                .info.match_meta__target = {.expr = target.span}
            });
@@ -2720,6 +2733,81 @@ void P_get_match_stmt(Parser* p) {
     }
 }
 
+static bool P_stmt_is_chained_expr_stmt(Parser* p) {
+    const size_t saved_pos = p->positioner.pos;
+
+    if (!P_has_next(p)) {
+        p->positioner.pos = saved_pos;
+        return false;
+    }
+    P_next_token(p); // first identifier
+
+    bool had_namespace = false;
+    while (P_has_next(p) && Token_cmp(P_peek_token(p), "::")) {
+        had_namespace = true;
+        P_next_token(p); // "::"
+        if (!P_has_next(p)) {
+            p->positioner.pos = saved_pos;
+            return false;
+        }
+        const Token seg = P_next_token(p);
+        if (Token_cmp(seg, "<")) {
+            p->positioner.pos = saved_pos;
+            return false;
+        }
+    }
+
+    if (P_has_next(p) && (Token_cmp(P_peek_token(p), "(") || Token_cmp(P_peek_token(p), "!("))) {
+        P_next_token(p); // "(" or "!("
+        size_t depth = 1;
+        while (P_has_next(p) && depth > 0) {
+            const Token tok = P_next_token(p);
+            if (Token_cmp(tok, "(") || Token_cmp(tok, "!(")) {
+                depth++;
+            } else if (Token_cmp(tok, ")")) {
+                depth--;
+            }
+        }
+        const bool is_chained = depth == 0 && P_has_next(p) &&
+                                (Token_cmp(P_peek_token(p), ".") || Token_cmp(P_peek_token(p), "["));
+        p->positioner.pos = saved_pos;
+        return is_chained;
+    }
+
+    if (!had_namespace) {
+        while (P_has_next(p)) {
+            const Token nx = P_peek_token(p);
+            if (Token_cmp(nx, ".")) {
+                P_next_token(p); // "."
+                if (!P_has_next(p)) break;
+                const Token field = P_next_token(p);
+                if (!P_is_valid_identifier(field)) break;
+                if (P_has_next(p) && (Token_cmp(P_peek_token(p), "(") || Token_cmp(P_peek_token(p), "<"))) {
+                    p->positioner.pos = saved_pos;
+                    return true;
+                }
+            } else if (Token_cmp(nx, "[")) {
+                P_next_token(p); // "["
+                size_t depth = 1;
+                while (P_has_next(p) && depth > 0) {
+                    const Token tok = P_next_token(p);
+                    if (Token_cmp(tok, "[")) {
+                        depth++;
+                    } else if (Token_cmp(tok, "]")) {
+                        depth--;
+                    }
+                }
+                if (depth != 0) break;
+            } else {
+                break;
+            }
+        }
+    }
+
+    p->positioner.pos = saved_pos;
+    return false;
+}
+
 void P_get_stmt(Parser* p) {
     P_require_having_next_token(p, TT_Semicolon);
 
@@ -2753,14 +2841,20 @@ void P_get_stmt(Parser* p) {
 
     P_next_token(p);
     const Token t2 = P_next_token(p);
-    const Token t3 = P_next_token(p);
-    const Token t4 = P_next_token(p);
 
     p->positioner.pos = p_pos;
 
     if (Token_cmp(t2, "<")) {
         // type
         P_get_var_dec_stmt(p);
+        return;
+    }
+
+    if (P_stmt_is_chained_expr_stmt(p)) {
+        P_push_temp_drop_scope(p);
+        P_get_expr(p);
+        P_require_semicolon()
+        P_flush_temp_drop_scope(p);
         return;
     }
 
@@ -2790,15 +2884,6 @@ void P_get_stmt(Parser* p) {
             P_get_function_call_stmt(p);
             return;
         }
-    }
-
-    // <name>.<fn>(<args>)
-    if (Token_cmp(t2, ".") && (Token_cmp(t4, "<") || Token_cmp(t4, "(")) && P_is_valid_identifier(t3)) {
-        P_push_temp_drop_scope(p);
-        P_get_expr(p);
-        P_require_semicolon()
-        P_flush_temp_drop_scope(p);
-        return;
     }
 
     if (

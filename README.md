@@ -106,7 +106,7 @@ Implemented and tested:
 ### Requirements
 
 - C23-compatible C compiler
-- CMake 3.12 or newer
+- CMake 3.16 or newer
 - QBE
 - Python 3 (for tests)
 - mimalloc (optional but recommended for Release builds)

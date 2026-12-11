@@ -1,0 +1,33 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+generic Void fill_first<T>(MutSlice<T> s, T val) {
+    s[0] = val;
+}
+
+generic T get_second<T>(Slice<T> s) {
+    return s[1];
+}
+
+Int main() {
+    List<Int32> nums = [1, 2, 3];
+    Option<List<Int32>> opt = new Option::Some(nums);
+
+    match mut opt {
+        Option::Some(l) => {
+            fill_first(l, 55);
+            print!(get_second(l), "\n");
+        }
+        Option::None => {}
+    }
+
+    match opt {
+        Option::Some(l) => {
+            print!(l[0], "\n");
+            print!(get_second(l), "\n");
+        }
+        Option::None => {}
+    }
+
+    return 0;
+}

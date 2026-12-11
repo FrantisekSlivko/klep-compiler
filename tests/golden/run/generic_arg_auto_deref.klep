@@ -1,0 +1,45 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+generic Void extend<T>(MutRef<List<T>> extended, Slice<T> data) {
+    Uint i = 0;
+    while i < data.len {
+        extended.push(data[i]);
+        i += 1;
+    }
+}
+
+generic Void push_reversed<T>(T val, MutRef<List<T>> list) {
+    list.push(val);
+}
+
+generic Void push_two<T>(MutRef<List<T>> list, T a, T b) {
+    list.push(a);
+    list.push(b);
+}
+
+Int main() {
+    List<Char> chars = ['a'];
+    chars.extend("bc");
+    print!(chars, "\n");
+
+    Slice<Char> extra = "de";
+    push_reversed(extra[0], chars);
+    push_reversed(extra[1], chars);
+    print!(chars, "\n");
+
+    List<Int32> nums = [];
+    Int32 a = 10;
+    MutRef<Int32> mr = a;
+    Box<Int32> bx = box(20);
+    Array<Box<Int32>, 1> arr = [box(20)];
+    Slice<Box<Int32>> bs = arr;
+
+    nums.push(mr);
+    nums.push(bx);
+    nums.push(bs[0]);
+    push_two(nums, mr, bs[0]);
+
+    print!(nums[0], " ", nums[1], " ", nums[2], " ", nums[3], " ", nums[4], "\n");
+    return 0;
+}

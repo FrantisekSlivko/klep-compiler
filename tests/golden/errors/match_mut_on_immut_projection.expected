@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/match_mut_on_immut_projection.klep:8:15: type error: cannot mutably match on an immutable reference
+      match mut w.opt {
+                ^^^^^

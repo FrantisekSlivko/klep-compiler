@@ -1,0 +1,160 @@
+module 0 at '<GOLDEN_DIR>/mir/chained_calls.klep':
+  function 'make_box' (FN__M0_O0__make_box) {
+    args: [
+      Int32 %1
+    ]
+    temporals: [
+      %1: Int32 (addr=1, size=4, align=4)
+      %2: BoxVal{0} (addr=0, size=4, align=4)
+      %3: BoxVal{0} (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        %2 = STRUCT_INIT #0 { .offset(0) = %1 }
+        %3 = COPY %2
+        DROP %2
+        DROP %1 (inside)
+        RETURN %3
+  }
+  function 'bump' (FN__M0_O0__bump) {
+    args: [
+      BoxVal{0} %1
+    ]
+    temporals: [
+      %1: BoxVal{0} (addr=1, size=4, align=4)
+      %2: MutRef<Int32> (addr=0, size=8, align=8)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: BoxVal{0} (addr=0, size=4, align=4)
+      %6: BoxVal{0} (addr=0, size=4, align=4)
+      %7: Int32 (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        %2 = CALC_PTR[FIELD#0] %1 + 0
+        %3 = CONST_INT 1
+        %7 = READ_PTR_COPY %2 (offset=0, size=4)
+        %4 = ADD %7, %3
+        %5 = STRUCT_INIT #0 { .offset(0) = %4 }
+        %6 = COPY %5
+        DROP %5
+        DROP %1
+        RETURN %6
+  }
+  function 'get_val' (FN__M0_O0__get_val) {
+    args: [
+      BoxVal{0} %1
+    ]
+    temporals: [
+      %1: BoxVal{0} (addr=1, size=4, align=4)
+      %2: MutRef<Int32> (addr=0, size=8, align=8)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %2 = CALC_PTR[FIELD#0] %1 + 0
+        %4 = READ_PTR_COPY %2 (offset=0, size=4)
+        %3 = COPY %4
+        DROP %1
+        RETURN %3
+  }
+  function 'emit' (FN__M0_O0__emit) {
+    args: [
+      BoxVal{0} %1
+    ]
+    temporals: [
+      %1: BoxVal{0} (addr=1, size=4, align=4)
+      %2: MutRef<Int32> (addr=0, size=8, align=8)
+      %3: Int32 (addr=1, size=4, align=4)
+      %4: Int32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %2 = CALC_PTR[FIELD#0] %1 + 0
+        %4 = READ_PTR_COPY %2 (offset=0, size=4)
+        %3 = COPY %4
+        BUILTIN_CALL #9 (%3)
+        DROP %3 (inside)
+        DROP %1
+        RETURN VOID
+  }
+  function 'make_boxes' (FN__M0_O0__make_boxes) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: BoxVal{0} (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: BoxVal{0} (addr=0, size=4, align=4)
+      %5: List<BoxVal{0}> (addr=0, size=16, align=8)
+      %6: List<BoxVal{0}> (addr=0, size=16, align=8)
+    ]
+      block 0 {
+        %1 = CONST_INT 10
+        %2 = CALL <make_box> (%1)
+        %3 = CONST_INT 20
+        %4 = CALL <make_box> (%3)
+        %5 = MAKE_ARRAY [%2, %4] (HEAP)
+        %6 = MOVE %5
+        DROP %5
+        DROP %4
+        DROP %2
+        RETURN %6
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: BoxVal{0} (addr=0, size=4, align=4)
+      %3: BoxVal{0} (addr=0, size=4, align=4)
+      %4: Void (addr=0, size=0, align=0)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: BoxVal{0} (addr=0, size=4, align=4)
+      %7: BoxVal{0} (addr=0, size=4, align=4)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Int32 (addr=1, size=4, align=4)
+      %10: List<BoxVal{0}> (addr=0, size=16, align=8)
+      %11: Uint32 (addr=0, size=4, align=4)
+      %12: MutRef<BoxVal{0}> (addr=0, size=8, align=8)
+      %13: BoxVal{0} (addr=0, size=4, align=4)
+      %14: Int32 (addr=0, size=4, align=4)
+      %15: Int32 (addr=1, size=4, align=4)
+      %16: Int32 (addr=0, size=4, align=4)
+      %17: Int32 (addr=0, size=4, align=4)
+      %18: Uint32 (addr=0, size=4, align=4)
+      %19: MutRef<BoxVal{0}> (addr=0, size=8, align=8)
+      %20: BoxVal{0} (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %1 = CONST_INT 1
+        %2 = CALL <make_box> (%1)
+        %3 = CALL <bump> (%2)
+        DROP %3
+        CALL <emit> (%3)
+        DROP %4
+        DROP %4
+        DROP %3
+        DROP %2
+        %5 = CONST_INT 4
+        %6 = CALL <make_box> (%5)
+        %7 = CALL <bump> (%6)
+        %8 = CALL <get_val> (%7)
+        %9 = COPY %8
+        DROP %8 (inside)
+        DROP %7
+        DROP %6
+        %10 = CALL <make_boxes> ()
+        %11 = CONST_INT 1
+        %18 = READ_PTR_COPY %10 (offset=8, size=4)
+        BOUNDS_CHECK len=%18, index=%11, loc="<GOLDEN_DIR>/mir/chained_calls.klep:31:13"
+        %19 = READ_PTR_COPY %10 (offset=0, size=8)
+        %12 = CALC_PTR[INDEX#0] %19 + 0 + %11 * 4
+        %20 = READ_PTR_COPY %12 (offset=0, size=4)
+        %13 = CALL <bump> (%20)
+        %14 = CALL <get_val> (%13)
+        %15 = COPY %14
+        DROP %14 (inside)
+        DROP %13
+        DROP %10
+        %16 = ADD %9, %15
+        %17 = COPY %16
+        DROP %15 (inside)
+        DROP %9 (inside)
+        RETURN %17
+  }

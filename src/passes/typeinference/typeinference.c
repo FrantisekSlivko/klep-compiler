@@ -519,7 +519,7 @@ void type_inference_pass_over_fn(
                         temporals_map->array[instr.info.ref_of.dest.val] = (TC_Entry){
                             .known_temporal = true,
                             .type = (TC_typeid){
-                                .ty = TC_TY_Ref,
+                                .ty = instr.info.ref_of.is_mut ? TC_TY_MutRef : TC_TY_Ref,
                                 .info.contained = TC_typeid_new_copy(&src_t), //out,
                                 // .full_typeuse_span = (TokenSpan){.sv = new_type},
                             },
@@ -1144,7 +1144,8 @@ void type_inference_pass_over_fn(
                         if (func->args.len != lk->len) INTERNAL_ERROR()
 
                         for (size_t n = 0; n < func->args.len; n++) {
-                            if (!temporals_map->array[lk->array[n].val].known_temporal) {
+                            if (!temporals_map->array[lk->array[n].val].known_temporal &&
+                                !ref_of_dests[lk->array[n].val]) {
 
                                 const TC_typeid type = resolve_tc_type(
                                     &over_rs.resolved_fn->args.array[n].type,

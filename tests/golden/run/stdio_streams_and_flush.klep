@@ -21,6 +21,8 @@ Int main() {
     flush_helper(err_stream);
 
     stdout();
+    stdout().flush();
+    stderr().flush();
 
     print("done\n");
     out_stream.flush();

@@ -1,0 +1,50 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Void inc_boxed(MutRef<Box<Option<Int>>> b) {
+    match mut b {
+        Option::Some(v) => {
+            v = v + 10;
+        }
+        Option::None => {}
+    }
+}
+
+Void print_boxed(Ref<Box<Option<Int>>> b) {
+    match b {
+        Option::Some(v) => {
+            print!(v, "\n");
+        }
+        Option::None => {}
+    }
+}
+
+Int main() {
+    Box<Option<Int>> b = box(new Option::Some(5));
+    match b {
+        Option::Some(v) => {
+            print!(v, "\n");
+        }
+        Option::None => {}
+    }
+
+    match mut b {
+        Option::Some(v) => {
+            v = v + 2;
+        }
+        Option::None => {}
+    }
+    match b {
+        Option::Some(v) => {
+            print!(v, "\n");
+        }
+        Option::None => {}
+    }
+
+    Array<Box<Option<Int>>, 1> arr = [box(new Option::Some(10))];
+    inc_boxed(arr[0]);
+    Slice<Box<Option<Int>>> s = arr;
+    print_boxed(s[0]);
+
+    return 0;
+}

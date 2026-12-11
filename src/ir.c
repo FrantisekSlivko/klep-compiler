@@ -242,7 +242,7 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
         }
 
         case IR_INST_TY__REF_OF: {
-            printf("%%%lu = REF_OF %%%lu", instr->info.ref_of.dest.val, instr->info.ref_of.src.val);
+            printf("%%%lu = %s %%%lu", instr->info.ref_of.dest.val, instr->info.ref_of.is_mut ? "MUT_REF_OF" : "REF_OF", instr->info.ref_of.src.val);
             break;
         }
 
@@ -455,7 +455,7 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             break;
         }
         case IR_INST_TY__MATCH_META__TARGET: {
-            printf("META: MATCH: TARGET %%%lu", instr->info.match_meta__target.target.val);
+            printf("META: MATCH%s: TARGET %%%lu", instr->info.match_meta__target.is_mut ? " MUT" : "", instr->info.match_meta__target.target.val);
             break;
         }
         case IR_INST_TY__MATCH_META__MATCH: {

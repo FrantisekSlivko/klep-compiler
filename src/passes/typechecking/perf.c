@@ -603,6 +603,18 @@ bool can_be_implicit_casted(const TC_typeid* from, const TC_typeid* to) {
         is_type_eq(from->info.contained, to->info.contained)) {
         return true;
     }
+    if (from->ty == TC_TY_MutRef &&
+        from->info.contained->ty == TC_TY_List &&
+        (to->ty == TC_TY_Slice || to->ty == TC_TY_MutSlice) &&
+        is_type_eq(from->info.contained->info.contained, to->info.contained)) {
+        return true;
+    }
+    if (from->ty == TC_TY_Ref &&
+        from->info.contained->ty == TC_TY_List &&
+        to->ty == TC_TY_Slice &&
+        is_type_eq(from->info.contained->info.contained, to->info.contained)) {
+        return true;
+    }
     if (from->ty == TC_TY_Array &&
         to->ty == TC_TY_Slice &&
         is_type_eq(from->info.t_array.contained, to->info.contained)) {
@@ -986,7 +998,13 @@ IR_temporal perf_autos(
            !(current_type.ty == TC_TY_MutRef && output_type_s.ty == TC_TY_Ref &&
              is_type_eq(current_type.info.contained, output_type_s.info.contained)) &&
            !(current_type.ty == TC_TY_Ref && output_type_s.ty == TC_TY_MutRef &&
-             is_type_eq(current_type.info.contained, output_type_s.info.contained))) {
+             is_type_eq(current_type.info.contained, output_type_s.info.contained)) &&
+           !(current_type.ty == TC_TY_MutRef && current_type.info.contained->ty == TC_TY_List &&
+             (output_type_s.ty == TC_TY_Slice || output_type_s.ty == TC_TY_MutSlice) &&
+             is_type_eq(current_type.info.contained->info.contained, output_type_s.info.contained)) &&
+           !(current_type.ty == TC_TY_Ref && current_type.info.contained->ty == TC_TY_List &&
+             (output_type_s.ty == TC_TY_Slice || output_type_s.ty == TC_TY_MutSlice) &&
+             is_type_eq(current_type.info.contained->info.contained, output_type_s.info.contained))) {
         const uint64_t new_temporal = (*highest_temporal)++;
 
         const SizeAlign sa = calc_size_of(current_type.info.contained, nct, target_info);

@@ -205,6 +205,12 @@ void register_builtins(
         .param_name = NULL,
         .inner = &list_of_t,
     };
+    static const BuiltinTypeSpec mutref_of_t = {
+        .kind = BT_MUTREF,
+        .primitive = 0,
+        .param_name = NULL,
+        .inner = &t_param,
+    };
     static const BuiltinTypeSpec void_type = {
         .kind = BT_VOID,
         .primitive = 0,
@@ -336,6 +342,18 @@ void register_builtins(
             },
             .params_len = 2,
             .ret_type = void_type,
+        },
+        {
+            .name = "__klep_list_from_raw",
+            .kind = BUILTIN_LIST_FROM_RAW,
+            .generic_params = { "T" },
+            .generic_params_len = 1,
+            .params = {
+                { .name = "ptr", .type = mutref_of_t, .is_bound = false },
+                { .name = "len", .type = uint32_type, .is_bound = false },
+            },
+            .params_len = 2,
+            .ret_type = list_of_t,
         },
         {
             .name = "print",

@@ -1,0 +1,49 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Void set_first(MutSlice<Int32> s, Int32 val) {
+    s[0] = val;
+}
+
+Int32 read_second(Slice<Int32> s) {
+    return s[1];
+}
+
+Int32 overloaded(MutRef<List<Int32>> l) {
+    return 100;
+}
+
+Int32 overloaded(MutSlice<Int32> s) {
+    return 200;
+}
+
+Void via_mutref(MutRef<List<Int32>> mr) {
+    set_first(mr, 42);
+    MutSlice<Int32> s = mr;
+    s[2] = 99;
+    print!(read_second(mr), "\n");
+    print!(overloaded(mr), "\n");
+}
+
+Void via_ref(Ref<List<Int32>> r) {
+    print!(read_second(r), "\n");
+}
+
+Int main() {
+    List<Int32> nums = [10, 20, 30];
+    via_mutref(nums);
+    print!(nums[0], "\n");
+    print!(nums[2], "\n");
+    via_ref(nums);
+
+    Option<List<Int32>> opt = new Option::Some(nums);
+    match mut opt {
+        Option::Some(l) => {
+            set_first(l, 77);
+            print!(l[0], "\n");
+        }
+        Option::None => {}
+    }
+
+    return 0;
+}

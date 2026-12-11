@@ -1,0 +1,41 @@
+
+generic Void extend<T>(MutRef<List<T>> extended, Slice<T> data) {
+	Uint i = 0;
+	while i < data.len {
+		extended.push(data[i]);
+		i += 1;
+	}
+}
+
+Void ask() {
+	print!("Name> ");
+	
+	stdout().flush();
+		
+	Option<List<Char>> res = read_line();
+	
+	match mut res {
+		Option::None => {
+			print!("Failed...\n");
+			exit(1);
+		}
+		Option::Some(list) => {
+			if list.len == 0 {
+				ask();				
+			} else {
+				List<Char> out = [];
+				out.extend("<name={");
+				out.extend(list);
+				out.extend("}>");
+				print!("Hi ", out, "!\n");	
+			}
+		}
+	}
+}
+
+Int main() {
+	print!("Who are you?\n");
+	ask();
+	return 0;
+}
+

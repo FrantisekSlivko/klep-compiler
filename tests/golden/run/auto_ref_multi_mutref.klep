@@ -1,0 +1,20 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Void update_pair(MutRef<Uint64> count, MutRef<Bool> flag, Uint64 new_count, Bool new_flag) {
+    count = new_count;
+    flag = new_flag;
+}
+
+Int main() {
+    Uint64 n = 0;
+    Bool ok = false;
+    Uint64 v = 42;
+    update_pair(n, ok, v, true);
+    if ok && n == v {
+        print("ok\n");
+    } else {
+        print("fail\n");
+    }
+    return 0;
+}

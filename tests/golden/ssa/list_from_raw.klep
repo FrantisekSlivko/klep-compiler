@@ -1,0 +1,26 @@
+// TEST: ssa
+
+struct Pair {
+    Int32 a;
+    Int32 b;
+}
+
+List<Char> make_chars(MutRef<Char> ptr, Uint32 len) {
+    return __klep_list_from_raw(ptr, len);
+}
+
+List<Int32> make_ints(MutRef<Int32> ptr, Uint32 len) {
+    return __klep_list_from_raw(ptr, len);
+}
+
+List<Pair> make_pairs(MutRef<Pair> ptr) {
+    return __klep_list_from_raw(ptr, 4);
+}
+
+Void unused_result(MutRef<Int32> ptr, Uint32 len) {
+    __klep_list_from_raw(ptr, len);
+}
+
+Int main() {
+    return 0;
+}

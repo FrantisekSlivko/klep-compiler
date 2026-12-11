@@ -1,0 +1,13 @@
+// TEST: error
+
+Int main() {
+    List<Char> chars = "a";
+    Option<List<Char>> res = new Option::Some(chars);
+    match res {
+        Option::Some(list) => {
+            list.push('_');
+        }
+        Option::None => {}
+    }
+    return 0;
+}

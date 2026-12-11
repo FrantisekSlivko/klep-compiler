@@ -1,6 +1,10 @@
+#define _POSIX_C_SOURCE 200809L
+
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/types.h>
 
 FILE* __klep_stdin(void) {
     return stdin;
@@ -25,6 +29,51 @@ void __klep_flush(FILE* file) {
         fflush(file);
     }
 }
+
+
+
+
+char* __klep_read_line(uint32_t* out_len, bool* failed) {
+    if (out_len == NULL) {
+        *failed = true;
+        return NULL;
+    }
+
+    *out_len = 0;
+
+    char* buffer = NULL;
+    size_t capacity = 0;
+
+    ssize_t length = getline(&buffer, &capacity, stdin);
+
+    if (length < 0) {
+        free(buffer);
+        *failed = true;
+        return NULL;
+    }
+
+    // Strip trailing newline.
+    if (length > 0 && buffer[length - 1] == '\n') {
+        --length;
+    }
+
+    // Strip CR from CRLF.
+    if (length > 0 && buffer[length - 1] == '\r') {
+        --length;
+    }
+
+    if ((uint64_t)length > UINT32_MAX) {
+        free(buffer);
+        *failed = true;
+        return NULL;
+    }
+
+    buffer[length] = '\0';
+    *out_len = (uint32_t)length;
+    *failed = false;
+    return buffer;
+}
+
 
 void __klep_bounds_check(uint32_t len, uint32_t index, const char* loc, uint32_t loc_len) {
     if (index >= len) {

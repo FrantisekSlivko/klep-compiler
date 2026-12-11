@@ -1,0 +1,14 @@
+// TEST: error
+
+Void check(Ref<Option<Int>> r) {
+    match mut r {
+        Option::Some(v) => {}
+        Option::None => {}
+    }
+}
+
+Int main() {
+    Option<Int> x = new Option::Some(1);
+    check(x);
+    return 0;
+}

@@ -25,7 +25,8 @@ bool try_match_generic_function_args(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    const khash_t(sv_u64_map)* restrict identifier_map
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    size_t* out_auto_derefs
 );
 
 

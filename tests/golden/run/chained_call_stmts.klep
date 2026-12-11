@@ -1,0 +1,69 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Counter {
+    Int val;
+}
+
+struct Holder {
+    Counter inner;
+}
+
+Counter make_counter(Int v) {
+    return new Counter { val = v };
+}
+
+Counter inc_counter(Counter c) {
+    return new Counter { val = c.val + 1 };
+}
+
+Int get_val(Counter c) {
+    return c.val;
+}
+
+Void print_val(Counter c) {
+    Int v = c.val;
+    print(v);
+    print("\n");
+}
+
+Counter sum_counters(Counter a) {
+    return a;
+}
+
+Counter sum_counters(Counter a, Counter b) {
+    return new Counter { val = a.val + b.val };
+}
+
+Int main() {
+    // Call followed by method chain in statement position
+    make_counter(10).inc_counter().print_val();
+
+    // Fold call followed by method call in statement position
+    sum_counters!(make_counter(1), make_counter(2), make_counter(3)).print_val();
+
+    // Multi-step field chain ending in method call in statement position
+    Holder h = new Holder { inner = new Counter { val = 42 } };
+    h.inner.print_val();
+
+    // Index chain ending in method call in statement position
+    List<Counter> list = [new Counter { val = 7 }, new Counter { val = 9 }];
+    list[1].print_val();
+
+    // Expression-level chained method calls
+    Int x = make_counter(5).inc_counter().inc_counter().get_val();
+    print(x);
+    print("\n");
+
+    // Regression: variable field/index assignment still works
+    h.inner.val = 99;
+    list[0].val = 88;
+    Int hv = h.inner.val;
+    Int lv = list[0].val;
+    print(hv);
+    print(" ");
+    print(lv);
+    print("\n");
+
+    return 0;
+}

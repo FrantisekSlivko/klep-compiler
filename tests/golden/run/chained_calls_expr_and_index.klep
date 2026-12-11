@@ -1,0 +1,88 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import deps::geo::shapes;
+
+struct Counter {
+    Int val;
+}
+
+struct Holder {
+    Counter inner;
+}
+
+Counter make_counter(Int v) {
+    return new Counter { val = v };
+}
+
+Holder make_holder(Int v) {
+    return new Holder { inner = new Counter { val = v } };
+}
+
+Counter inc(Counter c) {
+    return new Counter { val = c.val + 1 };
+}
+
+Void add_mut(MutRef<Counter> c, Int delta) {
+    c.val += delta;
+}
+
+Int get_val(Counter c) {
+    return c.val;
+}
+
+Void print_val(Counter c) {
+    Int v = c.val;
+    print(v);
+    print("\n");
+}
+
+List<Counter> make_list() {
+    return [make_counter(10), make_counter(20)];
+}
+
+Int64 vec_sum(deps::geo::shapes::Vec2 v) {
+    return v.x + v.y;
+}
+
+Void print_vec_sum(deps::geo::shapes::Vec2 v) {
+    Int64 s = v.x + v.y;
+    print(s);
+    print("\n");
+}
+
+Counter get_inner(Holder h) {
+    return h.inner;
+}
+
+Int main() {
+    // Qualified module call followed by chained method call in statement position
+    deps::geo::shapes::make_vec(3, 4).print_vec_sum();
+
+    // Call returning struct -> method -> method -> method in statement position
+    make_holder(15).get_inner().inc().print_val();
+
+    // Variable -> field -> method -> method in statement position
+    Holder h = make_holder(25);
+    h.inner.inc().print_val();
+
+    // Call returning list -> index -> method in statement position
+    make_list()[1].inc().print_val();
+
+    // Expression-level: call -> index -> method -> method
+    Int x = make_list()[0].inc().get_val();
+    print(x);
+    print("\n");
+
+    // Chained MutRef method call on local variable
+    Counter c = make_counter(5);
+    c.add_mut(7);
+    c.inc().print_val();
+
+    // Qualified module call in expression chain
+    Int64 vs = deps::geo::shapes::make_vec(10, 20).vec_sum();
+    print(vs);
+    print("\n");
+
+    return 0;
+}

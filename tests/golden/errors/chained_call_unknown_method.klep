@@ -1,0 +1,18 @@
+// TEST: error
+
+struct BoxVal {
+    Int val;
+}
+
+BoxVal make_box(Int v) {
+    return new BoxVal { val = v };
+}
+
+BoxVal bump(BoxVal b) {
+    return new BoxVal { val = b.val + 1 };
+}
+
+Int main() {
+    make_box(1).bump().nonexistent();
+    return 0;
+}

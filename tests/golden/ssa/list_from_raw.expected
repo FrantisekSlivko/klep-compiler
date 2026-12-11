@@ -1,0 +1,103 @@
+type :t0 = align 4 { w, w }
+type :t1 = align 8 { b 24 }
+
+
+function l $FN__M0_O0__make_chars(l %v1, w %v2) {
+@block_0
+  %v3 =l alloc8 16
+  storel %v1, %v3
+  %bi_0_len_ptr =l add %v3, 8
+  storew %v2, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v3, 12
+  storew %v2, %bi_0_cap_ptr
+  %v4 =l copy %v3
+  ret %v4
+}
+
+
+function l $FN__M0_O0__make_ints(l %v1, w %v2) {
+@block_0
+  %v3 =l alloc8 16
+  storel %v1, %v3
+  %bi_1_len_ptr =l add %v3, 8
+  storew %v2, %bi_1_len_ptr
+  %bi_1_cap_ptr =l add %v3, 12
+  storew %v2, %bi_1_cap_ptr
+  %v4 =l copy %v3
+  ret %v4
+}
+
+
+function l $FN__M0_O0__make_pairs(l %v1) {
+@block_0
+  %v3 =l alloc8 16
+  %v2 =w copy 4
+  storel %v1, %v3
+  %bi_2_len_ptr =l add %v3, 8
+  storew %v2, %bi_2_len_ptr
+  %bi_2_cap_ptr =l add %v3, 12
+  storew %v2, %bi_2_cap_ptr
+  %v4 =l copy %v3
+  ret %v4
+}
+
+
+function $FN__M0_O0__unused_result(l %v1, w %v2) {
+@block_0
+  ret
+}
+
+
+export function w $main() {
+@block_0
+  %v1 =w copy 0
+  %v2 =w copy %v1
+  ret %v2
+}
+
+
+function :t1 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_4_len_ptr =l add %v9, 8
+  storew %v15, %bi_4_len_ptr
+  %bi_4_cap_ptr =l add %v9, 12
+  storew %v15, %bi_4_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+

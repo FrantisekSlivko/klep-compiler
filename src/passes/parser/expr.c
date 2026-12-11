@@ -193,11 +193,7 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
                    });
             P_track_temp_drop(p, fn_call, whole);
 
-            return (IR_temporal_with_span) {
-                .temp = fn_call,
-                .span = whole
-            };
-            // return P_expr_accesors_wrapper(p, (IR_temporal_with_span){fn_call, whole});
+            return P_expr_accesors_wrapper(p, (IR_temporal_with_span){fn_call, whole});
         } else {
             const IR_temporal result = P_new_temporal(p);
             const TokenSpan whole = TS_merge(&origin.span, &field_name_span);

@@ -1,0 +1,52 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Holder {
+    Option<Int> opt;
+}
+
+Void inc_opt(MutRef<Option<Int>> o) {
+    match mut o {
+        Option::Some(v) => {
+            v = v + 10;
+        }
+        Option::None => {}
+    }
+}
+
+Int main() {
+    List<Char> chars = "a";
+    Option<List<Char>> res = new Option::Some(chars);
+    match mut res {
+        Option::Some(list) => {
+            list.push('_');
+            print!(list, "\n");
+        }
+        Option::None => {}
+    }
+
+    Option<Int> x = new Option::Some(5);
+    inc_opt(x);
+    match x {
+        Option::Some(v) => {
+            print!(v, "\n");
+        }
+        Option::None => {}
+    }
+
+    Holder h = new Holder { opt = new Option::Some(1) };
+    match mut h.opt {
+        Option::Some(v) => {
+            v = 99;
+        }
+        Option::None => {}
+    }
+    match h.opt {
+        Option::Some(v) => {
+            print!(v, "\n");
+        }
+        Option::None => {}
+    }
+
+    return 0;
+}

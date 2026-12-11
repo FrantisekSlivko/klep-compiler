@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/chained_call_unknown_method.klep:16:5: warn: 'bump' function's return value discarded
+      make_box(1).bump().nonexistent();
+      ^^^^^^^^^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/chained_call_unknown_method.klep:16:24: type error: undefined function 'nonexistent'
+      make_box(1).bump().nonexistent();
+                         ^^^^^^^^^^^

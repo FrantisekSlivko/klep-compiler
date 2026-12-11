@@ -355,6 +355,7 @@ typedef struct {
         struct {
             IR_temporal dest;
             IR_temporal src;
+            bool is_mut;
         } ref_of;
         struct {
             SpannedIdentifier var_name;
@@ -450,6 +451,7 @@ typedef struct {
         } make_enum;
         struct {
             IR_temporal target;
+            bool is_mut;
         } match_meta__target;
         struct {
             IR_temporal target;

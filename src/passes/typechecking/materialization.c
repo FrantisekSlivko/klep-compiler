@@ -145,7 +145,9 @@ bool find_type_param_parallel(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    const khash_t(sv_u64_map)* restrict identifier_map
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    const bool allow_auto_deref,
+    bool* restrict out_did_auto_deref
 ) {
 
     if (t2->ty == TC_TY_Void) return true; // used for function calls discarding return values
@@ -177,7 +179,24 @@ bool find_type_param_parallel(
                     } else {
                         // cmp -> type consistency
                         if (!is_type_eq(&out->array[found_nth].generic_name_t, t2)) {
-                            return false;
+                            if (!allow_auto_deref) {
+                                return false;
+                            }
+                            TC_typeid unwrapped = *t2;
+                            bool matched = false;
+                            while (unwrapped.ty == TC_TY_Ref || unwrapped.ty == TC_TY_MutRef || unwrapped.ty == TC_TY_Box) {
+                                unwrapped = *unwrapped.info.contained;
+                                if (is_type_eq(&out->array[found_nth].generic_name_t, &unwrapped)) {
+                                    matched = true;
+                                    break;
+                                }
+                            }
+                            if (!matched) {
+                                return false;
+                            }
+                            if (out_did_auto_deref != NULL) {
+                                *out_did_auto_deref = true;
+                            }
                         }
                     }
                 }
@@ -187,40 +206,47 @@ bool find_type_param_parallel(
         }
         case IR_TY_Ref: {
             if (t2->ty == TC_TY_Ref || t2->ty == TC_TY_MutRef || t2->ty == TC_TY_Box) {
-                return find_type_param_parallel(t1->info.ref.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+                return find_type_param_parallel(t1->info.ref.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
             }
-            return find_type_param_parallel(t1->info.ref.contained, t2, generic_args, out, nct, target_info, source_info, identifier_map);
+            return find_type_param_parallel(t1->info.ref.contained, t2, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
         }
         case IR_TY_MutRef: {
             if (t2->ty == TC_TY_MutRef || t2->ty == TC_TY_Box) {
-                return find_type_param_parallel(t1->info.ref.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+                return find_type_param_parallel(t1->info.ref.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
             }
             if (t2->ty == TC_TY_Ref) return false;
-            return find_type_param_parallel(t1->info.ref.contained, t2, generic_args, out, nct, target_info, source_info, identifier_map);
+            return find_type_param_parallel(t1->info.ref.contained, t2, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
         }
         case IR_TY_Box: {
             if (t2->ty != TC_TY_Box) return false;
-            return find_type_param_parallel(t1->info.box.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            return find_type_param_parallel(t1->info.box.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
         }
         case IR_TY_Slice: {
+            if (t2->ty == TC_TY_Ref || t2->ty == TC_TY_MutRef || t2->ty == TC_TY_Box) {
+                return find_type_param_parallel(t1, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
+            }
             if (t2->ty == TC_TY_Array) {
-                return find_type_param_parallel(t1->info.slice.contained, t2->info.t_array.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+                return find_type_param_parallel(t1->info.slice.contained, t2->info.t_array.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
             }
             if (t2->ty != TC_TY_Slice && t2->ty != TC_TY_MutSlice && t2->ty != TC_TY_List) return false;
-            return find_type_param_parallel(t1->info.slice.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            return find_type_param_parallel(t1->info.slice.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
         }
         case IR_TY_MutSlice: {
+            if (t2->ty == TC_TY_MutRef || t2->ty == TC_TY_Box) {
+                return find_type_param_parallel(t1, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
+            }
+            if (t2->ty == TC_TY_Ref) return false;
             if (t2->ty != TC_TY_MutSlice && t2->ty != TC_TY_List) return false;
-            return find_type_param_parallel(t1->info.slice.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            return find_type_param_parallel(t1->info.slice.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
         }
         case IR_TY_Array: {
             if (t2->ty != TC_TY_Array) return false;
             if (t1->info.array.array_const_size != t2->info.t_array.array_size) return false;
-            return find_type_param_parallel(t1->info.array.contained, t2->info.t_array.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            return find_type_param_parallel(t1->info.array.contained, t2->info.t_array.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
         }
         case IR_TY_List: {
             if (t2->ty != TC_TY_List) return false;
-            return find_type_param_parallel(t1->info.list.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map);
+            return find_type_param_parallel(t1->info.list.contained, t2->info.contained, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL);
         }
         case IR_TY_Generic: {
             if (t2->ty != TC_TY_Enum && t2->ty != TC_TY_Struct) return false;
@@ -248,7 +274,7 @@ bool find_type_param_parallel(
             for (size_t n = 0; n < t1->info.generic.contained_len; n++) {
                 // const TC_typeid tt = resolve_tc_type(&record->generic.info.generic.contained[n], nct, target_info, source_info, identifier_map);
                 const TC_typeid tt = record->args.contained[n];
-                if (!find_type_param_parallel(&t1->info.generic.contained[n], &tt, generic_args, out, nct, target_info, source_info, identifier_map)) {
+                if (!find_type_param_parallel(&t1->info.generic.contained[n], &tt, generic_args, out, nct, target_info, source_info, identifier_map, false, NULL)) {
                     return false;
                 }
             }
@@ -260,6 +286,18 @@ bool find_type_param_parallel(
     UNREACHABLE()
 }
 
+static bool is_bare_generic_param(const IR_typeuse* type, const SpannedIdentifier_LIST* generic_args) {
+    if (type->tt_ty != IR_TY_Named || type->info.named.path.len != 1) {
+        return false;
+    }
+    for (size_t i = 0; i < generic_args->len; i++) {
+        if (generic_args->array[i].identifier == type->info.named.path.array[0].identifier) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool try_match_generic_function_args(
     const IR_generic_function* restrict gf,
     const TC_typeid_LIST found_args_t,
@@ -268,25 +306,68 @@ bool try_match_generic_function_args(
     TC_TypeTable* restrict nct,
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
-    const khash_t(sv_u64_map)* restrict identifier_map
+    const khash_t(sv_u64_map)* restrict identifier_map,
+    size_t* out_auto_derefs
 ) {
     const size_t initial_len = out_map->len;
-    if (found_ret_t != NULL && !find_type_param_parallel(&gf->fn.fn_ret_t, found_ret_t, &gf->generic_args, out_map, nct, target_info,
-source_info, identifier_map)) {
+
+    // Tier 1: exact matching without auto-deref on bare generic parameters
+    bool tier1_ok = true;
+    if (found_ret_t != NULL && !find_type_param_parallel(&gf->fn.fn_ret_t, found_ret_t, &gf->generic_args, out_map, nct, target_info, source_info, identifier_map, false, NULL)) {
+        tier1_ok = false;
+    }
+    if (tier1_ok) {
+        for (size_t n = 0; n < found_args_t.len; n++) {
+            if (!find_type_param_parallel(&gf->fn.args.array[n].type, &found_args_t.array[n], &gf->generic_args, out_map, nct, target_info, source_info, identifier_map, false, NULL)) {
+                tier1_ok = false;
+                break;
+            }
+        }
+    }
+    if (tier1_ok && out_map->len == gf->generic_args.len) {
+        if (out_auto_derefs != NULL) {
+            *out_auto_derefs = 0;
+        }
+        return true;
+    }
+
+    // Tier 2: match return type and non-bare parameters first, then allow auto-deref on bare generic parameters
+    out_map->len = initial_len;
+    if (found_ret_t != NULL && !find_type_param_parallel(&gf->fn.fn_ret_t, found_ret_t, &gf->generic_args, out_map, nct, target_info, source_info, identifier_map, false, NULL)) {
         out_map->len = initial_len;
         return false;
-}
+    }
     for (size_t n = 0; n < found_args_t.len; n++) {
-        if (!find_type_param_parallel(&gf->fn.args.array[n].type, &found_args_t.array[n], &gf->generic_args, out_map, nct, target_info,
-source_info, identifier_map)) {
+        if (is_bare_generic_param(&gf->fn.args.array[n].type, &gf->generic_args)) {
+            continue;
+        }
+        if (!find_type_param_parallel(&gf->fn.args.array[n].type, &found_args_t.array[n], &gf->generic_args, out_map, nct, target_info, source_info, identifier_map, false, NULL)) {
             out_map->len = initial_len;
             return false;
-}
+        }
     }
+    size_t auto_derefs = 0;
+    for (size_t n = 0; n < found_args_t.len; n++) {
+        if (!is_bare_generic_param(&gf->fn.args.array[n].type, &gf->generic_args)) {
+            continue;
+        }
+        bool did_auto_deref = false;
+        if (!find_type_param_parallel(&gf->fn.args.array[n].type, &found_args_t.array[n], &gf->generic_args, out_map, nct, target_info, source_info, identifier_map, true, &did_auto_deref)) {
+            out_map->len = initial_len;
+            return false;
+        }
+        if (did_auto_deref) {
+            auto_derefs++;
+        }
+    }
+
     // Verify all generic type arguments were successfully bound
     if (out_map->len != gf->generic_args.len) {
         out_map->len = initial_len;
         return false;
+    }
+    if (out_auto_derefs != NULL) {
+        *out_auto_derefs = auto_derefs;
     }
     return true;
 }
@@ -403,13 +484,17 @@ size_t materialize_function(
     // find type args in functions args+ret -> in parallel, unwrap IR_typeuse and TC_typeid types
     TC_GenericArgMap_LIST map = TC_GenericArgMap_LIST_new_with_capacity(gf->generic_args.len);
 
-    find_type_param_parallel(&gf->fn.fn_ret_t, found_ret_t, &gf->generic_args, &map, nct, target_info, source_info, identifier_map);
-    for (size_t n = 0; n < found_args_t.len; n++) {
-        if (map.len == gf->generic_args.len) break;
-        find_type_param_parallel(&gf->fn.args.array[n].type, &found_args_t.array[n], &gf->generic_args, &map, nct, target_info, source_info, identifier_map);
-    }
-
-    if (map.len != gf->generic_args.len) {
+    if (!try_match_generic_function_args(
+        gf,
+        found_args_t,
+        found_ret_t,
+        &map,
+        nct,
+        target_info,
+        source_info,
+        identifier_map,
+        NULL
+    )) {
         INTERNAL_ERROR("throw type error here | could not infer type ")
     }
 

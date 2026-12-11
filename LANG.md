@@ -124,10 +124,12 @@ Implicit casts are applied automatically wherever a value's type differs from th
 
 4. **Container-to-slice conversions**
    - `List<T>` -> `Slice<T>` or `MutSlice<T>`
+   - `MutRef<List<T>>` -> `MutSlice<T>` or `Slice<T>`
+   - `Ref<List<T>>` -> `Slice<T>` (`Ref<List<T>>` does not implicitly cast to `MutSlice<T>`)
    - `Array<T, const N>` -> `Slice<T>` (creates a non-owning slice `{ ptr, len }` with `len == N`; `Array<T, const N>` does not implicitly cast to `MutSlice<T>`)
 
 ### interaction with auto-deref, lifetimes, and overloads
-- **Auto-deref**: `Ref<T>`, `MutRef<T>`, and `Box<T>` auto-deref before implicit cast rules are checked (for example, `Ref<Array<T, const N>>` auto-derefs to `Array<T, const N>` and then implicitly casts to `Slice<T>`).
+- **Auto-deref**: `Ref<T>`, `MutRef<T>`, and `Box<T>` auto-deref before implicit cast rules are checked (for example, `Ref<Array<T, const N>>` auto-derefs to `Array<T, const N>` and then implicitly casts to `Slice<T>`). For `List<T>` references, `MutRef<List<T>> -> MutSlice<T> | Slice<T>` and `Ref<List<T>> -> Slice<T>` convert directly without moving/copying `List<T>`, and `Ref<List<T>>` cannot convert to `MutSlice<T>`.
 - **Lifetimes**: Any `Slice<T>` or `MutSlice<T>` obtained via implicit conversion from `List<T>` or `Array<T, const N>` is non-owning and must not outlive the underlying `List` or `Array` (see [general Ref/Slice rule](#general-refslice-rule)).
 - **Overload resolution**: Exact type matches take precedence over implicit casts; widening/container-to-slice conversions rank ahead of constant narrowing, auto-ref/auto-deref, and generic fallback parameters.
 
@@ -379,7 +381,11 @@ Using function `add` from the example with types `Int32` and `Float32`
 will cause the function to exist in the resulting executable twice, each time compiled for that type.
 
 For use, with previously unused type parameters, the compiler performs checks, typechecking, inference, etc. again, 
-and could find issues with ownership and types, for example using function `add` from the example with type that does not support addition. 
+and could find issues with ownership and types, for example using function `add` from the example with type that does not support addition.
+
+Type parameters are deduced automatically from the call's argument types and expected return type. Deduction runs in two tiers:
+1. **Exact match**: Type parameters bind directly to the passed types without auto-dereferencing bare generic parameters (so calling `generic T id<T>(T val)` with `Ref<Int32>` binds `T = Ref<Int32>`).
+2. **Constrained auto-deref fallback**: If exact matching fails, return-type and structured parameters (such as `MutRef<List<T>>`) are matched first; if a bare generic parameter `T` is already bound to `U`, arguments of type `Ref<U>`, `MutRef<U>`, or `Box<U>` (including nested chains like `Ref<Box<U>>`) are unwrapped via auto-deref to match `T`.
 
 ## expressions
 
@@ -528,7 +534,10 @@ while i < 10 {
 
 ### match
 
-general syntax is `match <expr> { [ <val or enum pattern> => { <stmts> } ] }`
+general syntax is `match [mut] <expr> { [ <val or enum pattern> => { <stmts> } ] }`
+
+- `match <expr>` borrows the target immutably (`Ref<T>`), so pattern bindings are immutable `Ref`s for owned values and `Box<T>` (if `<expr>` is already a `MutRef<T>`, its mutability is preserved).
+- `match mut <expr>` borrows the target mutably (`MutRef<T>`), producing `MutRef` pattern bindings that allow mutating matched payloads in place. It works on addressable values, `Box<T>`, `MutRef<T>`, and mutable projections (e.g., `s.field`, `arr[i]`), and is a compile-time type error when `<expr>` is an immutable `Ref<T>` or immutable projection.
 
 ```text
 match x {
@@ -566,6 +575,14 @@ match c {
     }
 }
 
+Option<List<Char>> res = read_line();
+match mut res {
+    Option::Some(list) => {
+        list.push('_');
+        print!(list, "\n");
+    }
+    Option::None => {}
+}
 ```
 
 
@@ -663,7 +680,7 @@ Each argument is scored according to how specifically the parameter type matches
    - Auto-dereferencing followed by implicit widening or constant narrowing.
 5. **Bare / unconstrained generics**: A bare generic type parameter (e.g., `T`).
 
-If a generic parameter requires auto-referencing (for example, passing `Int32` to `generic f<T>(Ref<T>)`), the auto-ref penalty is added on top of the structured generic penalty so it ranks below direct structured generics and concrete auto-ref matches.
+If a generic parameter requires auto-referencing (for example, passing `Int32` to `generic f<T>(Ref<T>)`), the auto-ref penalty is added on top of the structured generic penalty so it ranks below direct structured generics and concrete auto-ref matches. Likewise, if a constrained bare generic parameter requires auto-dereferencing (for example, passing `Ref<Char>` to `T` when `T = Char` is bound by another parameter), the auto-deref penalty is added on top of the bare generic penalty so it ranks below non-deref generic matches and concrete matches.
 
 ```text
 Void print(Int64 x) { ... }
@@ -684,7 +701,7 @@ score(bx); // selects score<T>(Box<T>) (tier 3) over auto-ref/auto-deref (tier 4
 
 ### generic specificity depth ranking
 
-When multiple generic overloads are viable, they are compared first by fewest auto-referenced arguments, and then by **type specificity depth** per argument:
+When multiple generic overloads are viable, they are compared first by fewest auto-referenced arguments, then by fewest auto-dereferenced arguments, and then by **type specificity depth** per argument:
 
 - Bare generic type parameters (`T`) have depth `1`.
 - Concrete leaf types (`Int32`, `Char`, `MyStruct`, etc.) have depth `2`.
@@ -704,6 +721,6 @@ generic Int32 inspect<T>(Ref<Option<T>> x) { return 3; }
 ### multi-argument dominance and ambiguity
 
 - **Concrete vs. concrete**: Candidate `A` dominates `B` if every argument of `A` is at least as specific as `B` and at least one argument is strictly more specific. If no single candidate dominates all others, the call is reported as ambiguous.
-- **Generic vs. generic**: Candidate `A` dominates `B` if `A` has fewer auto-referenced arguments, or equal auto-referenced arguments and every parameter of `A` has specificity depth greater than or equal to `B` with at least one strictly greater. If no unique dominant generic candidate exists and no concrete candidate has a lower total penalty, the call is reported as ambiguous.
+- **Generic vs. generic**: Candidate `A` dominates `B` if `A` has fewer auto-referenced arguments, or equal auto-referenced arguments and fewer auto-dereferenced arguments, or equal auto-referenced and auto-dereferenced arguments and every parameter of `A` has specificity depth greater than or equal to `B` with at least one strictly greater. If no unique dominant generic candidate exists and no concrete candidate has a lower total penalty, the call is reported as ambiguous.
 - **Concrete vs. generic**: Total penalties are summed across all arguments; the lower total penalty wins (with ties broken in favor of concrete overloads).
 
