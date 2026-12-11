@@ -31,11 +31,6 @@ generic struct Wrapper<T> {
     T value;
 }
 
-generic enum Result<T, E> {
-    Ok(T),
-    Err(E)
-}
-
 generic T id_val<T>(T x) {
     return x;
 }

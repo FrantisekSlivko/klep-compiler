@@ -27,16 +27,6 @@ generic enum Tree<T> {
     Node(Box<Tree<T>>, T, Box<Tree<T>>)
 }
 
-generic enum Option<T> {
-    None,
-    Some(T)
-}
-
-generic enum Result<T, E> {
-    Ok(T),
-    Err(E)
-}
-
 generic struct Pair<A, B> {
     A first;
     B second;

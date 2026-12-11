@@ -33,16 +33,6 @@ generic struct Triple<A, B, C> {
     C third;
 }
 
-generic enum Option<T> {
-    None,
-    Some(T)
-}
-
-generic enum Result<T, E> {
-    Ok(T),
-    Err(E)
-}
-
 struct Cell {
     Int32 x;
     Int32 y;

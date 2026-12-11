@@ -16,6 +16,10 @@ extern void __klep_flush(FILE* file)
     into
     Void flush(MutRef<FILE> file);
 
+extern void exit(int32_t code)
+    into
+    Void exit(Int32 code);
+
 generic enum Option<T> {
     None,
     Some(T)

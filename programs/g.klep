@@ -1,6 +1,3 @@
-extern void exit(int status)
-    into
-    Void exit(Int32 status);
 
 
 enum Semaphore {

@@ -25,11 +25,6 @@ struct Stats {
     Int32 count;
 }
 
-generic enum Option<T> {
-    None,
-    Some(T)
-}
-
 struct ChainNode {
     Int32 val;
     Option<Box<ChainNode>> next;

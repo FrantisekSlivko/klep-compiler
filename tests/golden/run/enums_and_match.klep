@@ -28,10 +28,6 @@ enum Color {
     Blue
 }
 
-generic enum Option<T> {
-    None,
-    Some(T)
-}
 
 enum Node {
     Leaf(Int),
