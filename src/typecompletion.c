@@ -895,7 +895,24 @@ TC_type_attrs lower_type_attributes(
                 syntax_error(&source_info->source, &source_info->source_filename, &attr.span.sv, &msg);
                 exit(1);
             }
+            if (out.flags & TC_TYPE_ATTR_MUST_USE) {
+                const SV msg = SV_from_str("attributes '@discard' and '@must_use' cannot be combined");
+                syntax_error(&source_info->source, &source_info->source_filename, &attr.span.sv, &msg);
+                exit(1);
+            }
             out.flags |= TC_TYPE_ATTR_DISCARD;
+        } else if (SV_pv_cmp_eq(&attr.name.span.sv, "must_use", sizeof("must_use") - 1)) {
+            if (out.flags & TC_TYPE_ATTR_MUST_USE) {
+                const SV msg = SV_from_str("duplicate attribute 'must_use'");
+                syntax_error(&source_info->source, &source_info->source_filename, &attr.span.sv, &msg);
+                exit(1);
+            }
+            if (out.flags & TC_TYPE_ATTR_DISCARD) {
+                const SV msg = SV_from_str("attributes '@discard' and '@must_use' cannot be combined");
+                syntax_error(&source_info->source, &source_info->source_filename, &attr.span.sv, &msg);
+                exit(1);
+            }
+            out.flags |= TC_TYPE_ATTR_MUST_USE;
         } else {
             const SV msg = SV_from_str("unknown type attribute");
             syntax_error(&source_info->source, &source_info->source_filename, &attr.span.sv, &msg);

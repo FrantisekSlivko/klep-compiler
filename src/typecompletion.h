@@ -85,6 +85,7 @@ typedef struct {
 typedef enum {
     TC_TYPE_ATTR_NONE    = 0,
     TC_TYPE_ATTR_DISCARD = 1 << 0,
+    TC_TYPE_ATTR_MUST_USE = 1 << 1,
 } TC_type_attr_flags;
 
 typedef struct {

@@ -1,0 +1,11 @@
+// TEST: error
+
+@discard
+@must_use
+struct Important {
+    Int value;
+}
+
+Int main() {
+    return 0;
+}

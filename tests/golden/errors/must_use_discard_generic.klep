@@ -1,0 +1,15 @@
+// TEST: error
+
+@must_use
+generic struct Important<T> {
+    T value;
+}
+
+Important<Int> make_important() {
+    return new Important { value = 42 };
+}
+
+Int main() {
+    make_important();
+    return 0;
+}

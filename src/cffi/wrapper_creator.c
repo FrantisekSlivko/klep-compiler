@@ -146,6 +146,13 @@ MIR_func create_wrap_cffi_fn(
         .type = (TC_typeid){.ty = TC_TY_Void},
         .is_addressable = false,
         .sz = (SizeAlign){0, 0},
+        .is_mut = false,
+        .is_user_var = false,
+        .is_arg = false,
+        .arg_index = 0,
+        .is_pattern_binding = false,
+        .var_name = (SV){0},
+        .decl_span = (TokenSpan){0},
     });
     for (size_t a = 0; a < args.len; a++) {
         const TC_typeid* at = &args.array[a].type;
@@ -156,6 +163,13 @@ MIR_func create_wrap_cffi_fn(
             .type = TC_typeid_deep_copy(at),
             .is_addressable = false,
             .sz = sa,
+            .is_mut = false,
+            .is_user_var = false,
+            .is_arg = true,
+            .arg_index = (uint32_t)a,
+            .is_pattern_binding = false,
+            .var_name = fn.args.array[a].name.span.sv,
+            .decl_span = fn.args.array[a].name.span,
         });
     }
 
@@ -185,6 +199,13 @@ MIR_func create_wrap_cffi_fn(
                 .type = has_ret ? TC_typeid_deep_copy(&ret_tc_type) : (TC_typeid){.ty = TC_TY_Void},
                 .is_addressable = false,
                 .sz = ret_sa,
+                .is_mut = false,
+                .is_user_var = false,
+                .is_arg = false,
+                .arg_index = 0,
+                .is_pattern_binding = false,
+                .var_name = (SV){0},
+                .decl_span = (TokenSpan){0},
             });
         }
         mir_emit(&instrs, (MIR_instr) {
@@ -217,7 +238,9 @@ MIR_func create_wrap_cffi_fn(
 
 
         MIR_block_LIST_push(&blocks, (MIR_block) {
-            instrs
+            .instructions = instrs,
+            .predecessors = (size_t_LIST){0},
+            .successors = (size_t_LIST){0},
         });
     }
 
@@ -233,6 +256,7 @@ MIR_func create_wrap_cffi_fn(
         .ret_type = ret_tc_type,
         .module_id = current_module_id,
         .source_info = source_info,
-        .is_cffi_wrapper = true
+        .is_cffi_wrapper = true,
+        .is_extern = true,
     };
 }

@@ -49,7 +49,7 @@ static SpannedIdentifier make_builtin_ident(
     const Identifier id = SV_to_identifier(identifier_map, identifier_map_cnt, &sv);
     return (SpannedIdentifier){
         .identifier = id,
-        .span = (TokenSpan){ .sv = sv },
+        .span = (TokenSpan){ .sv = sv, .file_id = 0 },
     };
 }
 
@@ -84,7 +84,7 @@ static IR_typeuse build_builtin_typeuse(
             *inner = build_builtin_typeuse(spec->inner, identifier_map, identifier_map_cnt);
             return (IR_typeuse){
                 .tt_ty = IR_TY_MutRef,
-                .info.ref = { .contained = inner, .name = (TokenSpan){0} },
+                .info.ref = { .contained = inner, .name = (TokenSpan){ .sv = {0}, .file_id = 0 } },
             };
         }
         case BT_REF: {
@@ -92,7 +92,7 @@ static IR_typeuse build_builtin_typeuse(
             *inner = build_builtin_typeuse(spec->inner, identifier_map, identifier_map_cnt);
             return (IR_typeuse){
                 .tt_ty = IR_TY_Ref,
-                .info.ref = { .contained = inner, .name = (TokenSpan){0} },
+                .info.ref = { .contained = inner, .name = (TokenSpan){ .sv = {0}, .file_id = 0 } },
             };
         }
         case BT_LIST: {
@@ -100,7 +100,7 @@ static IR_typeuse build_builtin_typeuse(
             *inner = build_builtin_typeuse(spec->inner, identifier_map, identifier_map_cnt);
             return (IR_typeuse){
                 .tt_ty = IR_TY_List,
-                .info.list = { .contained = inner, .name = (TokenSpan){0} },
+                .info.list = { .contained = inner, .name = (TokenSpan){ .sv = {0}, .file_id = 0 } },
             };
         }
         case BT_SLICE: {
@@ -108,7 +108,7 @@ static IR_typeuse build_builtin_typeuse(
             *inner = build_builtin_typeuse(spec->inner, identifier_map, identifier_map_cnt);
             return (IR_typeuse){
                 .tt_ty = IR_TY_Slice,
-                .info.slice = { .contained = inner, .name = (TokenSpan){0} },
+                .info.slice = { .contained = inner, .name = (TokenSpan){ .sv = {0}, .file_id = 0 } },
             };
         }
     }

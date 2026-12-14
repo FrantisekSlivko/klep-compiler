@@ -766,7 +766,9 @@ DoubleIR_temporal_and_TC_typeid perf_numeric_promotion(
                 .src = new_a.val,
                 .from_type = TC_typeid_deep_copy(&temporals_map->array[new_a.val].type),
                 .to_type = TC_typeid_deep_copy(&target_op_type),
-                .cast_kind = MIR_CAST_IMPLICIT
+                .cast_kind = MIR_CAST_IMPLICIT,
+                .is_borrow_cast = false,
+                .is_mut_borrow = false
             }
         });
 
@@ -805,7 +807,9 @@ DoubleIR_temporal_and_TC_typeid perf_numeric_promotion(
                 .src = new_b.val,
                 .from_type = TC_typeid_deep_copy(&temporals_map->array[new_b.val].type),
                 .to_type = TC_typeid_deep_copy(&target_op_type),
-                .cast_kind = MIR_CAST_IMPLICIT
+                .cast_kind = MIR_CAST_IMPLICIT,
+                .is_borrow_cast = false,
+                .is_mut_borrow = false
             }
         });
         new_b.val = new_temporal;
@@ -930,7 +934,8 @@ IR_temporal_and_TC_type perf_auto_ref(
         .info.ref_of = {
             .dest = new_temporal,
             .src = intake->val,
-            .type = TC_typeid_deep_copy(&nt)
+            .type = TC_typeid_deep_copy(&nt),
+            .is_mut = false
         }
     });
 
@@ -1086,6 +1091,11 @@ IR_temporal perf_autos(
         //     printf("   %%%lu = CAST<"SV_format">(%%%lu) [IMPLICIT]\n", new_temp, SV_v_args(target_base_sv),
         //            current_temp);
         // }
+        const bool is_borrow_cast =
+            target_base.ty == TC_TY_Ref || target_base.ty == TC_TY_MutRef ||
+            target_base.ty == TC_TY_Slice || target_base.ty == TC_TY_MutSlice;
+        const bool is_mut_borrow =
+            target_base.ty == TC_TY_MutRef || target_base.ty == TC_TY_MutSlice;
         mir_emit(mir_instrs, (MIR_instr) {
             .type = MIR_TY__CAST,
             .info.cast = {
@@ -1093,7 +1103,9 @@ IR_temporal perf_autos(
                 .src = current_temp,
                 .from_type = TC_typeid_deep_copy(&current_type),
                 .to_type = TC_typeid_deep_copy(&target_base),
-                .cast_kind = MIR_CAST_IMPLICIT
+                .cast_kind = MIR_CAST_IMPLICIT,
+                .is_borrow_cast = is_borrow_cast,
+                .is_mut_borrow = is_mut_borrow
             }
         });
 
@@ -1155,7 +1167,8 @@ IR_temporal perf_autos(
             .info.ref_of = {
                 .dest = new_temporal,
                 .src = current_temp,
-                .type = TC_typeid_deep_copy(&output_type_s)
+                .type = TC_typeid_deep_copy(&output_type_s),
+                .is_mut = (output_type_s.ty == TC_TY_MutRef)
             }
         });
 

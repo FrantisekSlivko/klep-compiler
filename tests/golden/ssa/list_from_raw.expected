@@ -44,6 +44,12 @@ function l $FN__M0_O0__make_pairs(l %v1) {
 
 function $FN__M0_O0__unused_result(l %v1, w %v2) {
 @block_0
+  %v3 =l alloc8 16
+  storel %v1, %v3
+  %bi_3_len_ptr =l add %v3, 8
+  storew %v2, %bi_3_len_ptr
+  %bi_3_cap_ptr =l add %v3, 12
+  storew %v2, %bi_3_cap_ptr
   ret
 }
 

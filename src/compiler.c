@@ -14,6 +14,7 @@
 #include "passes/mir_process.h"
 #include "passes/parser/parser.h"
 #include "passes/qbe/mir_to_qbe.h"
+#include "passes/raii_borrow_check/raii_borrow_check.h"
 #include "utils/path_canonicalization.h"
 
 
@@ -272,7 +273,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             .kind = IR_IMPORT_KIND__Wildcard,
             .module_path = SpannedIdentifier_LIST_new_with_capacity(0),
             .items = SpannedIdentifier_LIST_new_with_capacity(0),
-            .span = (TokenSpan){0},
+            .span = (TokenSpan){ .sv = {0}, .file_id = 0 },
             .resolved_module_id = base_module_id,
         });
     }
@@ -465,6 +466,11 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         }
     }
 
+    if (!raii_borrow_check_module(&mir_funcs, &nct, &type_needing_destructor, identifier_map)) {
+        free(canonical_cwd_cstr);
+        exit(1);
+    }
+
 
     if (compiler_args->emit_mir) {
         printf("MIR EMISSION START\n");
@@ -515,14 +521,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
 
                 for (size_t b = 0; b < fn->blocks.len; b++) {
-                    const MIR_block* block = &fn->blocks.array[b];
-                    printf("      block %lu {\n", b);
-
-                    for (size_t i = 0; i < block->instructions.len; i++) {
-                        printf("        ");
-                        print_MIR_instr(&block->instructions.array[i], identifier_map);
-                        printf("\n");
-                    }
+                    print_MIR_block(&fn->blocks.array[b], b, identifier_map);
                 }
 
 

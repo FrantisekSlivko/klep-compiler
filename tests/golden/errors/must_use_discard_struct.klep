@@ -1,0 +1,15 @@
+// TEST: error
+
+@must_use
+struct ImportantStruct {
+    Int value;
+}
+
+ImportantStruct make_important() {
+    return new ImportantStruct { value = 42 };
+}
+
+Int main() {
+    make_important();
+    return 0;
+}

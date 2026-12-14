@@ -254,6 +254,40 @@ Int main() {
 }
 ```
 
+#### `@must_use`
+
+Marks a `struct`, `enum`, `generic struct`, or `generic enum` as requiring its return value to be used. Calling a function that returns a `@must_use` type and discarding its return value is a compile-time error at the call site.
+
+- **Generics**: When applied to a `generic struct` or `generic enum`, `@must_use` propagates to all materialized instantiations.
+- **Incompatibility with `@discard`**: `@must_use` and `@discard` specify conflicting discard policies and cannot be combined on the same declaration; doing so is a compile-time error.
+
+```text
+@must_use
+struct Important {
+    Int value;
+}
+
+@must_use
+generic enum Result<T> {
+    Ok(T),
+    Err
+}
+
+Important make_important() {
+    return new Important { value = 42 };
+}
+
+Result<Int> make_result() {
+    return new Result::Ok(1);
+}
+
+Int main() {
+    Important imp = make_important(); // valid: return value is consumed
+    make_result();                    // compile-time error: @must_use return value discarded
+    return 0;
+}
+```
+
 ### extern
 
 #### external functions

@@ -157,7 +157,7 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
                 .tt_ty = IR_TY_Ref,
                 .info.ref = {
                     .contained = irt,
-                    .name = (TokenSpan){.sv=*name}
+                    .name = P_span(p, name)
                 }
             };
         }
@@ -166,7 +166,7 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
                 .tt_ty = IR_TY_MutRef,
                 .info.ref = {
                     .contained = irt,
-                    .name = (TokenSpan){.sv=*name}
+                    .name = P_span(p, name)
                 }
             };
         }
@@ -175,7 +175,7 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
                 .tt_ty = IR_TY_Box,
                 .info.box = {
                     .contained = irt,
-                    .name = (TokenSpan){.sv=*name}
+                    .name = P_span(p, name)
                 }
             };
         }
@@ -184,7 +184,7 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
                 .tt_ty = IR_TY_Slice,
                 .info.slice = {
                     .contained = irt,
-                    .name = (TokenSpan){.sv=*name}
+                    .name = P_span(p, name)
                 }
             };
         }
@@ -193,7 +193,7 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
                 .tt_ty = IR_TY_MutSlice,
                 .info.slice = {
                     .contained = irt,
-                    .name = (TokenSpan){.sv=*name}
+                    .name = P_span(p, name)
                 }
             };
         }
@@ -203,7 +203,7 @@ IR_typeuse P_get_typeuse_intern_single_generic(Parser* p, const Token name, cons
                 .tt_ty = IR_TY_List,
                 .info.list = {
                     .contained = irt,
-                    .name = (TokenSpan){.sv=*name}
+                    .name = P_span(p, name)
                 }
             };
         }
@@ -372,7 +372,7 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
             .info.array = {
                 .contained = irt,
                 .array_const_size = array_len,
-                .name = (TokenSpan){*name}
+                .name = P_span(p, name)
             }
         };
     }
@@ -416,7 +416,7 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
         IR_typeuse_LIST_shrink(&irts);
 
         SpannedIdentifier* sn = malloc(sizeof(SpannedIdentifier));
-        *sn = (SpannedIdentifier) { .identifier = id_name, .span = (TokenSpan){*name}};
+        *sn = (SpannedIdentifier) { .identifier = id_name, .span = P_span(p, name)};
 
         return (IR_typeuse){
             .tt_ty = IR_TY_Generic,
@@ -434,7 +434,7 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
     if (P_has_next(p) && Token_cmp(P_peek_token(p), "::")) {
 
         SpannedIdentifier_LIST sns = SpannedIdentifier_LIST_new();
-        SpannedIdentifier_LIST_push(&sns, (SpannedIdentifier) { .identifier = id_name, .span = (TokenSpan){*name}});
+        SpannedIdentifier_LIST_push(&sns, (SpannedIdentifier) { .identifier = id_name, .span = P_span(p, name)});
 
         while (1) {
             P_require_having_next_token(p, TT_DoubleDot);
@@ -480,7 +480,7 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
                 const Identifier ix = P_to_identifier(p, nx);
                 SpannedIdentifier_LIST_push(&sns, (SpannedIdentifier) {
                     .identifier = ix,
-                    .span = (TokenSpan) {.sv = *nx }
+                    .span = P_span(p, nx)
                 });
             } else {
                 break;
@@ -503,7 +503,7 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
 
     // else single path name
     SpannedIdentifier* sn = malloc(sizeof(SpannedIdentifier));
-    *sn = (SpannedIdentifier) { .identifier = id_name, .span = (TokenSpan){*name}};
+    *sn = (SpannedIdentifier) { .identifier = id_name, .span = P_span(p, name)};
     return (IR_typeuse){
         .tt_ty = IR_TY_Named,
         .info.named = {
@@ -511,7 +511,7 @@ IR_typeuse P_get_typeuse(Parser* p, const bool allow_void) {
                 .array = sn,
                 .len = 1
             },
-            .span = (TokenSpan){*name}
+            .span = P_span(p, name)
         }
     };
 
@@ -667,7 +667,7 @@ void P_get_var_dec_stmt(Parser* p) {
     P_require_having_next_token(p, TT_Identifier);
     // const size_t name_token_pos = p->positioner.pos;
     const Token raw_name = P_next_token(p);
-    const TokenSpan name_span = (TokenSpan){*raw_name};
+    const TokenSpan name_span = P_span(p, raw_name);
     const Identifier name = P_to_identifier(p, raw_name);
 
     // do a scope check
@@ -688,7 +688,7 @@ void P_get_var_dec_stmt(Parser* p) {
     // insert into scope
     P_variable_record_LIST_push(&P_compilation_scope_LIST_peek_last(&p->compilation_scope)->variables,
                                 (P_variable_record){
-                                    .name = {name, (TokenSpan){*raw_name}},
+                                    .name = {name, P_span(p, raw_name)},
                                     .type = ty
                                 });
 
@@ -721,11 +721,11 @@ void P_get_var_dec_stmt(Parser* p) {
     IR_typeuse* ttype = malloc(sizeof(IR_typeuse));
     *ttype = ty;
 
-    const TokenSpan whole = TS_merge(&(TokenSpan){*ty_sv}, &rs.span);
+    const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *ty_sv, .file_id = p->module_path_id}, &rs.span);
     P_emit(p, (IR_instr){
                .ty = IR_INST_TY__VAR_DECL,
                .info.var_decl = {
-                   .var_name = {name, (TokenSpan){*raw_name}},
+                   .var_name = {name, P_span(p, raw_name)},
                    .dest = rs.temp,
                    .type = ttype
                }
@@ -764,7 +764,7 @@ void P_get_var_dec_stmt(Parser* p) {
     }
     if (!bind_find) {
         IR_SSA_binding_LIST_push(binds, (IR_SSA_binding){
-                                     .variable = {name, (TokenSpan){*raw_name}},
+                                     .variable = {name, P_span(p, raw_name)},
                                      .bind = rs.temp
                                  });
     }
@@ -871,7 +871,7 @@ void P_get_if_stmt(Parser* p) {
             if (!P_block_is_terminated(p, if_section_end_block)) {
                 *cur = P_PHI_CONDITIONAL_BRANCHING_MERGER(
                     p, &cmp_bindings, block_with_cmp, &if_bindings, if_section_end_block,
-                    (TokenSpan){*if_kw}
+                    P_span(p, if_kw)
                 );
             } else {
                 // only block_with_cmp reaches merge via false-branch; no PHI
@@ -906,7 +906,7 @@ void P_get_if_stmt(Parser* p) {
             if (!if_term && !els_term) {
                 *cur = P_PHI_CONDITIONAL_BRANCHING_MERGER(
                     p, &if_bindings, if_section_end_block, &else_bindings, else_section_end_block,
-                    (TokenSpan){*nx}
+                    P_span(p, nx)
                 );
             } else if (!if_term) {
                 *cur = IR_SSA_bindings_deep_clone(&if_bindings);
@@ -936,7 +936,7 @@ void P_get_if_stmt(Parser* p) {
             if (!if_term && !els_term) {
                 *cur = P_PHI_CONDITIONAL_BRANCHING_MERGER(
                     p, &if_bindings, if_section_end_block, &else_bindings, else_section_end_block,
-                    (TokenSpan){*nx2}
+                    P_span(p, nx2)
                 );
             } else if (!if_term) {
                 *cur = IR_SSA_bindings_deep_clone(&if_bindings);
@@ -991,7 +991,7 @@ end:
 
 void P_get_while_stmt(Parser* p) {
     const Token while_kw = P_next_token(p);
-    const TokenSpan while_kw_span = (TokenSpan){*while_kw};
+    const TokenSpan while_kw_span = P_span(p, while_kw);
     if (!Token_cmp(while_kw, "while")) {
         INTERNAL_ERROR("should be 'while' (from calling this fn)")
     }
@@ -1342,6 +1342,7 @@ void P_get_return_stmt(Parser* p) {
             const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
             for (size_t s = p->compilation_scope.len; s-- > 0;) {
                 const P_compilation_scope* sc = &p->compilation_scope.array[s];
+                if (sc->is_fn_args_scope) continue;
                 for (size_t v = sc->variables.len; v-- > 0;) {
                     if (sc->variables.array[v].is_pattern_binding) continue;
                     for (size_t b = 0; b < bindings->len; b++) {
@@ -1364,35 +1365,38 @@ void P_get_return_stmt(Parser* p) {
                                    }
                                }, (IR_instr_error_info){
                                    .kind = IR_IEI_drop,
-                                   .info.drop = {.span = (TokenSpan){*ret_kw}}
+                                   .info.drop = {.span = P_span(p, ret_kw)}
                                });
                         break;
                     }
                 }
             }
 
-            // // drop args
-            // // p->fn_args
-            // // const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
-            // for (size_t n = p->fn_args->len; n-- > 0;) {
-            //     const IR_typename_pair a = p->fn_args->array[n];
-            //     for (size_t b = 0; b < bindings->len; b++) {
-            //         if (bindings->array[b].variable.identifier != a.name.identifier) continue;
-            //
-            //         IR_typeuse* ttype = malloc(sizeof(IR_typeuse));
-            //         *ttype = a.type;
-            //
-            //         P_emit(p, (IR_instr){
-            //                    .ty = IR_INST_TY__DROP,
-            //                    .info.drop = {
-            //                        .var_name = a.name,
-            //                        .dest = bindings->array[b].bind,
-            //                        .type = ttype
-            //                    }
-            //                }, (IR_instr_error_info){.kind = IR_IEI_none});
-            //         break;
-            //     }
-            // }
+            // drop args
+            if (p->fn_args != NULL) {
+                for (size_t n = p->fn_args->len; n-- > 0;) {
+                    const IR_fn_arg a = p->fn_args->array[n];
+                    for (size_t b = 0; b < bindings->len; b++) {
+                        if (bindings->array[b].variable.identifier != a.name.identifier) continue;
+
+                        IR_typeuse* ttype = malloc(sizeof(IR_typeuse));
+                        *ttype = a.type;
+
+                        P_emit(p, (IR_instr){
+                                   .ty = IR_INST_TY__DROP,
+                                   .info.drop = {
+                                       .var_name = a.name,
+                                       .dest = bindings->array[b].bind,
+                                       .type = ttype
+                                   }
+                               }, (IR_instr_error_info){
+                                   .kind = IR_IEI_drop,
+                                   .info.drop = {.span = P_span(p, ret_kw)}
+                               });
+                        break;
+                    }
+                }
+            }
         }
 
         P_next_token(p);
@@ -1400,7 +1404,7 @@ void P_get_return_stmt(Parser* p) {
                    .ty = IR_INST_TY__RETURN_VOID,
                }, (IR_instr_error_info){
                    .kind = IR_IEI_return_void,
-                   .info.return_void = {.span = (TokenSpan){*ret_kw}}
+                   .info.return_void = {.span = P_span(p, ret_kw)}
                });
         return;
     }
@@ -1426,6 +1430,7 @@ void P_get_return_stmt(Parser* p) {
         const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
         for (size_t s = p->compilation_scope.len; s-- > 0;) {
             const P_compilation_scope* sc = &p->compilation_scope.array[s];
+            if (sc->is_fn_args_scope) continue;
             for (size_t v = sc->variables.len; v-- > 0;) {
                 if (sc->variables.array[v].is_pattern_binding) continue;
                 for (size_t b = 0; b < bindings->len; b++) {
@@ -1448,35 +1453,38 @@ void P_get_return_stmt(Parser* p) {
                                }
                            }, (IR_instr_error_info){
                                .kind = IR_IEI_drop,
-                               .info.drop = {.span = (TokenSpan){*ret_kw}}
+                               .info.drop = {.span = P_span(p, ret_kw)}
                            });
                     break;
                 }
             }
         }
 
-        // // drop args
-        // // p->fn_args
-        // // const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
-        // for (size_t n = p->fn_args->len; n-- > 0;) {
-        //     const IR_typename_pair a = p->fn_args->array[n];
-        //     for (size_t b = 0; b < bindings->len; b++) {
-        //         if (bindings->array[b].variable.identifier != a.name.identifier) continue;
-        //
-        //         IR_typeuse* ttype = malloc(sizeof(IR_typeuse));
-        //         *ttype = a.type;
-        //
-        //         P_emit(p, (IR_instr){
-        //                    .ty = IR_INST_TY__DROP,
-        //                    .info.drop = {
-        //                        .dest = bindings->array[b].bind,
-        //                        .type = ttype,
-        //                        .var_name = a.name
-        //                    }
-        //                }, (IR_instr_error_info){.kind = IR_IEI_none});
-        //         break;
-        //     }
-        // }
+        // drop args
+        if (p->fn_args != NULL) {
+            for (size_t n = p->fn_args->len; n-- > 0;) {
+                const IR_fn_arg a = p->fn_args->array[n];
+                for (size_t b = 0; b < bindings->len; b++) {
+                    if (bindings->array[b].variable.identifier != a.name.identifier) continue;
+
+                    IR_typeuse* ttype = malloc(sizeof(IR_typeuse));
+                    *ttype = a.type;
+
+                    P_emit(p, (IR_instr){
+                               .ty = IR_INST_TY__DROP,
+                               .info.drop = {
+                                   .dest = bindings->array[b].bind,
+                                   .type = ttype,
+                                   .var_name = a.name
+                               }
+                           }, (IR_instr_error_info){
+                               .kind = IR_IEI_drop,
+                               .info.drop = {.span = P_span(p, ret_kw)}
+                           });
+                    break;
+                }
+            }
+        }
     }
 
     P_emit(p, (IR_instr){
@@ -1688,14 +1696,14 @@ void P_get_return_stmt(Parser* p) {
 void P_get_assignment(Parser* p) {
     const Token origin_name = P_next_token(p);
     const Identifier name = P_to_identifier(p, origin_name);
-    const TokenSpan name_span = (TokenSpan){*origin_name};
+    const TokenSpan name_span = P_span(p, origin_name);
     const IR_temporal dest = P_variable_lookup(p, origin_name, name);
     P_push_temp_drop_scope(p);
     const IR_temporal_with_span wrapped_result = P_expr_accesors_wrapper(p, (IR_temporal_with_span){dest, name_span});
     const bool has_accessors = dest.val != wrapped_result.temp.val;
     P_require_having_next_token(p, TT_Equal);
     const Token assignment_type = P_next_token(p);
-    const TokenSpan assignment_span = (TokenSpan){*assignment_type};
+    const TokenSpan assignment_span = P_span(p, assignment_type);
     const IR_temporal_with_span expr = P_get_expr(p);
     P_require_semicolon();
     IR_temporal_with_span out_val = expr;
@@ -1815,7 +1823,7 @@ void P_get_assignment(Parser* p) {
         }
         if (!found) {
             IR_SSA_binding_LIST_push(binds, (IR_SSA_binding){
-                .variable = {name, (TokenSpan){*origin_name}},
+                .variable = {name, P_span(p, origin_name)},
                 .bind = final_out.temp,
             });
         }
@@ -1830,14 +1838,14 @@ void P_get_function_call_stmt(Parser* p) {
     const Identifier name = P_to_identifier(p, t);
 
     SpannedIdentifier_LIST path_list = SpannedIdentifier_LIST_new();
-    SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){name, (TokenSpan){*t}});
+    SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){name, P_span(p, t)});
 
     while (P_has_next(p) && Token_cmp(P_peek_token(p), "::")) {
         P_next_token(p); // "::"
         P_require_having_next_token(p, TT_Identifier);
         const Token seg_tok = P_next_token(p);
         const Identifier seg_id = P_to_identifier(p, seg_tok);
-        SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){seg_id, (TokenSpan){*seg_tok}});
+        SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){seg_id, P_span(p, seg_tok)});
     }
     SpannedIdentifier_LIST_shrink(&path_list);
     const TokenSpan name_span = TS_merge(&path_list.array[0].span, &path_list.array[path_list.len - 1].span);
@@ -1870,7 +1878,7 @@ void P_get_function_call_stmt(Parser* p) {
                            .name = name_span,
                            .args = NULL,
                            .args_cnt = 0,
-                           .whole = TS_merge(&name_span, &(TokenSpan){*kx})
+                           .whole = TS_merge(&name_span, &(TokenSpan){.sv = *kx, .file_id = p->module_path_id})
                        }
                    });
             P_require_semicolon();
@@ -1907,7 +1915,7 @@ void P_get_function_call_stmt(Parser* p) {
                            .name = name_span,
                            .args = args1_spans.array,
                            .args_cnt = args1_spans.len,
-                           .whole = TS_merge(&name_span, &(TokenSpan){*jx})
+                           .whole = TS_merge(&name_span, &(TokenSpan){.sv = *jx, .file_id = p->module_path_id})
                        }
                    });
             P_require_semicolon();
@@ -1976,7 +1984,7 @@ void P_get_function_call_stmt(Parser* p) {
                                .name = name_span,
                                .args = args_k_spans.array,
                                .args_cnt = args_k_spans.len,
-                               .whole = TS_merge(&name_span, &(TokenSpan){*del})
+                               .whole = TS_merge(&name_span, &(TokenSpan){.sv = *del, .file_id = p->module_path_id})
                            }
                        });
                 SpannedIdentifier_LIST_free(&path_list);
@@ -2021,7 +2029,7 @@ void P_get_function_call_stmt(Parser* p) {
         const Token kx = P_peek_token(p);
         if (Token_cmp(kx, ")")) {
             P_next_token(p);
-            end_span = (TokenSpan){*kx};
+            end_span = P_span(p, kx);
             break;
         }
 
@@ -2032,7 +2040,7 @@ void P_get_function_call_stmt(Parser* p) {
         P_require_having_next_token(p, TT_EndBracket);
         const Token jx = P_next_token(p);
         if (Token_cmp(jx, ")")) {
-            end_span = (TokenSpan){*jx};
+            end_span = P_span(p, jx);
             break;
         }
 
@@ -2070,7 +2078,7 @@ Pattern* P_get_pattern(Parser* p) {
 
     Pattern* pat = malloc(sizeof(Pattern));
 
-    const TokenSpan start_span = (TokenSpan){.sv = *t};
+    const TokenSpan start_span = P_span(p, t);
     pat->span = start_span;
 
     if (Token_cmp(t, "_")) {
@@ -2090,7 +2098,7 @@ Pattern* P_get_pattern(Parser* p) {
     if (is_negative) {
         P_require_having_next_token(p, TT_Identifier);
         t = P_next_token(p); // consume the minus sign, get the number
-        pat->span = TS_merge(&start_span, &(TokenSpan){.sv = *t});
+        pat->span = TS_merge(&start_span, &(TokenSpan){.sv = *t, .file_id = p->module_path_id});
     }
 
     // Check if it's a literal (integer, true/false, etc.)
@@ -2133,8 +2141,8 @@ Pattern* P_get_pattern(Parser* p) {
 
         pat->kind = PAT_VARIANT;
         pat->info.variant = (Pattern_Variant){
-            .enum_name = (SpannedIdentifier){P_to_identifier(p, t), (TokenSpan){*t}},
-            .variant_name = (SpannedIdentifier){P_to_identifier(p, var_token), (TokenSpan){*var_token}},
+            .enum_name = (SpannedIdentifier){P_to_identifier(p, t), P_span(p, t)},
+            .variant_name = (SpannedIdentifier){P_to_identifier(p, var_token), P_span(p, var_token)},
             .sub_patterns = Pattern_LIST_new(),
         };
 
@@ -2174,7 +2182,7 @@ Pattern* P_get_pattern(Parser* p) {
             }
         }
     }
-    pat->info.binding.name = (SpannedIdentifier){.identifier = bind_identf, .span = (TokenSpan){.sv = *t}};
+    pat->info.binding.name = (SpannedIdentifier){.identifier = bind_identf, .span = P_span(p, t)};
     pat->info.binding.temp = P_new_temporal(p);
     return pat;
 }
@@ -2265,7 +2273,8 @@ IR_temporal P_match_partial_case_eval(Parser* restrict p, const Pattern pat, con
             IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
             IR_SSA_binding_LIST_push(bindings, (IR_SSA_binding){
                                          .variable = pat.info.binding.name,
-                                         .bind = in_value_temp // pat.info.binding.temp,
+                                         .bind = in_value_temp, // pat.info.binding.temp,
+                                         .is_pattern_binding = true,
                                      });
             if (p->compilation_scope.len > 0) {
                 P_variable_record_LIST* l = &p->compilation_scope.array[p->compilation_scope.len - 1].variables;
@@ -2389,7 +2398,7 @@ IR_temporal P_match_partial_case_eval(Parser* restrict p, const Pattern pat, con
 
 void P_get_match_stmt(Parser* p) {
     const Token match_kw_token = P_next_token(p); // consume "match"
-    const TokenSpan match_kw = (TokenSpan){.sv = *match_kw_token};
+    const TokenSpan match_kw = P_span(p, match_kw_token);
 
     bool is_mut = false;
     if (P_has_next(p) && Token_cmp(P_peek_token(p), "mut")) {
@@ -2948,7 +2957,7 @@ void P_get_code_section(Parser* p) {
                            }
                        }, (IR_instr_error_info){
                            .kind = IR_IEI_drop,
-                           .info.drop = {.span = (TokenSpan){*P_peek_token(p)}}
+                           .info.drop = {.span = P_span(p, P_peek_token(p))}
                        });
                 break;
             }
@@ -2981,7 +2990,7 @@ void P_get_struct_field_list(Parser* restrict p, IR_field_LIST* restrict fields)
         const Identifier field_name = P_to_identifier(p, raw_field_name);
 
         IR_field_LIST_push(fields, (IR_field){
-                               {field_name, (TokenSpan){*raw_field_name}},
+                               {field_name, P_span(p, raw_field_name)},
                                ty,
                            });
 
@@ -3018,7 +3027,7 @@ void P_get_top_struct(Parser* p, const IR_attribute_LIST attrs) {
 
     IR_structdef_LIST_push(&p->type_table.structs,
                            (IR_structdef){
-                               .name = {struct_name, (TokenSpan){*raw_struct_name}},
+                               .name = {struct_name, P_span(p, raw_struct_name)},
                                .fields = fields,
                                .attrs = attrs,
                            }
@@ -3061,7 +3070,7 @@ IR_fn_arg_LIST P_parse_fn_args(Parser* restrict p) {
 
         const Identifier id_name = P_to_identifier(p, name);
 
-        IR_fn_arg_LIST_push(&args, (IR_fn_arg){.type = ty, .name = {id_name, (TokenSpan){*name}}, .is_bound = is_bound});
+        IR_fn_arg_LIST_push(&args, (IR_fn_arg){.type = ty, .name = {id_name, P_span(p, name)}, .is_bound = is_bound});
 
         if (Token_cmp(P_peek_token(p), ")")) {
             break;
@@ -3115,7 +3124,7 @@ void P_get_top_fn(Parser* p) {
             overloads_cnt += 1;
         }
     }
-    const SV mangled_raw_fn_name = mangle_function_name(&(SpannedIdentifier){.identifier = fn_name, .span = (TokenSpan){.sv = *raw_fn_name}}, p->module_path_id, overloads_cnt);
+    const SV mangled_raw_fn_name = mangle_function_name(&(SpannedIdentifier){.identifier = fn_name, .span = P_span(p, raw_fn_name)}, p->module_path_id, overloads_cnt);
 
 
     // -------------------------------------------------------------
@@ -3163,7 +3172,8 @@ void P_get_top_fn(Parser* p) {
         // ADD TO SCOPE
         if (p->compilation_scope.len == 0) {
             P_compilation_scope_LIST_push(&p->compilation_scope, (P_compilation_scope){
-                                              .variables = P_variable_record_LIST_new()
+                                              .variables = P_variable_record_LIST_new(),
+                                              .is_fn_args_scope = true,
                                           });
         }
         P_variable_record_LIST_push(&P_compilation_scope_LIST_peek_last(&p->compilation_scope)->variables,
@@ -3208,32 +3218,32 @@ void P_get_top_fn(Parser* p) {
                            }
                        }, (IR_instr_error_info){
                            .kind = IR_IEI_drop,
-                           .info.drop = {.span = (TokenSpan){*end_tok}}
+                           .info.drop = {.span = P_span(p, end_tok)}
                        });
-                break;
-            }
-        }
-        P_emit(p, (IR_instr) {
-            .ty = IR_INST_TY__RETURN_VOID
-        }, (IR_instr_error_info){
-            .kind = IR_IEI_return_void,
-            .info.return_void = {.span = (TokenSpan){*end_tok}}
-        });
-    }
+                 break;
+             }
+         }
+         P_emit(p, (IR_instr) {
+             .ty = IR_INST_TY__RETURN_VOID
+         }, (IR_instr_error_info){
+             .kind = IR_IEI_return_void,
+             .info.return_void = {.span = P_span(p, end_tok)}
+         });
+     }
 
-    p->func_scope_blocks = original_blocks;
+     p->func_scope_blocks = original_blocks;
 
-    // -------------------------------------------------------------
+     // -------------------------------------------------------------
 
-    // const size_t new_name_size = sizeof(char)*raw_fn_name->len + 5;
-    // char* new_name = malloc(new_name_size);
-    // int ns = snprintf(new_name, new_name_size, "FN_"SV_format"", SV_p_args(raw_fn_name));
+     // const size_t new_name_size = sizeof(char)*raw_fn_name->len + 5;
+     // char* new_name = malloc(new_name_size);
+     // int ns = snprintf(new_name, new_name_size, "FN_"SV_format"", SV_p_args(raw_fn_name));
 
-    IR_func_LIST_push(&p->functions, (IR_func){
-                          .fn_ret_t = fn_ret_t,
-                          .blocks = blocks,
-                          .args = args,
-                          .fn_name = (SpannedIdentifier){fn_name, (TokenSpan){*raw_fn_name}},
+     IR_func_LIST_push(&p->functions, (IR_func){
+                           .fn_ret_t = fn_ret_t,
+                           .blocks = blocks,
+                           .args = args,
+                           .fn_name = (SpannedIdentifier){fn_name, P_span(p, raw_fn_name)},
                           // .raw_name = SV_from_str_len(new_name, ns),
                           .raw_name = mangled_raw_fn_name,
                           .module_id = p->module_path_id,
@@ -3265,7 +3275,7 @@ void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restr
         const Token comma_or_vals = P_next_token(p);
         if (Token_cmp(comma_or_vals, "}") || Token_cmp(comma_or_vals, ",")) {
             IR_enumdef_variant_LIST_push(variants, (IR_enumdef_variant){
-                                             .name = {variant_name, (TokenSpan){*raw_variant_name}},
+                                             .name = {variant_name, P_span(p, raw_variant_name)},
                                              .values_len = 0,
                                              .values = NULL,
                                          });
@@ -3292,7 +3302,7 @@ void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restr
             IR_typeuse_LIST_shrink(&irts);
 
             IR_enumdef_variant_LIST_push(variants, (IR_enumdef_variant){
-                                             .name = {variant_name, (TokenSpan){*raw_variant_name}},
+                                             .name = {variant_name, P_span(p, raw_variant_name)},
                                              .values = irts.array, // res,
                                              .values_len = irts.len
                                          });
@@ -3336,7 +3346,7 @@ void P_get_top_enum(Parser* p, const IR_attribute_LIST attrs) {
     P_get_enum_variants_defs(p, &variants, raw_enum_name);
 
     IR_enumdef_LIST_push(&p->type_table.enums, (IR_enumdef){
-                             .name = {enum_name, (TokenSpan){*raw_enum_name}},
+                             .name = {enum_name, P_span(p, raw_enum_name)},
                              .variants = variants,
                              .attrs = attrs,
                          });
@@ -3361,7 +3371,7 @@ void P_get_generic_def_args(Parser* restrict p, SpannedIdentifier_LIST* restrict
         }
     valid_continue: {
             const Identifier name = P_to_identifier(p, t1);
-            SpannedIdentifier_LIST_push(generic_args, (SpannedIdentifier){name, (TokenSpan){*t1}});
+            SpannedIdentifier_LIST_push(generic_args, (SpannedIdentifier){name, P_span(p, t1)});
 
             P_require_having_next_token(p, TT_Greater);
             const Token t2 = P_peek_token(p);
@@ -3402,7 +3412,7 @@ void P_get_top_generic_struct(Parser* p, const IR_attribute_LIST attrs) {
     }
 
     IR_generic_structdef_LIST_push(&p->type_table.generic_structs, (IR_generic_structdef){
-                                       .name = {generic_name, (TokenSpan){*raw_generic_name}, 0},
+                                       .name = {generic_name, P_span(p, raw_generic_name), 0},
                                        .fields = fields,
                                        .generic_args = generic_args,
                                        .attrs = attrs,
@@ -3432,7 +3442,7 @@ void P_get_top_generic_enum(Parser* p, const IR_attribute_LIST attrs) {
     P_get_enum_variants_defs(p, &variants, raw_generic_name);
 
     IR_generic_enumdef_LIST_push(&p->type_table.generic_enums, (IR_generic_enumdef){
-                                     .name = {generic_name, (TokenSpan){*raw_generic_name}, 0},
+                                     .name = {generic_name, P_span(p, raw_generic_name), 0},
                                      .generic_args = generic_args,
                                      .variants = variants,
                                      .attrs = attrs,
@@ -3445,7 +3455,7 @@ void P_get_top_extern_type(Parser* p) {
     const Identifier type_name = P_to_identifier(p, raw_type_name);
 
     SpannedIdentifier_LIST_push(&p->type_table.extern_types,
-                                (SpannedIdentifier){type_name, (TokenSpan){*raw_type_name}});
+                                (SpannedIdentifier){type_name, P_span(p, raw_type_name)});
 
     P_require_semicolon();
 }
@@ -3655,7 +3665,7 @@ CFFI_c_typeuse P_get_c_typeuse(Parser* p, const bool allow_void) {
     const Identifier id_name = P_to_identifier(p, name);
     in = (CFFI_c_typeuse){
         .kind = CFFI_TY_NAMED,
-        .named = {id_name, (TokenSpan){*name}}
+        .named = {id_name, P_span(p, name)}
     };
     goto end;
 
@@ -3688,7 +3698,7 @@ bool P_get_extern_fn_type_constructor(Parser* restrict p, SpannedIdentifier_LIST
             break;
         }
         const Identifier arg = P_to_identifier(p, t1);
-        SpannedIdentifier_LIST_push(&ot, (SpannedIdentifier){arg, (TokenSpan){*t1}});
+        SpannedIdentifier_LIST_push(&ot, (SpannedIdentifier){arg, P_span(p, t1)});
 
         P_require_having_next_token(p, TT_EndCurlyBracket);
         const Token t2 = P_next_token(p);
@@ -3728,7 +3738,7 @@ void P_get_top_extern_fn(Parser* p) {
         const Identifier arg = P_to_identifier(p, raw_arg);
         CFFI_c_fn_arg_LIST_push(&c_args, (CFFI_c_fn_arg){
                                     t,
-                                    {arg, (TokenSpan){*raw_arg}}
+                                    {arg, P_span(p, raw_arg)}
                                 });
         P_require_having_next_token(p, TT_EndBracket);
         const Token f2 = P_next_token(p);
@@ -3754,7 +3764,7 @@ void P_get_top_extern_fn(Parser* p) {
     const Identifier fn_name = P_to_identifier(p, raw_fn_name);
 
     const CFFI_arg ret = (CFFI_arg){
-        ret_type, {fn_name, (TokenSpan){*raw_fn_name}}, has_ret_type_constructor, ret_type_constructor, false
+        ret_type, {fn_name, P_span(p, raw_fn_name)}, has_ret_type_constructor, ret_type_constructor, false
     };
 
 
@@ -3792,7 +3802,7 @@ void P_get_top_extern_fn(Parser* p) {
         const bool has_type_constructor = P_get_extern_fn_type_constructor(p, &type_constructor);
 
         CFFI_arg_LIST_push(&args, (CFFI_arg){
-                               type, {name, (TokenSpan){*raw_name}}, has_type_constructor, type_constructor, is_bound
+                               type, {name, P_span(p, raw_name)}, has_type_constructor, type_constructor, is_bound
                            });
 
         P_require_having_next_token(p, TT_EndBracket);
@@ -3809,8 +3819,8 @@ void P_get_top_extern_fn(Parser* p) {
     const CFFI_IR_extern_fn extern_fn = (CFFI_IR_extern_fn){
         c_ret_type,
 
-        {c_fn_name, (TokenSpan){*raw_c_fn_name}},
-        {fn_name, (TokenSpan){*raw_fn_name}},
+        {c_fn_name, P_span(p, raw_c_fn_name)},
+        {fn_name, P_span(p, raw_fn_name)},
 
         c_args,
 
@@ -4036,7 +4046,8 @@ void P_get_top_generic_function(Parser* restrict p) {
         // ADD TO SCOPE
         if (p->compilation_scope.len == 0) {
             P_compilation_scope_LIST_push(&p->compilation_scope, (P_compilation_scope){
-                                              .variables = P_variable_record_LIST_new()
+                                              .variables = P_variable_record_LIST_new(),
+                                              .is_fn_args_scope = true,
                                           });
         }
         P_variable_record_LIST_push(&P_compilation_scope_LIST_peek_last(&p->compilation_scope)->variables,
@@ -4079,9 +4090,9 @@ void P_get_top_generic_function(Parser* restrict p) {
                                .type = ttype
                            }
                        }, (IR_instr_error_info){
-                           .kind = IR_IEI_drop,
-                           .info.drop = {.span = (TokenSpan){*end_tok}}
-                       });
+                          .kind = IR_IEI_drop,
+                          .info.drop = {.span = P_span(p, end_tok)}
+                      });
                 break;
             }
         }
@@ -4089,7 +4100,7 @@ void P_get_top_generic_function(Parser* restrict p) {
             .ty = IR_INST_TY__RETURN_VOID
         }, (IR_instr_error_info){
             .kind = IR_IEI_return_void,
-            .info.return_void = {.span = (TokenSpan){*end_tok}}
+            .info.return_void = {.span = P_span(p, end_tok)}
         });
     }
 
@@ -4111,7 +4122,7 @@ void P_get_top_generic_function(Parser* restrict p) {
             .fn_ret_t = fn_ret_t,
             .blocks = blocks,
             .args = args,
-            .fn_name = (SpannedIdentifier){fn_name, (TokenSpan){*fn_name_raw}},
+            .fn_name = (SpannedIdentifier){fn_name, P_span(p, fn_name_raw)},
             .module_id = p->module_path_id,
             .highest_temporal_number = p->temporal_fn_cnt,
             .error_info_list = error_info_list
@@ -4155,7 +4166,7 @@ void P_get_top_import(Parser* restrict p) {
 
         SpannedIdentifier_LIST_push(&module_path, (SpannedIdentifier) {
             .identifier = i,
-            .span = (TokenSpan) { .sv = *k }
+            .span = P_span(p, k)
         });
 
         P_require_having_next_token(p, TT_Semicolon);
@@ -4187,7 +4198,7 @@ void P_get_top_import(Parser* restrict p) {
                 .module_path = module_path,
                 // .alias = (SpannedIdentifier){0},
                 .items = (SpannedIdentifier_LIST){0},
-                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi}),
+                .span = TS_merge(&(TokenSpan){.sv = *import_kw, .file_id = p->module_path_id}, &(TokenSpan){.sv = *semi, .file_id = p->module_path_id}),
                 .resolved_module_id = 0
             });
             return;
@@ -4200,7 +4211,7 @@ void P_get_top_import(Parser* restrict p) {
         const Identifier fii = P_to_identifier(p, fi);
         SpannedIdentifier_LIST_push(&items, (SpannedIdentifier){
             .identifier = fii,
-            .span = (TokenSpan) {*fi}
+            .span = P_span(p, fi)
         });
 
         while (1) {
@@ -4226,7 +4237,7 @@ void P_get_top_import(Parser* restrict p) {
             P_next_token(p);
             SpannedIdentifier_LIST_push(&items, (SpannedIdentifier){
                 .identifier = itemi,
-                .span = (TokenSpan) {*item}
+                .span = P_span(p, item)
             });
         }
 
@@ -4239,7 +4250,7 @@ void P_get_top_import(Parser* restrict p) {
             .module_path = module_path,
             // .alias = (SpannedIdentifier){0},
             .items = items,
-            .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi}),
+            .span = TS_merge(&(TokenSpan){.sv = *import_kw, .file_id = p->module_path_id}, &(TokenSpan){.sv = *semi, .file_id = p->module_path_id}),
             .resolved_module_id = 0
         });
         return;
@@ -4272,7 +4283,7 @@ void P_get_top_import(Parser* restrict p) {
                 .module_path = module_path,
                 // .alias = (SpannedIdentifier){0},
                 .items = (SpannedIdentifier_LIST){0},
-                .span = TS_merge(&(TokenSpan){*import_kw}, &(TokenSpan){*semi}),
+                .span = TS_merge(&(TokenSpan){.sv = *import_kw, .file_id = p->module_path_id}, &(TokenSpan){.sv = *semi, .file_id = p->module_path_id}),
                 .resolved_module_id = 0
             });
             return;
@@ -4298,12 +4309,12 @@ IR_attribute_LIST P_get_top_attributes(Parser* p) {
             exit(1);
         }
         const Identifier attr_name = P_to_identifier(p, attr_name_tok);
-        const TokenSpan span = TS_merge(&(TokenSpan){*at_tok}, &(TokenSpan){*attr_name_tok});
+        const TokenSpan span = TS_merge(&(TokenSpan){.sv = *at_tok, .file_id = p->module_path_id}, &(TokenSpan){.sv = *attr_name_tok, .file_id = p->module_path_id});
         if (attrs.array == NULL) {
             attrs = IR_attribute_LIST_new();
         }
         IR_attribute_LIST_push(&attrs, (IR_attribute){
-            .name = {attr_name, (TokenSpan){*attr_name_tok}},
+            .name = {attr_name, P_span(p, attr_name_tok)},
             .span = span,
         });
     }

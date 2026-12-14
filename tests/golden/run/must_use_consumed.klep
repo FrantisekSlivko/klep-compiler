@@ -1,0 +1,19 @@
+// TEST: run
+
+@must_use
+struct Important {
+    Int value;
+}
+
+Important make_important() {
+    return new Important { value = 42 };
+}
+
+Int main() {
+    Important important = make_important();
+    if (important.value != 42) {
+        return 1;
+    }
+    print("ok\n");
+    return 0;
+}

@@ -10,6 +10,9 @@ typedef struct {
     SizeAlign sz;
     bool is_mut;
     bool is_user_var;
+    bool is_arg;
+    uint32_t arg_index;
+    bool is_pattern_binding;
     SV var_name;
     TokenSpan decl_span;
 } MIR_temporal;
@@ -109,6 +112,20 @@ typedef enum {
     MIR_CAST_IMPLICIT,
 } MIR_cast_kind;
 
+typedef enum {
+    MIR_DROP_VALUE = 0,          // Drop owned value in temporal/slot at scope exit or discard
+    MIR_DROP_SLOT_CONTENTS,      // Drop old value inside promoted stack slot before STORE_ASSIGN
+    MIR_DROP_DEREF_CONTENTS,     // Drop old value behind MutRef<T> before STORE_ASSIGN
+} MIR_drop_kind;
+
+typedef struct {
+    MIR_temporal_id dest;
+    TC_typeid type;
+    MIR_drop_kind kind;
+    bool has_drop_flag;
+    MIR_temporal_id drop_flag_temp; // Bool temporal initialized/updated by RAII pass
+} MIR_drop_info;
+
 
 typedef struct {
     MIR_instr_ty type;
@@ -156,6 +173,7 @@ typedef struct {
             MIR_temporal_id dest;
             MIR_temporal_id src;
             TC_typeid type;
+            bool is_mut;
         } ref_of;
         struct {
             MIR_temporal_id dest;
@@ -167,6 +185,8 @@ typedef struct {
             TC_typeid result_type;
             MIR_ptr_origin origin;
             uint32_t field_or_variant_idx;
+            bool has_provenance_root;
+            MIR_temporal_id provenance_root;
         } calc_ptr;
         struct {
             MIR_temporal_id dest;
@@ -196,6 +216,8 @@ typedef struct {
             TC_typeid from_type;
             TC_typeid to_type;
             MIR_cast_kind cast_kind;
+            bool is_borrow_cast;
+            bool is_mut_borrow;
         } cast;
         struct {
             MIR_temporal_id dest;
@@ -251,11 +273,7 @@ typedef struct {
             MIR_temporal_id val;
             TC_typeid type;
         } return_val;
-        struct {
-            MIR_temporal_id dest;
-            TC_typeid type;
-            bool drop_inside;
-        } drop;
+        MIR_drop_info drop;
         struct {
             MIR_temporal_id dest;
             TC_typeid type;
@@ -285,6 +303,8 @@ init_prefixed_full_list_type(MIR_instr)
 
 typedef struct {
     MIR_instr_LIST instructions;
+    size_t_LIST predecessors;
+    size_t_LIST successors;
 } MIR_block;
 
 init_prefixed_full_list_type(MIR_block)
@@ -302,6 +322,7 @@ typedef struct {
     ModulePathId module_id;
     const SourceInfo* source_info;
     bool is_cffi_wrapper;
+    bool is_extern;
 } MIR_func;
 
 init_prefixed_full_list_type(MIR_func)
@@ -314,6 +335,9 @@ void mir_emit(
 );
 
 void print_MIR_instr(const MIR_instr* instr, const khash_t(sv_u64_map)* identifier_map);
+void print_MIR_block(const MIR_block* block, size_t block_idx, const khash_t(sv_u64_map)* identifier_map);
+void free_MIR_block(MIR_block* block);
+void free_MIR_func(MIR_func* fn);
 
 
 

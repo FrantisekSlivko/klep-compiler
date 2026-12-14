@@ -118,7 +118,7 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
         TC_field_LIST_push(&list_fields, (TC_field){
                                .name = (SpannedIdentifier){
                                    .identifier = SV_to_identifier(identifier_map, identifier_map_cnt, &list_len),
-                                   .span = (TokenSpan){.sv = list_len}
+                                   .span = (TokenSpan){.sv = list_len, .file_id = 0}
                                },
                                .type = (TC_typeid){
                                    .ty = TC_TY_Primitive,
@@ -135,7 +135,7 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
         compiler_builtin__list_tc_structdef = (TC_structdef){
             (ModuleSpannedIdentifier){
                 .identifier = SV_to_identifier(identifier_map, identifier_map_cnt, &list_name),
-                .span = (TokenSpan){.sv = list_name},
+                .span = (TokenSpan){.sv = list_name, .file_id = 0},
                 .module_id = 0,
             },
             list_fields,
@@ -161,7 +161,7 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
         TC_field_LIST_push(&slice_fields, (TC_field){
                                .name = (SpannedIdentifier){
                                    .identifier = SV_to_identifier(identifier_map, identifier_map_cnt, &slice_len),
-                                   .span = (TokenSpan){.sv = slice_len}
+                                   .span = (TokenSpan){.sv = slice_len, .file_id = 0}
                                },
                                .type = (TC_typeid){
                                    .ty = TC_TY_Primitive,
@@ -178,7 +178,7 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
         compiler_builtin__slice_tc_structdef = (TC_structdef){
             .name = (ModuleSpannedIdentifier){
                 .identifier = SV_to_identifier(identifier_map, identifier_map_cnt, &slice_name),
-                .span = (TokenSpan){.sv = slice_name},
+                .span = (TokenSpan){.sv = slice_name, .file_id = 0},
                 .module_id = 0,
             },
             .fields = slice_fields,

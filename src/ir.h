@@ -485,6 +485,7 @@ init_prefixed_full_list_type(IR_instr)
 typedef struct {
     SpannedIdentifier variable;
     IR_temporal bind;
+    bool is_pattern_binding;
 } IR_SSA_binding;
 
 init_prefixed_full_list_type(IR_SSA_binding)

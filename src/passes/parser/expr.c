@@ -126,7 +126,7 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
             exit(1);
         }
         const Token field_name = P_next_token(p);
-        const TokenSpan field_name_span = (TokenSpan){*field_name};
+        const TokenSpan field_name_span = P_span(p, field_name);
         const Identifier i = P_to_identifier(p, field_name);
 
         if (P_has_next(p) && Token_cmp(P_peek_token(p), "(")) {
@@ -169,7 +169,7 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
 
             const IR_temporal fn_call = P_new_temporal(p);
             TokenSpan_LIST_shrink(&args_spans);
-            const TokenSpan whole = TS_merge(&origin.span, &(TokenSpan){fn_end});
+            const TokenSpan whole = TS_merge(&origin.span, &(TokenSpan){.sv = fn_end, .file_id = p->module_path_id});
 
             SpannedIdentifier* method_path_arr = malloc(sizeof(SpannedIdentifier));
             *method_path_arr = (SpannedIdentifier){i, field_name_span};
@@ -202,7 +202,7 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
                        .ty = IR_INST_TY__GET_STRUCT_FIELD_PTR,
                        .info.get_struct_field_ptr = {
                            .dest = result,
-                           .field_name = {i, (TokenSpan){*field_name}},
+                           .field_name = {i, P_span(p, field_name)},
                            .struct_ptr = origin.temp
                        }
                    }, (IR_instr_error_info){
@@ -222,7 +222,7 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
         P_next_token(p); // [
         const IR_temporal_with_span index = P_get_expr(p);
         const Token end = P_require_next_be(p, TT_EndSquareBracket, SV_from_str("]"));
-        const TokenSpan end_span = (TokenSpan){*end};
+        const TokenSpan end_span = P_span(p, end);
 
         const IR_temporal result = P_new_temporal(p);
         const TokenSpan whole = TS_merge(&origin.span, &end_span);
@@ -419,9 +419,9 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_literal,
-                   .info.literal = {*t}
+                   .info.literal = P_span(p, t)
                });
-        return (IR_temporal_with_span){rs, {*t}};
+        return (IR_temporal_with_span){rs, P_span(p, t)};
     }
 
     if (Token_cmp(t, "cast") || Token_cmp(t, "Cast")) {
@@ -438,7 +438,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         IR_typeuse* ttype = malloc(sizeof(IR_typeuse));
         *ttype = type;
 
-        const TokenSpan whole = TS_merge(&(TokenSpan){*t}, &(TokenSpan){*end});
+        const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &(TokenSpan){.sv = *end, .file_id = p->module_path_id});
         P_emit(p, (IR_instr){
                    .ty = IR_INST_TY__EXPLICIT_CAST,
                    .info.explicit_cast = {
@@ -466,7 +466,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
         const IR_temporal dest = P_new_temporal(p);
 
-        const TokenSpan whole = TS_merge(&(TokenSpan){*t}, &(TokenSpan){*end});
+        const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &(TokenSpan){.sv = *end, .file_id = p->module_path_id});
 
         P_emit(p, (IR_instr){
             .ty = IR_INST_TY__MAKE_BOX,
@@ -517,7 +517,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                 P_require_having_next_token(p, TT_Identifier);
                 const Token raw_variant_name = P_next_token(p);
                 variant_name = P_to_identifier(p, raw_variant_name);
-                raw_variant_span = (TokenSpan){*raw_variant_name};
+                raw_variant_span = P_span(p, raw_variant_name);
                 is_enum = true;
             } else if (!Token_cmp(t1, "{")) {
                 // error
@@ -540,14 +540,14 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
             if (!Token_cmp(nx, "(")) {
                 const IR_temporal rs = P_new_temporal(p);
-                const TokenSpan whole = TS_merge(&(TokenSpan){.sv=*t}, &raw_variant_span);
+                const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &raw_variant_span);
                 TokenSpan_LIST_shrink(args_spans);
                 P_emit(p, (IR_instr){
                            .ty = IR_INST_TY__MAKE_ENUM,
                            .info.make_enum = {
                                .dest = rs,
                                .type = type,
-                               .variant = (SpannedIdentifier){ .identifier = variant_name, .span = (TokenSpan) {.sv = raw_variant_span.sv}},
+                               .variant = (SpannedIdentifier){ .identifier = variant_name, .span = raw_variant_span},
                                .args = args
                            }
                        }, (IR_instr_error_info){
@@ -571,7 +571,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                     const Token kx = P_peek_token(p);
                     if (Token_cmp(kx, ")")) {
                         P_next_token(p);
-                        end_span = (TokenSpan){*kx};
+                        end_span = P_span(p, kx);
                         break;
                     }
 
@@ -582,7 +582,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                     P_require_having_next_token(p, TT_EndBracket);
                     const Token jx = P_next_token(p);
                     if (Token_cmp(jx, ")")) {
-                        end_span = (TokenSpan){*jx};
+                        end_span = P_span(p, jx);
                         break;
                     }
 
@@ -592,7 +592,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                     }
                 }
 
-                const TokenSpan whole = TS_merge(&(TokenSpan){.sv=*t}, &end_span);
+                const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &end_span);
 
                 TokenSpan_LIST_shrink(args_spans);
                 const IR_temporal rs = P_new_temporal(p);
@@ -601,7 +601,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                            .info.make_enum = {
                                .dest = rs,
                                .type = type,
-                               .variant = (SpannedIdentifier){ .identifier = variant_name, .span = (TokenSpan){.sv=raw_variant_span.sv}},
+                               .variant = (SpannedIdentifier){ .identifier = variant_name, .span = raw_variant_span},
                                .args = args
                            }
                        }, (IR_instr_error_info){
@@ -636,7 +636,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                 const IR_temporal_with_span val = P_get_expr(p);
 
                 IR_named_value_LIST_push(args, (IR_named_value){
-                                             .name = {field_name, (TokenSpan){*kx}},
+                                             .name = {field_name, P_span(p, kx)},
                                              .value = val.temp,
                                          });
                 TokenSpan_LIST_push(&args_values_spans, val.span);
@@ -657,7 +657,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
             TokenSpan_LIST_shrink(&args_values_spans);
             // const TokenSpan whole = TS_merge(&type->full_typeuse_span, &(TokenSpan){end_span});
-            const TokenSpan whole = TS_merge(&(TokenSpan){ type_sv_start }, &(TokenSpan){end_span});
+            const TokenSpan whole = TS_merge(&(TokenSpan){ .sv = type_sv_start, .file_id = p->module_path_id }, &(TokenSpan){ .sv = end_span, .file_id = p->module_path_id });
             P_emit(p, (IR_instr){
                        .ty = IR_INST_TY__MAKE_STRUCT,
                        .info.make_struct = {
@@ -713,7 +713,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         if (Token_cmp(t1, "]")) {
             P_next_token(p);
             const IR_temporal dest = P_new_temporal(p);
-            const TokenSpan whole = TS_merge(&(TokenSpan){*t}, &(TokenSpan){*t1});
+            const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &(TokenSpan){.sv = *t1, .file_id = p->module_path_id});
             P_emit(p, (IR_instr){
                        .ty = IR_INST_TY__MAKE_ARRAY,
                        .info.make_array = {
@@ -763,7 +763,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
         TokenSpan_LIST_shrink(&itemss_spans);
 
-        const TokenSpan whole = TS_merge(&(TokenSpan){*t}, &(TokenSpan){end_s});
+        const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &(TokenSpan){.sv = end_s, .file_id = p->module_path_id});
         P_emit(p, (IR_instr){
                    .ty = IR_INST_TY__MAKE_ARRAY,
                    .info.make_array = {
@@ -910,11 +910,11 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_literal,
-                   .info.literal = (TokenSpan){.sv = *t}
+                   .info.literal = P_span(p, t)
                });
-        P_track_temp_drop(p, dest, (TokenSpan){.sv = *t});
+        P_track_temp_drop(p, dest, P_span(p, t));
 
-        return P_expr_accesors_wrapper(p, (IR_temporal_with_span){dest, (TokenSpan){.sv = *t}});
+        return P_expr_accesors_wrapper(p, (IR_temporal_with_span){dest, P_span(p, t)});
     }
 
     if (t->start[0] == '\'') {
@@ -931,10 +931,10 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_literal,
-                   .info.literal = (TokenSpan){.sv = *t}
+                   .info.literal = P_span(p, t)
                });
 
-        return (IR_temporal_with_span){res, (TokenSpan){.sv = *t}};
+        return (IR_temporal_with_span){res, P_span(p, t)};
     }
 
     // name
@@ -942,7 +942,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         // const IR_temporal dest = P_new_temporal(p);
 
         const Identifier name = P_to_identifier(p, t);
-        const TokenSpan name_span = (TokenSpan){*t};
+        const TokenSpan name_span = P_span(p, t);
 
         IR_temporal dest = {0};
         TokenSpan dest_span = {0};
@@ -956,7 +956,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                 P_require_having_next_token(p, TT_Identifier);
                 const Token seg_tok = P_next_token(p);
                 const Identifier seg_id = P_to_identifier(p, seg_tok);
-                SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){seg_id, (TokenSpan){*seg_tok}});
+                SpannedIdentifier_LIST_push(&path_list, (SpannedIdentifier){seg_id, P_span(p, seg_tok)});
             }
 
             if (P_has_next(p) && (Token_cmp(P_peek_token(p), "(") || Token_cmp(P_peek_token(p), "!("))) {
@@ -974,7 +974,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                         IR_temporal_LIST* args = malloc(sizeof(IR_temporal_LIST));
                         *args = IR_temporal_LIST_new();
                         const IR_temporal fn_call = P_new_temporal(p);
-                        const TokenSpan whole = TS_merge(&call_name_span, &(TokenSpan){*kx});
+                        const TokenSpan whole = TS_merge(&call_name_span, &(TokenSpan){.sv = *kx, .file_id = p->module_path_id});
                         P_emit(p, (IR_instr){
                                    .ty = IR_INST_TY__FN_CALL_RETVAL,
                                    .info.fn_call_retval = {
@@ -1006,7 +1006,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
                         const bool done_after_first = Token_cmp(jx, ")");
                         TokenSpan acc_span = done_after_first
-                            ? TS_merge(&call_name_span, &(TokenSpan){*jx})
+                            ? TS_merge(&call_name_span, &(TokenSpan){.sv = *jx, .file_id = p->module_path_id})
                             : TS_merge(&call_name_span, &expr1.span);
 
                         IR_temporal acc = P_new_temporal(p);
@@ -1051,7 +1051,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
 
                                 const bool is_last = Token_cmp(del, ")");
                                 const TokenSpan next_span = is_last
-                                    ? TS_merge(&call_name_span, &(TokenSpan){*del})
+                                    ? TS_merge(&call_name_span, &(TokenSpan){.sv = *del, .file_id = p->module_path_id})
                                     : TS_merge(&call_name_span, &expr_k.span);
 
                                 const IR_temporal next_acc = P_new_temporal(p);
@@ -1136,7 +1136,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                     const IR_temporal fn_call = P_new_temporal(p);
 
                     TokenSpan_LIST_shrink(&argss_spans);
-                    const TokenSpan whole = TS_merge(&call_name_span, &(TokenSpan){fn_end});
+                    const TokenSpan whole = TS_merge(&call_name_span, &(TokenSpan){.sv = fn_end, .file_id = p->module_path_id});
                     P_emit(p, (IR_instr){
                                .ty = IR_INST_TY__FN_CALL_RETVAL,
                                .info.fn_call_retval = {
@@ -1194,7 +1194,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         P_require_having_next_token(p, TT_Identifier);
         const IR_temporal_with_span operand = P_get_expr_val(p);
         const IR_temporal dest = P_new_temporal(p);
-        const TokenSpan whole = TS_merge(&(TokenSpan){*t}, &operand.span);
+        const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &operand.span);
         P_emit(p, (IR_instr){
                    .ty = IR_INST_TY__OP_NOT,
                    .info.op_not = {
@@ -1206,14 +1206,14 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         return (IR_temporal_with_span){dest, whole};
     }
 
-    const TokenSpan start_span = (TokenSpan){*t};
+    const TokenSpan start_span = P_span(p, t);
     TokenSpan res_span = start_span;
     const bool is_negative = Token_cmp(t, "-");
     Token num_tok = t;
     if (is_negative) {
         P_require_having_next_token(p, TT_Identifier);
         num_tok = P_next_token(p);
-        res_span = TS_merge(&start_span, &(TokenSpan){*num_tok});
+        res_span = TS_merge(&start_span, &(TokenSpan){.sv = *num_tok, .file_id = p->module_path_id});
     }
 
     bool is_float = false;
@@ -1281,7 +1281,7 @@ IR_temporal_with_span P_get_expr_and_base(Parser* p) {
     IR_temporal_with_span r_left = first;
     while (Token_cmp(P_peek_token(p), "&&")) {
         const Token op_token = P_next_token(p); // &&
-        const TokenSpan op_span = (TokenSpan) {*op_token};
+        const TokenSpan op_span = P_span(p, op_token);
 
         const IR_temporal_with_span left = (IR_temporal_with_span) { P_new_temporal(p), r_left.span };
         P_emit(p, (IR_instr) {
@@ -1388,7 +1388,7 @@ IR_temporal_with_span P_get_expr(Parser* p) {
     IR_temporal_with_span r_left = first;
     while (Token_cmp(P_peek_token(p), "||")) {
         const Token op_token = P_next_token(p); // ||
-        const TokenSpan op_span = (TokenSpan) {*op_token};
+        const TokenSpan op_span = P_span(p, op_token);
 
         const IR_temporal_with_span left = (IR_temporal_with_span) { P_new_temporal(p), r_left.span };
         P_emit(p, (IR_instr) {
@@ -1609,7 +1609,7 @@ IR_temporal_with_span P_get_expr_base(Parser* p) {
                     TokenSpan_LIST_push(&temps_spans, whole);
                 }
                 P_OP_LIST_push(&ops, item);
-                TokenSpan_LIST_push(&ops_spans, (TokenSpan){*t});
+                TokenSpan_LIST_push(&ops_spans, P_span(p, t));
             } else {
                 break;
             }

@@ -93,7 +93,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__REF_OF: {
-            const char* ref_kind = instr->info.ref_of.type.ty == TC_TY_MutRef ? "MutRef" : "Ref";
+            const char* ref_kind = (instr->info.ref_of.is_mut || instr->info.ref_of.type.ty == TC_TY_MutRef) ? "MutRef" : "Ref";
             printf("%%%lu = REF_OF<%s> %%%lu", instr->info.ref_of.dest, ref_kind, instr->info.ref_of.src);
             break;
         }
@@ -113,6 +113,9 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 instr->info.calc_ptr.offset);
             if (instr->info.calc_ptr.has_index) {
                 printf(" + %%%lu * %lu", instr->info.calc_ptr.index, instr->info.calc_ptr.scale);
+            }
+            if (instr->info.calc_ptr.has_provenance_root) {
+                printf(" (root=%%%lu)", instr->info.calc_ptr.provenance_root);
             }
             break;
         }
@@ -163,7 +166,10 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
         }
         case MIR_TY__CAST: {
             const char* kind = instr->info.cast.cast_kind == MIR_CAST_EXPLICIT ? "EXPLICIT" : "IMPLICIT";
-            printf("%%%lu = CAST(%%%lu) %s", instr->info.cast.dest, instr->info.cast.src, kind);
+            const char* borrow = instr->info.cast.is_borrow_cast
+                ? (instr->info.cast.is_mut_borrow ? " (MUT_BORROW)" : " (BORROW)")
+                : "";
+            printf("%%%lu = CAST(%%%lu) %s%s", instr->info.cast.dest, instr->info.cast.src, kind, borrow);
             break;
         }
         case MIR_TY__OP_BINOP: {
@@ -279,9 +285,16 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__DROP: {
-            printf("DROP %%%lu%s",
-                instr->info.drop.dest,
-                instr->info.drop.drop_inside ? " (inside)" : "");
+            const char* kind_str = "";
+            switch (instr->info.drop.kind) {
+                case MIR_DROP_VALUE: kind_str = ""; break;
+                case MIR_DROP_SLOT_CONTENTS: kind_str = " (slot_contents)"; break;
+                case MIR_DROP_DEREF_CONTENTS: kind_str = " (deref_contents)"; break;
+            }
+            printf("DROP %%%lu%s", instr->info.drop.dest, kind_str);
+            if (instr->info.drop.has_drop_flag) {
+                printf(" if %%%lu", instr->info.drop.drop_flag_temp);
+            }
             break;
         }
         case MIR_TY__PHI: {
@@ -304,4 +317,41 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
     }
+}
+
+void print_MIR_block(const MIR_block* restrict block, const size_t block_idx, const khash_t(sv_u64_map)* restrict identifier_map) {
+    printf("      block %zu", block_idx);
+    if (block->predecessors.len > 0 || block->successors.len > 0) {
+        printf(" (preds=[");
+        for (size_t i = 0; i < block->predecessors.len; i++) {
+            printf("%zu%s", block->predecessors.array[i], i + 1 < block->predecessors.len ? ", " : "");
+        }
+        printf("], succs=[");
+        for (size_t i = 0; i < block->successors.len; i++) {
+            printf("%zu%s", block->successors.array[i], i + 1 < block->successors.len ? ", " : "");
+        }
+        printf("])");
+    }
+    printf(" {\n");
+    for (size_t i = 0; i < block->instructions.len; i++) {
+        printf("        ");
+        print_MIR_instr(&block->instructions.array[i], identifier_map);
+        printf("\n");
+    }
+    printf("      }\n");
+}
+
+void free_MIR_block(MIR_block* restrict block) {
+    MIR_instr_LIST_free(&block->instructions);
+    size_t_LIST_free(&block->predecessors);
+    size_t_LIST_free(&block->successors);
+}
+
+void free_MIR_func(MIR_func* restrict fn) {
+    for (size_t i = 0; i < fn->blocks.len; i++) {
+        free_MIR_block(&fn->blocks.array[i]);
+    }
+    MIR_block_LIST_free(&fn->blocks);
+    MIR_temporal_LIST_free(&fn->temporals);
+    MIR_func_arg_LIST_free(&fn->args);
 }

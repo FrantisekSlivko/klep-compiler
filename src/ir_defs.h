@@ -14,7 +14,7 @@ init_prefixed_full_list_type(Identifier)
 
 typedef struct {
     SV sv;
-    // todo: add file_id
+    ModulePathId file_id;
 } TokenSpan;
 init_prefixed_full_list_type(TokenSpan)
 
@@ -24,10 +24,11 @@ static inline TokenSpan TS_merge(const TokenSpan* start, const TokenSpan* end) {
         return TS_merge(end, start);
     }
     return (TokenSpan){
-        (SV) {
+        .sv = (SV) {
             .start = start->sv.start,
             .len = (size_t)(end->sv.start - start->sv.start) + end->sv.len
-        }
+        },
+        .file_id = start->file_id,
     };
 }
 

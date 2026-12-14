@@ -1,0 +1,16 @@
+// TEST: error
+
+@must_use
+enum ImportantEnum {
+    Ok(Int),
+    Err,
+}
+
+ImportantEnum make_important() {
+    return new ImportantEnum::Ok(42);
+}
+
+Int main() {
+    make_important();
+    return 0;
+}

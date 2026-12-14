@@ -81,6 +81,7 @@ init_full_list_type(P_variable_record, P_variable_record_LIST)
 
 typedef struct {
     P_variable_record_LIST variables;
+    bool is_fn_args_scope;
 } P_compilation_scope;
 
 init_full_list_type(P_compilation_scope, P_compilation_scope_LIST)
@@ -124,6 +125,13 @@ typedef struct {
     IR_generic_function_LIST generic_functions;
     P_temp_drop_scope_LIST temp_drop_scopes;
 } Parser;
+
+static inline TokenSpan P_span(const Parser* p, const SV* tok) {
+    return (TokenSpan){
+        .sv = *tok,
+        .file_id = p->module_path_id,
+    };
+}
 
 #include "compiler.h"
 
