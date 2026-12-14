@@ -419,6 +419,9 @@ static TC_typeid resolve_tc_type2_inner_env(
                         TC_enumdef_variant_LIST new_variants = TC_enumdef_variant_LIST_new_with_capacity(ged.variants.len);
                         new_variants.len = ged.variants.len;
 
+                        const CompilationModule* def_mod = find_module_by_id(modules, ged.name.module_id);
+                        const SourceInfo* def_source_info = def_mod != NULL ? &def_mod->source_info : source_info;
+
                         const TC_enumdef new_enumdef = (TC_enumdef){
                             ged.name,
                             new_variants,
@@ -426,7 +429,8 @@ static TC_typeid resolve_tc_type2_inner_env(
                             0,
                             0,
                             true,
-                            nct->materialized_generics.len
+                            nct->materialized_generics.len,
+                            lower_type_attributes(&ged.attrs, def_source_info)
                         };
 
                         const size_t nth = nct->enums.len;
@@ -446,9 +450,6 @@ static TC_typeid resolve_tc_type2_inner_env(
                                                                            .kind = TC_NIRK_Enum,
                                                                            .nth = nth
                                                                        });
-
-                        const CompilationModule* def_mod = find_module_by_id(modules, ged.name.module_id);
-                        const SourceInfo* def_source_info = def_mod != NULL ? &def_mod->source_info : source_info;
 
                         // materialize
                         for (size_t j = 0; j < ged.variants.len; j++) {
@@ -487,6 +488,9 @@ static TC_typeid resolve_tc_type2_inner_env(
                         TC_field_LIST new_fields = TC_field_LIST_new_with_capacity(ges.fields.len);
                         new_fields.len = ges.fields.len;
 
+                        const CompilationModule* def_mod = find_module_by_id(modules, ges.name.module_id);
+                        const SourceInfo* def_source_info = def_mod != NULL ? &def_mod->source_info : source_info;
+
                         const TC_structdef new_structdef = (TC_structdef){
                             ges.name,
                             new_fields,
@@ -497,7 +501,8 @@ static TC_typeid resolve_tc_type2_inner_env(
                             },
                             true,
                             nct->materialized_generics.len,
-                            false
+                            false,
+                            lower_type_attributes(&ges.attrs, def_source_info)
                         };
 
                         const size_t nth = nct->structs.len;
@@ -517,9 +522,6 @@ static TC_typeid resolve_tc_type2_inner_env(
                                                                            .kind = TC_NIRK_Struct,
                                                                            .nth = nth
                                                                        });
-
-                        const CompilationModule* def_mod = find_module_by_id(modules, ges.name.module_id);
-                        const SourceInfo* def_source_info = def_mod != NULL ? &def_mod->source_info : source_info;
 
                         for (size_t j = 0; j < ges.fields.len; j++) {
                             const IR_field fd = ges.fields.array[j];

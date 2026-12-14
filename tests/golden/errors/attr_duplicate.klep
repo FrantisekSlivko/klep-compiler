@@ -1,0 +1,11 @@
+// TEST: error
+
+@discard
+@discard
+struct S {
+    Int v;
+}
+
+Int main() {
+    return 0;
+}

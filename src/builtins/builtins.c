@@ -179,6 +179,7 @@ void register_builtins(
         .from_generic = false,
         .generic_cache_index = 0,
         .is_builtin = true,
+        .attrs = { .flags = TC_TYPE_ATTR_DISCARD },
     });
 
     static const BuiltinTypeSpec print_token_type = {

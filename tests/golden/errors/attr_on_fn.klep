@@ -1,0 +1,10 @@
+// TEST: error
+
+@discard
+Int foo() {
+    return 1;
+}
+
+Int main() {
+    return 0;
+}

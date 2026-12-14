@@ -82,6 +82,15 @@ typedef struct {
 } TC_struct_layout;
 
 
+typedef enum {
+    TC_TYPE_ATTR_NONE    = 0,
+    TC_TYPE_ATTR_DISCARD = 1 << 0,
+} TC_type_attr_flags;
+
+typedef struct {
+    uint64_t flags;
+} TC_type_attrs;
+
 typedef struct {
     ModuleSpannedIdentifier name;
     TC_field_LIST fields;
@@ -90,6 +99,7 @@ typedef struct {
     /// index into TC_TypeTable. TC_materialized_generic_index_record_LIST materialized_generics
     size_t generic_cache_index;
     bool is_builtin;
+    TC_type_attrs attrs;
 } TC_structdef;
 
 init_prefixed_full_list_type(TC_structdef)
@@ -112,6 +122,7 @@ typedef struct {
     bool from_generic;
     /// index into TC_TypeTable. TC_materialized_generic_index_record_LIST materialized_generics
     size_t generic_cache_index;
+    TC_type_attrs attrs;
 } TC_enumdef;
 
 init_prefixed_full_list_type(TC_enumdef)
@@ -194,6 +205,11 @@ typedef struct TC_TypeTable {
     ModuleSpannedIdentifier_LIST external_types;
 } TC_TypeTable;
 
+
+TC_type_attrs lower_type_attributes(
+    const IR_attribute_LIST* restrict attrs,
+    const SourceInfo* restrict source_info
+);
 
 TC_TypeTable close_type_table(
     const CompilationModule_LIST* restrict modules,

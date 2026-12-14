@@ -882,6 +882,29 @@ static const CompilationModule* tc_find_module_by_id(const CompilationModule_LIS
     return NULL;
 }
 
+TC_type_attrs lower_type_attributes(
+    const IR_attribute_LIST* restrict attrs,
+    const SourceInfo* restrict source_info
+) {
+    TC_type_attrs out = { .flags = TC_TYPE_ATTR_NONE };
+    for (size_t i = 0; i < attrs->len; i++) {
+        const IR_attribute attr = attrs->array[i];
+        if (SV_pv_cmp_eq(&attr.name.span.sv, "discard", sizeof("discard") - 1)) {
+            if (out.flags & TC_TYPE_ATTR_DISCARD) {
+                const SV msg = SV_from_str("duplicate attribute 'discard'");
+                syntax_error(&source_info->source, &source_info->source_filename, &attr.span.sv, &msg);
+                exit(1);
+            }
+            out.flags |= TC_TYPE_ATTR_DISCARD;
+        } else {
+            const SV msg = SV_from_str("unknown type attribute");
+            syntax_error(&source_info->source, &source_info->source_filename, &attr.span.sv, &msg);
+            exit(1);
+        }
+    }
+    return out;
+}
+
 TC_TypeTable close_type_table(
     const CompilationModule_LIST* restrict modules,
     const khash_t(sv_u64_map)* restrict identifier_map,
@@ -925,6 +948,7 @@ TC_TypeTable close_type_table(
                 .align = 0,
                 .from_generic = false,
                 .generic_cache_index = 0,
+                .attrs = lower_type_attributes(&ed.attrs, mod_source_info),
             });
         }
 
@@ -959,17 +983,20 @@ TC_TypeTable close_type_table(
                 .from_generic = false,
                 .generic_cache_index = 0,
                 .is_builtin = false,
+                .attrs = lower_type_attributes(&sd.attrs, mod_source_info),
             });
         }
 
         for (size_t n = 0; n < table->generic_structs.len; n++) {
             IR_generic_structdef gs = table->generic_structs.array[n];
+            (void)lower_type_attributes(&gs.attrs, mod_source_info);
             gs.name.module_id = mod->id;
             IR_generic_structdef_LIST_push(&generic_structs, gs);
         }
 
         for (size_t n = 0; n < table->generic_enums.len; n++) {
             IR_generic_enumdef ge = table->generic_enums.array[n];
+            (void)lower_type_attributes(&ge.attrs, mod_source_info);
             ge.name.module_id = mod->id;
             IR_generic_enumdef_LIST_push(&generic_enums, ge);
         }

@@ -194,6 +194,66 @@ generic enum Result<T, E> {
 }
 ```
 
+### type attributes
+
+Type declarations can be annotated with one or more `@<name>` attributes placed directly before the declaration (whitespace or newlines are allowed between attributes and the declaration keyword):
+
+- **Supported declarations**: `struct`, `enum`, `generic struct`, and `generic enum`.
+- **Syntax**: `@<identifier>` (no argument lists). Placing `@` without an identifier, using an unknown attribute name, repeating the same attribute on a declaration, or placing attributes on unsupported declarations (such as functions, `import`, `extern`, or `generic` functions) is a compile-time error.
+- **Generics**: Attributes on a `generic struct` or `generic enum` propagate to all materialized instantiations.
+
+#### `@discard`
+
+Marks a `struct`, `enum`, `generic struct`, or `generic enum` as discardable. Calling a function that returns a `@discard` type as a statement (discarding its return value) does not emit a discarded-return-value warning.
+
+```text
+@discard
+struct Status {
+    Int code;
+}
+
+@discard
+enum Outcome {
+    Ok(Int),
+    Err
+}
+
+@discard
+generic struct Boxed<T> {
+    T value;
+}
+
+@discard
+generic enum Opt<T> {
+    Some(T),
+    None
+}
+
+Status get_status() {
+    return new Status { code = 0 };
+}
+
+Outcome try_op() {
+    return new Outcome::Ok(1);
+}
+
+Boxed<Int> make_box() {
+    return new Boxed { value = 42 };
+}
+
+Opt<Int> make_opt() {
+    return new Opt::Some(42);
+}
+
+Int main() {
+    get_status(); // no discarded-return-value warning
+    try_op();     // no discarded-return-value warning
+    make_box();   // no discarded-return-value warning
+    make_opt();   // no discarded-return-value warning
+    return 0;
+}
+```
+
 ### extern
 
 #### external functions

@@ -1,0 +1,48 @@
+// TEST: run
+
+@discard
+struct DiscardStruct {
+    Int v;
+}
+
+@discard
+enum DiscardEnum {
+    Ok(Int),
+    Err,
+}
+
+@discard
+generic struct DiscardBox<T> {
+    T val;
+}
+
+@discard
+generic enum DiscardOpt<T> {
+    Some(T),
+    None,
+}
+
+DiscardStruct make_struct(Int x) {
+    return new DiscardStruct { v = x };
+}
+
+DiscardEnum make_enum(Int x) {
+    return new DiscardEnum::Ok(x);
+}
+
+DiscardBox<Int> make_box(Int x) {
+    return new DiscardBox { val = x };
+}
+
+DiscardOpt<Int> make_opt(Int x) {
+    return new DiscardOpt::Some(x);
+}
+
+Int main() {
+    make_struct(1);
+    make_enum(2);
+    make_box(3);
+    make_opt(4);
+    print("ok\n");
+    return 0;
+}

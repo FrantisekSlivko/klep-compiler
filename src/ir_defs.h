@@ -133,7 +133,15 @@ init_prefixed_full_list_type(IR_field)
 
 typedef struct {
     SpannedIdentifier name;
+    TokenSpan span;
+} IR_attribute;
+
+init_prefixed_full_list_type(IR_attribute)
+
+typedef struct {
+    SpannedIdentifier name;
     IR_field_LIST fields;
+    IR_attribute_LIST attrs;
 } IR_structdef;
 
 init_prefixed_full_list_type(IR_structdef)
@@ -151,6 +159,7 @@ init_prefixed_full_list_type(IR_enumdef_variant)
 typedef struct {
     SpannedIdentifier name;
     IR_enumdef_variant_LIST variants;
+    IR_attribute_LIST attrs;
 } IR_enumdef;
 
 init_prefixed_full_list_type(IR_enumdef)
@@ -159,6 +168,7 @@ typedef struct {
     ModuleSpannedIdentifier name;
     SpannedIdentifier_LIST generic_args;
     IR_field_LIST fields;
+    IR_attribute_LIST attrs;
 } IR_generic_structdef;
 
 init_prefixed_full_list_type(IR_generic_structdef)
@@ -167,6 +177,7 @@ typedef struct {
     ModuleSpannedIdentifier name;
     SpannedIdentifier_LIST generic_args;
     IR_enumdef_variant_LIST variants;
+    IR_attribute_LIST attrs;
 } IR_generic_enumdef;
 
 init_prefixed_full_list_type(IR_generic_enumdef)

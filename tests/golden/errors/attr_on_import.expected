@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/attr_on_import.klep:3:1: error: attributes are only supported on 'struct', 'enum', 'generic struct', and 'generic enum' declarations
+  @discard
+  ^^^^^^^^

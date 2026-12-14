@@ -26,7 +26,8 @@ static inline bool p_is_single_char_token(const char c) {
         c == '[' || c == ']' ||
         c == '<' || c == '>' ||
         c == '=' ||
-        c == ';' || c == ',' || c == ':' || c == '.';
+        c == ';' || c == ',' || c == ':' || c == '.' ||
+        c == '@';
 }
 
 static inline bool p_is_word_char(const char c) {

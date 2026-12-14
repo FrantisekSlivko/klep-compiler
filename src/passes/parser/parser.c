@@ -2997,7 +2997,7 @@ void P_get_struct_field_list(Parser* restrict p, IR_field_LIST* restrict fields)
     }
 }
 
-void P_get_top_struct(Parser* p) {
+void P_get_top_struct(Parser* p, const IR_attribute_LIST attrs) {
     const Token struct_kw = P_next_token(p);
     if (!Token_cmp(struct_kw, "struct")) {
         INTERNAL_ERROR("should be 'struct' (from calling this fn)")
@@ -3020,6 +3020,7 @@ void P_get_top_struct(Parser* p) {
                            (IR_structdef){
                                .name = {struct_name, (TokenSpan){*raw_struct_name}},
                                .fields = fields,
+                               .attrs = attrs,
                            }
     );
 }
@@ -3316,7 +3317,7 @@ void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restr
     }
 }
 
-void P_get_top_enum(Parser* p) {
+void P_get_top_enum(Parser* p, const IR_attribute_LIST attrs) {
     const Token enum_kw = P_next_token(p);
     if (!Token_cmp(enum_kw, "enum")) {
         INTERNAL_ERROR("should be 'enum' (from calling this fn)");
@@ -3337,6 +3338,7 @@ void P_get_top_enum(Parser* p) {
     IR_enumdef_LIST_push(&p->type_table.enums, (IR_enumdef){
                              .name = {enum_name, (TokenSpan){*raw_enum_name}},
                              .variants = variants,
+                             .attrs = attrs,
                          });
 }
 
@@ -3373,7 +3375,7 @@ void P_get_generic_def_args(Parser* restrict p, SpannedIdentifier_LIST* restrict
     }
 }
 
-void P_get_top_generic_struct(Parser* p) {
+void P_get_top_generic_struct(Parser* p, const IR_attribute_LIST attrs) {
     P_require_having_next_token(p, TT_Identifier);
     const Token raw_generic_name = P_next_token(p);
     const Identifier generic_name = P_to_identifier(p, raw_generic_name);
@@ -3402,11 +3404,12 @@ void P_get_top_generic_struct(Parser* p) {
     IR_generic_structdef_LIST_push(&p->type_table.generic_structs, (IR_generic_structdef){
                                        .name = {generic_name, (TokenSpan){*raw_generic_name}, 0},
                                        .fields = fields,
-                                       .generic_args = generic_args
+                                       .generic_args = generic_args,
+                                       .attrs = attrs,
                                    });
 }
 
-void P_get_top_generic_enum(Parser* p) {
+void P_get_top_generic_enum(Parser* p, const IR_attribute_LIST attrs) {
     P_require_having_next_token(p, TT_Identifier);
     const Token raw_generic_name = P_next_token(p);
     const Identifier generic_name = P_to_identifier(p, raw_generic_name);
@@ -3431,7 +3434,8 @@ void P_get_top_generic_enum(Parser* p) {
     IR_generic_enumdef_LIST_push(&p->type_table.generic_enums, (IR_generic_enumdef){
                                      .name = {generic_name, (TokenSpan){*raw_generic_name}, 0},
                                      .generic_args = generic_args,
-                                     .variants = variants
+                                     .variants = variants,
+                                     .attrs = attrs,
                                  });
 }
 
@@ -4278,26 +4282,69 @@ void P_get_top_import(Parser* restrict p) {
     UNREACHABLE()
 }
 
+IR_attribute_LIST P_get_top_attributes(Parser* p) {
+    IR_attribute_LIST attrs = {0};
+    while (P_has_next(p) && Token_cmp(P_peek_token(p), "@")) {
+        const Token at_tok = P_next_token(p);
+        P_require_having_next_token(p, TT_Identifier);
+        const Token attr_name_tok = P_next_token(p);
+        if (!P_is_valid_identifier(attr_name_tok) ||
+            Token_cmp(attr_name_tok, "struct") ||
+            Token_cmp(attr_name_tok, "enum") ||
+            Token_cmp(attr_name_tok, "generic") ||
+            Token_cmp(attr_name_tok, "extern") ||
+            Token_cmp(attr_name_tok, "import")) {
+            P_syntax_error(p, at_tok, SV_from_str("expected attribute name after '@'"));
+            exit(1);
+        }
+        const Identifier attr_name = P_to_identifier(p, attr_name_tok);
+        const TokenSpan span = TS_merge(&(TokenSpan){*at_tok}, &(TokenSpan){*attr_name_tok});
+        if (attrs.array == NULL) {
+            attrs = IR_attribute_LIST_new();
+        }
+        IR_attribute_LIST_push(&attrs, (IR_attribute){
+            .name = {attr_name, (TokenSpan){*attr_name_tok}},
+            .span = span,
+        });
+    }
+    return attrs;
+}
+
+void P_reject_attrs_on_unsupported_decl(const Parser* restrict p, const IR_attribute_LIST* restrict attrs) {
+    if (attrs->len > 0) {
+        P_syntax_error(p, &attrs->array[0].span.sv,
+                       SV_from_str("attributes are only supported on 'struct', 'enum', 'generic struct', and 'generic enum' declarations"));
+        exit(1);
+    }
+}
+
 void P_get_top(Parser* p) {
+    const IR_attribute_LIST attrs = P_get_top_attributes(p);
+    if (!P_has_next(p)) {
+        P_reject_attrs_on_unsupported_decl(p, &attrs);
+        return;
+    }
     const Token t1 = P_peek_token(p);
     if (Token_cmp(t1, "struct")) {
-        P_get_top_struct(p);
+        P_get_top_struct(p, attrs);
     } else if (Token_cmp(t1, "enum")) {
-        P_get_top_enum(p);
+        P_get_top_enum(p, attrs);
     } else if (Token_cmp(t1, "generic")) {
         P_next_token(p);
         P_require_having_next_token(p, TT_Identifier);
         const Token t2 = P_peek_token(p);
         if (Token_cmp(t2, "struct")) {
             P_next_token(p);
-            P_get_top_generic_struct(p);
+            P_get_top_generic_struct(p, attrs);
         } else if (Token_cmp(t2, "enum")) {
             P_next_token(p);
-            P_get_top_generic_enum(p);
+            P_get_top_generic_enum(p, attrs);
         } else {
+            P_reject_attrs_on_unsupported_decl(p, &attrs);
             P_get_top_generic_function(p);
         }
     } else if (Token_cmp(t1, "extern")) {
+        P_reject_attrs_on_unsupported_decl(p, &attrs);
         P_next_token(p);
         P_require_having_next_token(p, TT_Identifier);
         const Token t2 = P_peek_token(p);
@@ -4308,8 +4355,10 @@ void P_get_top(Parser* p) {
             P_get_top_extern_fn(p);
         }
     } else if (Token_cmp(t1, "import")){
+        P_reject_attrs_on_unsupported_decl(p, &attrs);
         P_get_top_import(p);
     } else {
+        P_reject_attrs_on_unsupported_decl(p, &attrs);
         P_get_top_fn(p);
     }
 }

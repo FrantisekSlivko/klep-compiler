@@ -1,0 +1,20 @@
+
+struct A {
+	Int v1;
+	Int v2;
+}
+
+__Builtin_T__PrintToken print(Ref<A> val) {
+	print!("<A v1=", val.v1, ", v2=", val.v2, ">");
+	return new __Builtin_T__PrintToken {};
+}
+
+__Builtin_T__PrintToken print(__Builtin_T__PrintToken t, Ref<A> v) {
+	return print(v);
+}
+
+Int main() {
+	A a = new A { v1 = 5, v2 = 17 };
+	print!("v1: ", 1, ", v2: ", 2, ", v1+v2 = ", 1+2, "\n", a, "\n");
+	return 0;
+}

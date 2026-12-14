@@ -1,0 +1,10 @@
+// TEST: error
+
+@unknown
+struct S {
+    Int v;
+}
+
+Int main() {
+    return 0;
+}

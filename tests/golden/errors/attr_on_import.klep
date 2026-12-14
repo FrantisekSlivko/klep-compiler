@@ -1,0 +1,8 @@
+// TEST: error
+
+@discard
+import foo;
+
+Int main() {
+    return 0;
+}

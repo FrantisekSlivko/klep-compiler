@@ -23,6 +23,16 @@ bool is_type_on_stack(const TC_typeid* t, const TC_TypeTable* nct, const TargetI
         t->ty == TC_TY_List;
 }
 
+static inline bool is_type_discardable(const TC_typeid* ty, const TC_TypeTable* nct) {
+    if (ty->ty == TC_TY_Struct) {
+        return (nct->structs.array[ty->info.type_id].attrs.flags & TC_TYPE_ATTR_DISCARD) != 0;
+    }
+    if (ty->ty == TC_TY_Enum) {
+        return (nct->enums.array[ty->info.type_id].attrs.flags & TC_TYPE_ATTR_DISCARD) != 0;
+    }
+    return false;
+}
+
 
 static void ensure_rewrite_capacity(IR_rewrite_LIST* restrict rewrite_map, size_t min_len) {
     while (rewrite_map->len < min_len) {
@@ -3497,7 +3507,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         const TC_typeid fn_ret_t = resolve_tc_type(&target_fn->fn_ret_t, nct, target_info, callee_source_info, identifier_map, callee_module_id, modules);
 
 
-                        if (expected_ret_t.ty == TC_TY_Void && fn_ret_t.ty != TC_TY_Void) {
+                        if (expected_ret_t.ty == TC_TY_Void && fn_ret_t.ty != TC_TY_Void && !is_type_discardable(&fn_ret_t, nct)) {
                             const size_t MAX_SIZE = 256;
                             char* r_msg = malloc(sizeof(char) * MAX_SIZE);
                             int len = snprintf(r_msg, MAX_SIZE, "'"SV_format"' function's return value discarded",

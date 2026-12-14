@@ -146,7 +146,8 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
             },
             false,
             0,
-            false
+            false,
+            {0}
         };
     }
 
@@ -189,6 +190,7 @@ void init__compiler_builtin__tc_types(khash_t(sv_u64_map)* restrict identifier_m
             .from_generic = false,
             .generic_cache_index = 0,
             .is_builtin = false,
+            .attrs = {0},
         };
     }
 }
