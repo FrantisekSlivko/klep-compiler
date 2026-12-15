@@ -1,0 +1,196 @@
+module 0 at '<GOLDEN_DIR>/mir/raii_box_partial_drop.klep':
+  function 'consume_box' (FN__M0_O0__consume_box) {
+    args: [
+      Box<List<Int32>> %1
+    ]
+    temporals: [
+      %1: Box<List<Int32>> (addr=1, size=8, align=8)
+    ]
+      block 0 {
+        DROP %1
+        RETURN VOID
+      }
+  }
+  function 'consume_list' (FN__M0_O0__consume_list) {
+    args: [
+      List<Int32> %1
+    ]
+    temporals: [
+      %1: List<Int32> (addr=1, size=16, align=8)
+    ]
+      block 0 {
+        DROP %1
+        RETURN VOID
+      }
+  }
+  function 'uncond_inner' (FN__M0_O0__uncond_inner) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: List<Int32> (addr=0, size=16, align=8)
+      %5: Box<List<Int32>> (addr=0, size=8, align=8)
+      %6: Box<List<Int32>> (addr=1, size=8, align=8)
+      %7: List<Int32> (addr=1, size=16, align=8)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Int32 (addr=0, size=4, align=4)
+      %10: List<Int32> (addr=1, size=16, align=8)
+    ]
+      block 0 {
+        %1 = CONST_INT 1
+        %2 = CONST_INT 2
+        %3 = CONST_INT 3
+        %4 = MAKE_ARRAY [%1, %2, %3] (HEAP)
+        %5 = ALLOC_HEAP
+        STORE_INIT INTO %5 VALUE %4 (STACK) (MOVE)
+        %6 = MOVE %5
+        DROP %5
+        DROP %4
+        %7 = ALLOC_STACK
+        %10 = READ_PTR_MOVE %6 (offset=0, size=16)
+        STORE_INIT INTO %7 VALUE %10 (STACK) (MOVE)
+        CALL <consume_list> (%7)
+        %8 = CONST_INT 0
+        %9 = COPY %8
+        DROP %7
+        DROP %6
+        RETURN %9
+      }
+  }
+  function 'cond_inner' (FN__M0_O0__cond_inner) {
+    args: [
+      Int32 %1
+    ]
+    temporals: [
+      %1: Int32 (addr=1, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: List<Int32> (addr=0, size=16, align=8)
+      %6: Box<List<Int32>> (addr=0, size=8, align=8)
+      %7: Box<List<Int32>> (addr=1, size=8, align=8)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Bool (addr=0, size=1, align=1)
+      %10: List<Int32> (addr=1, size=16, align=8)
+      %11: Int32 (addr=0, size=4, align=4)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: List<Int32> (addr=1, size=16, align=8)
+    ]
+      block 0 (preds=[], succs=[1, 2]) {
+        %2 = CONST_INT 1
+        %3 = CONST_INT 2
+        %4 = CONST_INT 3
+        %5 = MAKE_ARRAY [%2, %3, %4] (HEAP)
+        %6 = ALLOC_HEAP
+        STORE_INIT INTO %6 VALUE %5 (STACK) (MOVE)
+        %7 = MOVE %6
+        DROP %6
+        DROP %5
+        %8 = CONST_INT 0
+        %9 = CMP_NOT_EQ %1, %8
+        BR %9, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      }
+      block 1 (preds=[0], succs=[2]) {
+        %10 = ALLOC_STACK
+        %13 = READ_PTR_MOVE %7 (offset=0, size=16)
+        STORE_INIT INTO %10 VALUE %13 (STACK) (MOVE)
+        CALL <consume_list> (%10)
+        DROP %10
+        JUMP BLOCK<2>
+      }
+      block 2 (preds=[0, 1], succs=[]) {
+        %11 = CONST_INT 0
+        %12 = COPY %11
+        DROP %7
+        DROP %1
+        RETURN %12
+      }
+  }
+  function 'cond_outer_inner' (FN__M0_O0__cond_outer_inner) {
+    args: [
+      Int32 %1,
+      Int32 %2
+    ]
+    temporals: [
+      %1: Int32 (addr=1, size=4, align=4)
+      %2: Int32 (addr=1, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: List<Int32> (addr=0, size=16, align=8)
+      %7: Box<List<Int32>> (addr=0, size=8, align=8)
+      %8: Box<List<Int32>> (addr=1, size=8, align=8)
+      %9: Int32 (addr=0, size=4, align=4)
+      %10: Bool (addr=0, size=1, align=1)
+      %11: Int32 (addr=0, size=4, align=4)
+      %12: Bool (addr=0, size=1, align=1)
+      %13: List<Int32> (addr=1, size=16, align=8)
+      %14: Int32 (addr=0, size=4, align=4)
+      %15: Int32 (addr=0, size=4, align=4)
+      %16: List<Int32> (addr=1, size=16, align=8)
+    ]
+      block 0 (preds=[], succs=[1, 2]) {
+        %3 = CONST_INT 1
+        %4 = CONST_INT 2
+        %5 = CONST_INT 3
+        %6 = MAKE_ARRAY [%3, %4, %5] (HEAP)
+        %7 = ALLOC_HEAP
+        STORE_INIT INTO %7 VALUE %6 (STACK) (MOVE)
+        %8 = MOVE %7
+        DROP %7
+        DROP %6
+        %9 = CONST_INT 0
+        %10 = CMP_NOT_EQ %1, %9
+        BR %10, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      }
+      block 1 (preds=[0], succs=[5]) {
+        CALL <consume_box> (%8)
+        JUMP BLOCK<5>
+      }
+      block 2 (preds=[0], succs=[3, 4]) {
+        %11 = CONST_INT 0
+        %12 = CMP_NOT_EQ %2, %11
+        BR %12, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      }
+      block 3 (preds=[2], succs=[4]) {
+        %13 = ALLOC_STACK
+        %16 = READ_PTR_MOVE %8 (offset=0, size=16)
+        STORE_INIT INTO %13 VALUE %16 (STACK) (MOVE)
+        CALL <consume_list> (%13)
+        DROP %13
+        JUMP BLOCK<4>
+      }
+      block 4 (preds=[2, 3], succs=[5]) {
+        JUMP BLOCK<5>
+      }
+      block 5 (preds=[1, 4], succs=[]) {
+        %14 = CONST_INT 0
+        %15 = COPY %14
+        DROP %8
+        DROP %2
+        DROP %1
+        RETURN %15
+      }
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int32 (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        CALL <uncond_inner> ()
+        %1 = CONST_INT 1
+        CALL <cond_inner> (%1)
+        %2 = CONST_INT 0
+        %3 = CONST_INT 1
+        CALL <cond_outer_inner> (%2, %3)
+        %4 = CONST_INT 0
+        %5 = COPY %4
+        RETURN %5
+      }
+  }

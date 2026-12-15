@@ -1,0 +1,315 @@
+// compile:
+// klep programs/raylib_interactive.klep -o out --cc-args "-lraylib"
+
+struct Color {
+	Uint8 r;
+	Uint8 g;
+	Uint8 b;
+	Uint8 a;
+}
+
+struct Vector2 {
+	Float x;
+	Float y;
+}
+
+struct Ball {
+	Vector2 pos;
+	Vector2 vel;
+	Float radius;
+	Color color;
+}
+
+struct Player {
+	Vector2 pos;
+	Float radius;
+	Float speed;
+	Uint32 color_idx;
+	Bool gravity_on;
+}
+
+Void spawn_ball(MutRef<List<Ball>> balls, Vector2 pos, Vector2 vel, Float radius, Color color) {
+	Ball b = new Ball {
+		pos = pos,
+		vel = vel,
+		radius = radius,
+		color = color
+	};
+	balls.push(b);
+}
+
+Void update_player(MutRef<Player> player, Float dt, Uint32 palette_len, Float win_w, Float win_h) {
+	// Movement with WASD or Arrow keys
+	if IsKeyDown(87) || IsKeyDown(265) { // W or UP
+		player.pos.y -= player.speed * dt;
+	}
+	if IsKeyDown(83) || IsKeyDown(264) { // S or DOWN
+		player.pos.y += player.speed * dt;
+	}
+	if IsKeyDown(65) || IsKeyDown(263) { // A or LEFT
+		player.pos.x -= player.speed * dt;
+	}
+	if IsKeyDown(68) || IsKeyDown(262) { // D or RIGHT
+		player.pos.x += player.speed * dt;
+	}
+
+	// Clamp player inside window bounds
+	if player.pos.x < player.radius {
+		player.pos.x = player.radius;
+	}
+	if player.pos.x > win_w - player.radius {
+		player.pos.x = win_w - player.radius;
+	}
+	if player.pos.y < player.radius {
+		player.pos.y = player.radius;
+	}
+	if player.pos.y > win_h - player.radius {
+		player.pos.y = win_h - player.radius;
+	}
+
+	// Cycle selected color with R
+	if IsKeyPressed(82) && palette_len > 0 { // KEY_R
+		player.color_idx += 1;
+		if player.color_idx >= palette_len {
+			player.color_idx = 0;
+		}
+	}
+
+	// Toggle gravity with G
+	if IsKeyPressed(71) { // KEY_G
+		player.gravity_on = !player.gravity_on;
+	}
+}
+
+Void update_balls(MutRef<List<Ball>> balls, Float dt, Bool gravity_on, Float win_w, Float win_h) {
+	Float gravity = 520.0;
+	Uint32 i = 0;
+	while i < balls.len {
+		if gravity_on {
+			balls[i].vel.y += gravity * dt;
+		}
+
+		balls[i].pos.x += balls[i].vel.x * dt;
+		balls[i].pos.y += balls[i].vel.y * dt;
+
+		Float r = balls[i].radius;
+		if balls[i].pos.x - r < 0.0 {
+			balls[i].pos.x = r;
+			balls[i].vel.x = 0.0 - balls[i].vel.x;
+		}
+		if balls[i].pos.x + r > win_w {
+			balls[i].pos.x = win_w - r;
+			balls[i].vel.x = 0.0 - balls[i].vel.x;
+		}
+		if balls[i].pos.y - r < 0.0 {
+			balls[i].pos.y = r;
+			balls[i].vel.y = 0.0 - balls[i].vel.y;
+		}
+		if balls[i].pos.y + r > win_h {
+			balls[i].pos.y = win_h - r;
+			balls[i].vel.y = (0.0 - balls[i].vel.y) * 0.92;
+		}
+
+		i += 1;
+	}
+}
+
+Void draw_balls(Ref<List<Ball>> balls) {
+	Uint32 i = 0;
+	while i < balls.len {
+		DrawCircleV(balls[i].pos, balls[i].radius, balls[i].color);
+		i += 1;
+	}
+}
+
+Int main() {
+	SetTraceLogLevel(6); // only fatal errors logging
+
+	Int win_w = 800;
+	Int win_h = 450;
+	Float f_win_w = 800.0;
+	Float f_win_h = 450.0;
+
+	Slice<Char> win_title = "Klep + Raylib: Interactive Sandbox";
+	InitWindow(win_w, win_h, win_title[0]);
+	SetTargetFPS(60);
+
+	Color BG_COLOR = new Color { r=245, g=246, b=250, a=255 };
+	Color DARK_GRAY = new Color { r=45, g=52, b=54, a=255 };
+	Color LIGHT_GRAY = new Color { r=200, g=206, b=214, a=255 };
+
+	List<Color> palette = [
+		new Color { r=231, g=76, b=60, a=255 },   // Red
+		new Color { r=52, g=152, b=219, a=255 },  // Blue
+		new Color { r=46, g=204, b=113, a=255 },  // Green
+		new Color { r=241, g=196, b=15, a=255 },  // Yellow
+		new Color { r=155, g=89, b=182, a=255 }   // Purple
+	];
+
+	// Heap-allocated player state inside a Box<Player>
+	Box<Player> player = box(new Player {
+		pos = new Vector2 { x=400.0, y=225.0 },
+		radius = 18.0,
+		speed = 260.0,
+		color_idx = 1,
+		gravity_on = true
+	});
+
+	// Dynamic list of bouncing balls
+	List<Ball> balls = [];
+
+	Slice<Char> help_move = "WASD / Arrows: Move player | R: Next color | G: Toggle gravity";
+	Slice<Char> help_spawn = "Left Click / Space: Spawn ball | Right Click / Backspace: Pop | C: Clear";
+	Slice<Char> grav_on_txt = "Gravity: ON";
+	Slice<Char> grav_off_txt = "Gravity: OFF";
+	Slice<Char> color_txt = "Color:";
+
+	while !WindowShouldClose() {
+		Float dt = GetFrameTime();
+
+		update_player(player, dt, palette.len, f_win_w, f_win_h);
+
+		Ref<Player> p = player;
+		Vector2 mouse_pos = GetMousePosition();
+		Uint32 color_idx = p.color_idx;
+		Color active_color = palette[color_idx];
+
+		// Left click spawns a ball at mouse position moving away from the player
+		if IsMouseButtonPressed(0) {
+			Vector2 vel = new Vector2 {
+				x = (mouse_pos.x - p.pos.x) * 1.5,
+				y = (mouse_pos.y - p.pos.y) * 1.5
+			};
+			spawn_ball(balls, mouse_pos, vel, 14.0, active_color);
+		}
+
+		// Space spawns a ball from the player aimed toward the mouse cursor
+		if IsKeyPressed(32) { // KEY_SPACE
+			Vector2 vel = new Vector2 {
+				x = (mouse_pos.x - p.pos.x) * 2.0,
+				y = (mouse_pos.y - p.pos.y) * 2.0
+			};
+			spawn_ball(balls, p.pos, vel, 12.0, active_color);
+		}
+
+		// Right click or Backspace removes the most recently added ball
+		if IsMouseButtonPressed(1) || IsKeyPressed(259) {
+			if balls.len > 0 {
+				balls.pop();
+			}
+		}
+
+		// C clears all balls
+		if IsKeyPressed(67) { // KEY_C
+			balls.clear();
+		}
+
+		update_balls(balls, dt, p.gravity_on, f_win_w, f_win_h);
+
+		BeginDrawing();
+		ClearBackground(BG_COLOR);
+
+		// Aiming line from player to mouse
+		DrawLineV(p.pos, mouse_pos, LIGHT_GRAY);
+
+		// Draw all balls from the List<Ball>
+		draw_balls(balls);
+
+		// Draw player (outer ring + inner active color)
+		DrawCircleV(p.pos, p.radius + 3.0, DARK_GRAY);
+		DrawCircleV(p.pos, p.radius, active_color);
+
+		// HUD
+		DrawText(help_move[0], 14, 12, 16, DARK_GRAY);
+		DrawText(help_spawn[0], 14, 34, 16, DARK_GRAY);
+
+		DrawText(color_txt[0], 14, 62, 16, DARK_GRAY);
+		DrawRectangle(72, 60, 22, 22, active_color);
+		DrawRectangleLines(72, 60, 22, 22, DARK_GRAY);
+
+		if p.gravity_on {
+			DrawText(grav_on_txt[0], 112, 62, 16, DARK_GRAY);
+		} else {
+			DrawText(grav_off_txt[0], 112, 62, 16, DARK_GRAY);
+		}
+
+		EndDrawing();
+	}
+
+	CloseWindow();
+	return 0;
+}
+
+// externs for RAYLIB
+
+extern void SetTraceLogLevel(int logLevel)
+	into
+Void SetTraceLogLevel(Int logLevel);
+
+extern void InitWindow(int width, int height, char* title)
+	into
+Void InitWindow(Int width, Int height, Ref<Char> title);
+
+extern void SetTargetFPS(int fps)
+	into
+Void SetTargetFPS(Int fps);
+
+extern float GetFrameTime()
+	into
+Float GetFrameTime();
+
+extern void BeginDrawing()
+	into
+Void BeginDrawing();
+
+extern void ClearBackground(Color color)
+	into
+Void ClearBackground(Color color);
+
+extern void DrawText(const char *text, int posX, int posY, int fontSize, Color color)
+	into
+Void DrawText(Ref<Char> text, Int posX, Int posY, Int fontSize, Color color);
+
+extern void EndDrawing()
+	into
+Void EndDrawing();
+
+extern void CloseWindow()
+	into
+Void CloseWindow();
+
+extern bool WindowShouldClose()
+	into
+Bool WindowShouldClose();
+
+extern bool IsKeyPressed(int key)
+	into
+Bool IsKeyPressed(Int key);
+
+extern bool IsKeyDown(int key)
+	into
+Bool IsKeyDown(Int key);
+
+extern bool IsMouseButtonPressed(int button)
+	into
+Bool IsMouseButtonPressed(Int button);
+
+extern Vector2 GetMousePosition()
+	into
+Vector2 GetMousePosition();
+
+extern void DrawCircleV(Vector2 center, float radius, Color color)
+	into
+Void DrawCircleV(Vector2 center, Float radius, Color color);
+
+extern void DrawLineV(Vector2 startPos, Vector2 endPos, Color color)
+	into
+Void DrawLineV(Vector2 startPos, Vector2 endPos, Color color);
+
+extern void DrawRectangle(int posX, int posY, int width, int height, Color color)
+	into
+Void DrawRectangle(Int posX, Int posY, Int width, Int height, Color color);
+
+extern void DrawRectangleLines(int posX, int posY, int width, int height, Color color)
+	into
+Void DrawRectangleLines(Int posX, Int posY, Int width, Int height, Color color);

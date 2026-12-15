@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/borrow_return_phi_external.klep:14:12: borrow error: cannot return reference that outlives borrowed value
+      return w;
+             ^
+
+<GOLDEN_DIR>/errors/borrow_return_phi_external.klep:12:28: hint: borrowed value does not live long enough
+          w = new Wrap { r = ext_ref() };
+                             ^^^^^^^^^

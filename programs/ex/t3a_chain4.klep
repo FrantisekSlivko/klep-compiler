@@ -1,0 +1,20 @@
+Int32 main() {
+    Int32 x = 1;
+    Int32 y = 2;
+    Ref<Int32> a = y;
+    Ref<Int32> b = y;
+    Ref<Int32> c = y;
+    Ref<Int32> d = y;
+    Uint32 i = 0;
+    while i < 8 {
+        a = b;
+        b = c;
+        c = d;
+        d = x;
+        i += 1;
+    }
+    x = 5;
+    Int32 v = a;
+    print(v);
+    return 0;
+}

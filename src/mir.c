@@ -290,6 +290,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 case MIR_DROP_VALUE: kind_str = ""; break;
                 case MIR_DROP_SLOT_CONTENTS: kind_str = " (slot_contents)"; break;
                 case MIR_DROP_DEREF_CONTENTS: kind_str = " (deref_contents)"; break;
+                case MIR_DROP_BOX_SHELL: kind_str = " (box_shell)"; break;
             }
             printf("DROP %%%lu%s", instr->info.drop.dest, kind_str);
             if (instr->info.drop.has_drop_flag) {

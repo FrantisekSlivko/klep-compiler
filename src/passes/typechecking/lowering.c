@@ -1203,7 +1203,18 @@ MIR_func lowering_and_emission_pass_over_fn(
                 }
                 case IR_INST_TY__EXPLICIT_CAST: {
                     // can_be_explicit_casted
-                    const TC_typeid src = TC_typeid_deep_copy(&temporals_map->array[instr.info.explicit_cast.src.val].type);
+                    const TC_typeid raw_src = TC_typeid_deep_copy(&temporals_map->array[instr.info.explicit_cast.src.val].type);
+                    const IR_temporal_and_TC_type derefd_src = perf_auto_deref(
+                        &raw_src,
+                        &instr.info.explicit_cast.src,
+                        &highest_temporal,
+                        temporals_map,
+                        &promoted_temps,
+                        nct,
+                        target_info,
+                        &mir_instrs
+                    );
+                    const TC_typeid src = derefd_src.type;
                     const TC_typeid r_cast_t = resolve_tc_type(instr.info.explicit_cast.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
                     const TC_typeid cast_t = TC_typeid_deep_copy(&r_cast_t);
 
@@ -1247,8 +1258,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                             type_error(&source_info->source, &source_info->source_filename, &whole, &msg);
                             exit(1);
                         } else {
-                            printf("   [D] implicit type conversion from "SV_format" to "SV_format" is possible \n",
-                                   SV_v_args(cast_t_sv), SV_v_args(dest_t_sv));
+                            // printf("   [D] implicit type conversion from "SV_format" to "SV_format" is possible \n",
+                                   // SV_v_args(cast_t_sv), SV_v_args(dest_t_sv));
+
                             // print_TC_typeid(&cast_t, identifier_map, nct);
                             // printf(" to ");
                             // print_TC_typeid(&dest_t, identifier_map, nct);
@@ -1264,7 +1276,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         .type = MIR_TY__CAST,
                         .info.cast = {
                             .dest = out_temporal,
-                            .src = instr.info.explicit_cast.src.val,
+                            .src = derefd_src.temporal.val,
                             .from_type = TC_typeid_deep_copy(&src), // temporals_map->array[instr.info.explicit_cast.src.val].type,
                             .to_type = TC_typeid_deep_copy(&cast_t), // temporals_map->array[instr.info.explicit_cast.src.val].type,
                             .cast_kind = MIR_CAST_EXPLICIT,
@@ -1817,8 +1829,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                             type_error(&source_info->source, &source_info->source_filename, &whole, &msg);
                             exit(1);
                         } else {
-                            printf("   [D] implicit type conversion from "SV_format" to "SV_format" is possible \n",
-                                   SV_v_args(res_t_sv), SV_v_args(dest_t_sv));
+                            // printf("   [D] implicit type conversion from "SV_format" to "SV_format" is possible \n",
+                                   // SV_v_args(res_t_sv), SV_v_args(dest_t_sv));
+
                             // print_TC_typeid(&res.t, identifier_map, nct);
                             // printf(" to ");
                             // print_TC_typeid(&temporals_map->array[instr.info.math_cmp_boolean_op.dest.val].type, identifier_map, nct);
@@ -2149,8 +2162,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                             type_error(&source_info->source, &source_info->source_filename, &whole, &msg);
                             exit(1);
                         } else {
-                            printf("   [D] implicit type conversion from "SV_format" to "SV_format" is possible \n",
-                                   SV_v_args(res_t_sv), SV_v_args(dest_t_sv));
+                            // printf("   [D] implicit type conversion from "SV_format" to "SV_format" is possible \n",
+                                   // SV_v_args(res_t_sv), SV_v_args(dest_t_sv));
 
 
                             ensure_temporal_entry(temporals_map, out_temporal, &dest_t, false);
@@ -2409,7 +2422,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     };
                     const SV list_ty_sv = format_TC_typeid(&list.type, identifier_map, nct);
                     // 2. Extract the inner element type
-                    TC_typeid* element_ty;
+                    TC_typeid* element_ty = NULL;
                     switch (list.type.ty) {
                         case TC_TY_Void: // INTERNAL_ERROR()
                         case TC_TY_Primitive:
@@ -2441,6 +2454,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                         case TC_TY_Array: {
                             element_ty = list.type.info.t_array.contained;
                             break;
+                        }
+                        default: {
+                            UNREACHABLE()
                         }
                     }
                     // 3. Coerce index operand to Uint32

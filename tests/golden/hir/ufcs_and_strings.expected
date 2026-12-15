@@ -1,0 +1,108 @@
+module 0 at '<GOLDEN_DIR>/hir/ufcs_and_strings.klep':
+  function 'add_offset' (FN__M0_O0__add_offset) {
+    args: [
+      Int32 x,
+      Int32 offset
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'x' %1, 'offset' %2 }
+        VAR_DECL $x %1 {Int32}
+        VAR_DECL $offset %2 {Int32}
+        %3 = ADD %1, %2
+        %4 = MOVE %3
+        DROP $offset %2 'Int32'
+        DROP $x %1 'Int32'
+        RETURN %4
+    ]
+  }
+  function 'bump' (FN__M0_O0__bump) {
+    args: [
+      MutRef<Counter> c,
+      Int32 delta
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'c' %1, 'delta' %2 }
+        VAR_DECL $c %1 {MutRef<Counter>}
+        VAR_DECL $delta %2 {Int32}
+        %3 = GET_FIELD_PTR %1, '.val'
+        %4 = ADD %3, %2
+        %5 = ASSIGN .old=%3, .new=%4
+        %6 = GET_FIELD_PTR %1, '.val'
+        %7 = MOVE %6
+        DROP $delta %2 'Int32'
+        DROP $c %1 'MutRef<Counter>'
+        RETURN %7
+    ]
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: { 'n' %2, 'r' %6, 'c' %9, 'cval' %12, 's' %14, 'arr' %16, 'lst' %18, 'c0' %21, 'c1' %24, 'i0' %25, 'i1' %26 }
+        %1 = CONST_INT 10
+        VAR_DECL $n %2 {Int32}
+        %2 = MOVE %1
+        %3 = CONST_INT 5
+        %4 = CALL <add_offset> (%2, %3)
+        %5 = CALL <id_ufcs> (%4)
+        VAR_DECL $r %6 {Int32}
+        %6 = MOVE %5
+        DROP %5 <inferred>
+        DROP %4 <inferred>
+        %7 = CONST_INT 1
+        %8 = MAKE_STRUCT 'Counter' {'.val' = %7}
+        VAR_DECL $c %9 {Counter}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        %10 = CONST_INT 3
+        %11 = CALL <bump> (%9, %10)
+        VAR_DECL $cval %12 {Int32}
+        %12 = MOVE %11
+        DROP %11 <inferred>
+        %13 = CONST_STRING "hello"
+        VAR_DECL $s %14 {Slice<Char>}
+        %14 = MOVE %13
+        DROP %13 <inferred>
+        %15 = CONST_STRING "hello"
+        VAR_DECL $arr %16 {Array<Char, {5}>}
+        %16 = MOVE %15
+        DROP %15 <inferred>
+        %17 = CONST_STRING "hello"
+        VAR_DECL $lst %18 {List<Char>}
+        %18 = MOVE %17
+        DROP %17 <inferred>
+        %19 = CONST_INT 0
+        %20 = INDEX_PTR %16 [ %19 ]
+        VAR_DECL $c0 %21 {Char}
+        %21 = MOVE %20
+        %22 = CONST_INT 1
+        %23 = INDEX_PTR %18 [ %22 ]
+        VAR_DECL $c1 %24 {Char}
+        %24 = MOVE %23
+        VAR_DECL $i0 %25 {Int32}
+        %25 = MOVE %21
+        VAR_DECL $i1 %26 {Int32}
+        %26 = MOVE %24
+        %27 = ADD %6, %12
+        %28 = GET_FIELD_PTR %14, '.len'
+        %29 = CAST{Int32}(%28)
+        %30 = ADD %27, %29
+        %31 = ADD %30, %25
+        %32 = ADD %31, %26
+        %33 = MOVE %32
+        DROP $i1 %26 'Int32'
+        DROP $i0 %25 'Int32'
+        DROP $c1 %24 'Char'
+        DROP $c0 %21 'Char'
+        DROP $lst %18 'List<Char>'
+        DROP $arr %16 'Array<Char, {5}>'
+        DROP $s %14 'Slice<Char>'
+        DROP $cval %12 'Int32'
+        DROP $c %9 'Counter'
+        DROP $r %6 'Int32'
+        DROP $n %2 'Int32'
+        RETURN %33
+    ]
+  }

@@ -35,6 +35,7 @@ typedef enum {
 typedef struct {
     RB_place borrowed_place;
     MIR_temporal_id ref_temp;
+    MIR_temporal_id parent_ref; // non-zero if this loan is a reborrow/sub-borrow of another active loan
     bool is_mut; // true for MutRef / MutSlice, false for Ref / Slice
     TokenSpan origin_span;
     bool is_active;

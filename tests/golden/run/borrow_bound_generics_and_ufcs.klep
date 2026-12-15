@@ -1,0 +1,63 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+generic struct SpanView<T> {
+    Slice<T> items;
+    Uint32 offset;
+}
+
+generic enum MaybeRef<T> {
+    Present(Ref<T>),
+    Empty
+}
+
+generic Slice<T> tail_slice<T>(bound Slice<T> s) {
+    return s;
+}
+
+generic Ref<T> pick<T>(bound Slice<T> s, Uint32 idx) {
+    return s[idx];
+}
+
+generic MutRef<T> pick_mut<T>(bound MutSlice<T> s, Uint32 idx) {
+    return s[idx];
+}
+
+generic SpanView<T> make_view<T>(bound Slice<T> s, Uint32 off) {
+    return new SpanView { items = s, offset = off };
+}
+
+generic MaybeRef<T> first_maybe<T>(bound SpanView<T> v) {
+    Uint32 off = v.offset;
+    if off < v.items.len {
+        return new MaybeRef::Present(v.items[off]);
+    }
+    return new MaybeRef::Empty;
+}
+
+Int main() {
+    List<Int> xs = [5, 10, 15, 20];
+
+    // UFCS + chained bound calls
+    Ref<Int> r = xs.tail_slice().pick(2);
+    print!(r, "\n");
+
+    // MutSlice bound UFCS
+    MutRef<Int> m = xs.pick_mut(1);
+    m += 90;
+    print!(xs[1], "\n");
+
+    // Struct & Enum wrappers holding borrows
+    SpanView<Int> view = xs.make_view(3);
+    MaybeRef<Int> mb = view.first_maybe();
+    match mb {
+        MaybeRef::Present(val) => {
+            print!(val, "\n");
+        }
+        MaybeRef::Empty => {
+            print!("empty\n");
+        }
+    }
+
+    return 0;
+}

@@ -1,0 +1,9 @@
+// TEST: error
+
+Int main() {
+    List<Int> nums = [1, 2, 3];
+    Slice<Int> s = nums;
+    MutSlice<Int> ms = nums;
+    ms[0] = 10;
+    return s[0];
+}

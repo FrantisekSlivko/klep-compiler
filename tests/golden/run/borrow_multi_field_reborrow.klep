@@ -1,0 +1,18 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Pair {
+    Int a;
+    Int b;
+}
+
+Int main() {
+    Pair p = new Pair { a = 10, b = 20 };
+    MutRef<Int> ra = p.a;
+    MutRef<Int> rb = p.b;
+    ra += 1;
+    rb += 2;
+    print!(p.a, "\n");
+    print!(p.b, "\n");
+    return 0;
+}

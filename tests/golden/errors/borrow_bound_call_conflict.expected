@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/borrow_bound_call_conflict.klep:10:5: borrow error: cannot borrow value as mutable because it is already borrowed
+      nums.push(40);
+      ^^^^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_bound_call_conflict.klep:9:18: hint: previous borrow occurs here
+      Ref<Int> r = first_elem(nums);
+                   ^^^^^^^^^^^^^^^^

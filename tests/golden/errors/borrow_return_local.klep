@@ -1,0 +1,11 @@
+// TEST: error
+
+Ref<Int> bad_ref() {
+    Int x = 42;
+    Ref<Int> r = x;
+    return r;
+}
+
+Int main() {
+    return 0;
+}

@@ -1,0 +1,16 @@
+// TEST: mir
+
+Void consume(List<Int> xs) {
+}
+
+Int cond_move(Int flag) {
+    List<Int> a = [1, 2, 3];
+    if flag != 0 {
+        consume(a);
+    }
+    return 0;
+}
+
+Int main() {
+    return cond_move(1);
+}

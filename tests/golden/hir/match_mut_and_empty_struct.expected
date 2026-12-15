@@ -1,0 +1,108 @@
+module 0 at '<GOLDEN_DIR>/hir/match_mut_and_empty_struct.klep':
+  function 'pass_empty' (FN__M0_O0__pass_empty) {
+    args: [
+      Empty e
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'e' %1 }
+        VAR_DECL $e %1 {Empty}
+        %2 = MOVE %1
+        DROP $e %1 'Empty'
+        RETURN %2
+    ]
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: { 'e' %3, 'b' %6, 'out' %8 }
+        %1 = MAKE_STRUCT 'Empty' {}
+        %2 = CALL <pass_empty> (%1)
+        VAR_DECL $e %3 {Empty}
+        %3 = MOVE %2
+        DROP %2 <inferred>
+        DROP %1 <inferred>
+        %4 = CONST_INT 5
+        %5 = MAKE_ENUM 'Bag'::'One' ( %4 )
+        VAR_DECL $b %6 {Bag}
+        %6 = MOVE %5
+        DROP %5 <inferred>
+        %7 = CONST_INT 0
+        VAR_DECL $out %8 {Int32}
+        %8 = MOVE %7
+        %9 = MUT_REF_OF %6
+        META: MATCH MUT: TARGET %9
+        %11 = ENUM_VARIANT_NUMBER of enum %9
+        %12 = ENUM_VARIANT_NUMBER of 'Bag'::'One'
+        %13 = CMP_EQ %11, %12
+        BR %13, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<3>
+      block 1 {
+        binds: { 'e' %3, 'b' %6, 'out' %8, 'v' %14 }
+        %14 = ENUM_GET_FIELD_PTR from %9 as Bag::One 0-nth value
+        JUMP BLOCK<2>
+      block 2 {
+        binds: { 'e' %3, 'b' %6, 'out' %15, 'v' %27 }
+        %15 = ASSIGN .old=%8, .new=%14
+        %16 = CONST_INT 10
+        %17 = ADD %14, %16
+        %18 = ASSIGN .old=%14, .new=%17
+        %19 = CONST_INT 2
+        %20 = MUL %18, %19
+        %21 = ASSIGN .old=%18, .new=%20
+        %22 = CONST_INT 4
+        %23 = SUB %21, %22
+        %24 = ASSIGN .old=%21, .new=%23
+        %25 = CONST_INT 2
+        %26 = DIV %24, %25
+        %27 = ASSIGN .old=%24, .new=%26
+        JUMP BLOCK<5>
+      block 3 {
+        binds: { 'e' %3, 'b' %6, 'out' %8 }
+        %28 = ENUM_VARIANT_NUMBER of enum %9
+        %29 = ENUM_VARIANT_NUMBER of 'Bag'::'Empty'
+        %30 = CMP_EQ %28, %29
+        BR %30, (TRUE)->BLOCK<4>, (FALSE)->BLOCK<5>
+      block 4 {
+        binds: { 'e' %3, 'b' %6, 'out' %8 }
+        JUMP BLOCK<5>
+      block 5 {
+        binds: { 'e' %3, 'b' %6, 'out' %31 }
+        %31 = PHI { %15 BLOCK<2>, %8 BLOCK<4>, %8 BLOCK<3>}
+        META: MATCH (%9) { ...patterns }
+        %32 = REF_OF %6
+        META: MATCH: TARGET %32
+        %34 = ENUM_VARIANT_NUMBER of enum %32
+        %35 = ENUM_VARIANT_NUMBER of 'Bag'::'One'
+        %36 = CMP_EQ %34, %35
+        BR %36, (TRUE)->BLOCK<6>, (FALSE)->BLOCK<8>
+      block 6 {
+        binds: { 'e' %3, 'b' %6, 'out' %31, 'rv' %37 }
+        %37 = ENUM_GET_FIELD_PTR from %32 as Bag::One 0-nth value
+        JUMP BLOCK<7>
+      block 7 {
+        binds: { 'e' %3, 'b' %6, 'out' %38, 'rv' %37 }
+        %38 = ASSIGN .old=%31, .new=%37
+        JUMP BLOCK<10>
+      block 8 {
+        binds: { 'e' %3, 'b' %6, 'out' %31 }
+        %39 = ENUM_VARIANT_NUMBER of enum %32
+        %40 = ENUM_VARIANT_NUMBER of 'Bag'::'Empty'
+        %41 = CMP_EQ %39, %40
+        BR %41, (TRUE)->BLOCK<9>, (FALSE)->BLOCK<10>
+      block 9 {
+        binds: { 'e' %3, 'b' %6, 'out' %43 }
+        %42 = CONST_INT -1
+        %43 = ASSIGN .old=%31, .new=%42
+        JUMP BLOCK<10>
+      block 10 {
+        binds: { 'e' %3, 'b' %6, 'out' %44 }
+        %44 = PHI { %38 BLOCK<7>, %43 BLOCK<9>, %31 BLOCK<8>}
+        META: MATCH (%32) { ...patterns }
+        %45 = MOVE %44
+        DROP $out %44 'Int32'
+        DROP $b %6 'Bag'
+        DROP $e %3 'Empty'
+        RETURN %45
+    ]
+  }

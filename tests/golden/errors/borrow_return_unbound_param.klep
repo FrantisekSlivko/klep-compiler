@@ -1,0 +1,11 @@
+// TEST: error
+
+Ref<Int> bad_slice_elem(Slice<Int> s, Uint32 idx) {
+    return s[idx];
+}
+
+Int main() {
+    List<Int> nums = [1, 2, 3];
+    Ref<Int> r = bad_slice_elem(nums, 0);
+    return r;
+}

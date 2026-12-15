@@ -1,0 +1,10 @@
+
+<GOLDEN_DIR>/errors/multiline_error_diagnostic.klep:4:12: borrow error: cannot return reference that outlives borrowed value
+      return [
+          s[idx],
+          s[idx]
+      ];
+
+<GOLDEN_DIR>/errors/multiline_error_diagnostic.klep:3:48: hint: consider marking this parameter as `bound`
+  List<Ref<Int>> bad_multiline_return(Slice<Int> s, Uint32 idx) {
+                                                 ^

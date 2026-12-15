@@ -1,0 +1,27 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Void take_list(List<Int> xs) {
+    print!(xs.len, "\n");
+}
+
+Int main() {
+    Box<List<Int>> b1 = box([1, 2, 3]);
+    if true {
+        List<Int> x1 = b1;
+        take_list(x1);
+    }
+    b1 = box([4, 5]);
+    List<Int> out1 = b1;
+    print!(out1[0], "\n");
+
+    Box<List<Int>> b2 = box([10, 20]);
+    if false {
+        List<Int> x2 = b2;
+        take_list(x2);
+    }
+    b2 = box([30, 40, 50]);
+    List<Int> out2 = b2;
+    print!(out2.len, "\n");
+    return 0;
+}

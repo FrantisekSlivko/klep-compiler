@@ -69,13 +69,13 @@ generic Int64 deep_slice<T>(T x) { return 911; }
 Int main() {
     Int32 i32 = 12;
     MutRef<Int32> mr = i32;
-    Ref<Int32> r = i32;
     Box<Int32> bx = box(9);
 
     print_int(narrow_vs_gen(5));
     print_int(lit_tier(5));
     print_int(ref_widen(mr));
     print_int(ref_or_gen(i32));
+    Ref<Int32> r = i32;
     print_int(deref_tier(r));
     print_int(deref_conv(bx));
     print_int(mix_gen(i32, i32));

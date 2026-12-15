@@ -1,0 +1,37 @@
+// TEST: hir
+
+struct Counter {
+    Int32 val;
+}
+
+Int32 add_offset(Int32 x, Int32 offset) {
+    return x + offset;
+}
+
+Int32 bump(MutRef<Counter> c, Int32 delta) {
+    c.val += delta;
+    return c.val;
+}
+
+generic T id_ufcs<T>(T x) {
+    return x;
+}
+
+Int main() {
+    Int32 n = 10;
+    Int32 r = n.add_offset(5).id_ufcs();
+
+    Counter c = new Counter { val = 1 };
+    Int32 cval = c.bump(3);
+
+    Slice<Char> s = "hello";
+    Array<Char, 5> arr = "hello";
+    List<Char> lst = "hello";
+
+    Char c0 = arr[0];
+    Char c1 = lst[1];
+    Int32 i0 = c0;
+    Int32 i1 = c1;
+
+    return r + cval + cast<Int32>(s.len) + i0 + i1;
+}

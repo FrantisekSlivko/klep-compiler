@@ -1,0 +1,22 @@
+Void show(Ref<List<Int>> l) {
+	print!(l.len, "\n");
+}
+
+Void take(List<Int> l) {
+	print!(l.len, "\n");
+}
+
+Int main() {
+	List<List<Int>> lst = [[1,2,3], [4,5,6]];
+	Uint i = 0;
+	while i < lst.len {
+		show(lst[i]);
+		Int x = lst[i][0];
+		print!(x, "\n");
+		print!(lst[i].len, "\n");
+		i += 1;
+	}
+	List<Int> own = [7,8];
+	take(own);
+	return 0;
+}

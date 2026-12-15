@@ -1,0 +1,11 @@
+// TEST: error
+
+Void consume_box(Box<List<Int>> b) {
+}
+
+Int main() {
+    Box<List<Int>> b = box([1, 2, 3]);
+    List<Int> x = b;
+    consume_box(b);
+    return 0;
+}

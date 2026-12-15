@@ -1,0 +1,12 @@
+// TEST: ssa
+
+Int32 sum_slice(Slice<Int32> s, Uint32 idx) {
+    return s[0] + s[idx];
+}
+
+Int main() {
+    Array<Int32, 3> arr = [10, 20, 30];
+    Int32 x = arr[1];
+    Int32 y = sum_slice(arr, 2);
+    return x + y;
+}

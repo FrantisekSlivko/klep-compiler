@@ -1,0 +1,10 @@
+Void take_box(Box<Int32> b) {
+	print!(b, "\n");
+}
+
+Int main() {
+	Array<Box<Int32>, 1> arr = [box(20)];
+	Slice<Box<Int32>> bs = arr;
+	take_box(bs[0]);
+	return 0;
+}

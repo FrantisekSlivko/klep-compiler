@@ -101,7 +101,9 @@ IR_temporal_and_TC_type perf_auto_deref(
         // printf("   %%%lu = READ_PTR %%%lu\n", new_temporal, te);
         const SizeAlign sa = calc_size_of(t.info.contained, nct, target_info);
         mir_emit(mir_instrs, (MIR_instr) {
-            .type = tc_type_is_copy(t.info.contained, nct) ? MIR_TY__READ_PTR_COPY : MIR_TY__READ_PTR_MOVE,
+            .type = (tc_type_is_copy(t.info.contained, nct) || t.info.contained->ty == TC_TY_Box)
+                ? MIR_TY__READ_PTR_COPY
+                : MIR_TY__READ_PTR_MOVE,
             .info.read_ptr = {
                 .dest = new_temporal,
                 .ptr = te,
@@ -1014,8 +1016,13 @@ IR_temporal perf_autos(
 
         const SizeAlign sa = calc_size_of(current_type.info.contained, nct, target_info);
         // printf("   %%%lu = READ_PTR %%%lu\n", new_temporal, current_temp);
+        const bool is_deref_through_box =
+            current_type.info.contained->ty == TC_TY_Box &&
+            !is_type_eq(current_type.info.contained, &output_type_s);
         mir_emit(mir_instrs, (MIR_instr) {
-            .type = tc_type_is_copy(current_type.info.contained, nct) ? MIR_TY__READ_PTR_COPY : MIR_TY__READ_PTR_MOVE,
+            .type = (tc_type_is_copy(current_type.info.contained, nct) || is_deref_through_box)
+                ? MIR_TY__READ_PTR_COPY
+                : MIR_TY__READ_PTR_MOVE,
             .info.read_ptr = {
                 .dest = new_temporal,
                 .ptr = current_temp,

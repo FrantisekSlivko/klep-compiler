@@ -1,0 +1,15 @@
+// TEST: error
+
+struct RefBox {
+    Ref<Int> ptr;
+}
+
+RefBox make_dangling() {
+    Int local = 99;
+    return new RefBox { ptr = local };
+}
+
+Int main() {
+    RefBox rb = make_dangling();
+    return rb.ptr;
+}

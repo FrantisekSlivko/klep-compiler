@@ -1,0 +1,13 @@
+Void take(List<Int> l) {
+	print!(l.len, "\n");
+}
+
+Void f(Ref<List<List<Int>>> r) {
+	take(r[0]);
+}
+
+Int main() {
+	List<List<Int>> lst = [[1], [2]];
+	f(lst);
+	return 0;
+}

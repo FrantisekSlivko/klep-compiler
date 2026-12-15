@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/borrow_move_while_borrowed.klep:9:5: borrow error: cannot move out of value because it is borrowed
+      consume(nums);
+      ^^^^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_move_while_borrowed.klep:8:18: hint: borrow of value occurs here
+      Ref<Int> r = nums[0];
+                   ^^^^^^^

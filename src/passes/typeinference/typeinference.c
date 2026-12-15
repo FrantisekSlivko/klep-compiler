@@ -352,7 +352,8 @@ void type_inference_pass_over_fn(
                     }
                     const TC_typeid target_t = temporals_map->array[instr.info.assign.old.val].type;
                     const TC_typeid new_t = (target_t.ty == TC_TY_Ref || target_t.ty == TC_TY_MutRef) ? *target_t.info.contained : target_t;
-                    if (!temporals_map->array[instr.info.assign.new.val].known_temporal) {
+                    if (!temporals_map->array[instr.info.assign.new.val].known_temporal &&
+                        !ref_of_dests[instr.info.assign.new.val]) {
                         temporals_map->array[instr.info.assign.new.val] = (TC_Entry){
                             .known_temporal = true,
                             .type = TC_typeid_deep_copy(&new_t),

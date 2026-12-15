@@ -35,12 +35,13 @@ Int main() {
     MutRef<Int> mr_int = mut_target;
     Box<Int> bx = box(99);
     Slice<Int> sl_arr = arr;
-    Slice<Int> sl_lst = lst;
     MutSlice<Int> msl_lst = lst;
 
     // Mutate through MutRef and MutSlice to confirm mutability
     mr_int = 15;
     msl_lst[0] = 11;
+
+    Slice<Int> sl_lst = lst;
 
     print!(i8, ' ', i16, ' ', i32, ' ', i64, '\n');
     print!(u8, ' ', u16, ' ', u32, ' ', u64, '\n');

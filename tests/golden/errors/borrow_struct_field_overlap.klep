@@ -1,0 +1,19 @@
+// TEST: error
+
+struct Inner {
+    Int x;
+    Int y;
+}
+
+struct Outer {
+    Inner inner;
+    Int z;
+}
+
+Int main() {
+    Outer o = new Outer { inner = new Inner { x = 1, y = 2 }, z = 3 };
+    Ref<Outer> ro = o;
+    MutRef<Int> mx = o.inner.x;
+    mx = 42;
+    return ro.inner.x + ro.z;
+}

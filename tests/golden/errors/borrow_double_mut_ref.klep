@@ -1,0 +1,10 @@
+// TEST: error
+
+Int main() {
+    Int x = 10;
+    MutRef<Int> m1 = x;
+    MutRef<Int> m2 = x;
+    m1 = 20;
+    m2 = 30;
+    return x;
+}

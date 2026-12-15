@@ -1,0 +1,69 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Packet {
+    Int id;
+    List<Int> payload;
+}
+
+generic enum ResultBox<T> {
+    Ok(Box<T>),
+    Err(Int)
+}
+
+Ref<Int> peek_id(bound Ref<Packet> p) {
+    return p.id;
+}
+
+Void append_scaled(MutSlice<Int> dst, Slice<Int> src, Int factor) {
+    Uint32 i = 0;
+    while i < dst.len && i < src.len {
+        dst[i] = dst[i] + src[i] * factor;
+        i += 1;
+    }
+}
+
+Void consume_packet(Packet p) {
+    print!("consumed ", p.id, " len=", p.payload.len, "\n");
+}
+
+Int main() {
+    Array<Int, 3> weights = [2, 3, 4];
+    Packet pkt = new Packet { id = 42, payload = [10, 20, 30] };
+
+    // Borrow id via bound call, then let borrow end before mutating payload
+    Ref<Int> pid = pkt.peek_id();
+    print!("id=", pid, "\n");
+
+    // Mutate payload using Slice<Int> from Array
+    append_scaled(pkt.payload, weights, 5);
+    print!(pkt.payload[0], " ", pkt.payload[1], " ", pkt.payload[2], "\n");
+
+    // Conditional move (drop flag test)
+    Bool should_consume = true;
+    if should_consume {
+        consume_packet(pkt);
+    }
+
+    // Box + enum + match mut
+    ResultBox<Int> rb = new ResultBox::Ok(box(99));
+    match mut rb {
+        ResultBox::Ok(b) => {
+            MutRef<Int> inner = b;
+            inner += 1;
+        }
+        ResultBox::Err(code) => {
+            print!("err=", code, "\n");
+        }
+    }
+    match rb {
+        ResultBox::Ok(b) => {
+            print!("box=", b, "\n");
+        }
+        ResultBox::Err(code) => {
+            print!("err=", code, "\n");
+        }
+    }
+
+    return 0;
+}

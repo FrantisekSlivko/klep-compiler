@@ -1,0 +1,161 @@
+type :t0 = align 8 { b 24 }
+
+
+function w $FN__M0_O0__signed_ops(sb %v1_raw, sh %v2_raw, l %v3) {
+@block_0
+  %v1 =w extsb %v1_raw
+  %v2 =w extsh %v2_raw
+  %v23 =w extsb %v1
+  %v4 =w copy %v23
+  %v24 =w extsh %v2
+  %v5 =w copy %v24
+  %v6 =w copy 2
+  %v7 =w div %v4, %v6
+  %v8 =w copy %v7
+  %v9 =w copy 0
+  %v10 =w csltw %v4, %v9
+  jnz %v10, @block_1, @block_2
+@block_1
+  %v12 =w copy 0
+  %v13 =l extsw %v12
+  %v14 =w csgtl %v3, %v13
+  jmp @block_2
+@block_2
+  %v16 =w phi @block_0 %v10, @block_1 %v14
+  jnz %v16, @block_3, @block_4
+@block_3
+  %v17 =w add %v8, %v5
+  %v18 =w copy %v3
+  %v19 =w add %v17, %v18
+  %v20 =w copy %v19
+  ret %v20
+@block_4
+  %v21 =w sub %v5, %v8
+  %v22 =w copy %v21
+  ret %v22
+}
+
+
+function w $FN__M0_O0__unsigned_ops(ub %v1_raw, uh %v2_raw, l %v3) {
+@block_0
+  %v1 =w extub %v1_raw
+  %v2 =w extuh %v2_raw
+  %v25 =w extub %v1
+  %v4 =w copy %v25
+  %v26 =w extuh %v2
+  %v5 =w copy %v26
+  %v6 =w copy 2
+  %v7 =w copy %v6
+  %v8 =w udiv %v4, %v7
+  %v9 =w copy %v8
+  %v10 =w copy 10
+  %v11 =w copy %v10
+  %v12 =w cugtw %v4, %v11
+  jnz %v12, @block_1, @block_2
+@block_1
+  %v14 =w copy 100
+  %v15 =l extsw %v14
+  %v16 =w cultl %v3, %v15
+  jmp @block_2
+@block_2
+  %v18 =w phi @block_0 %v12, @block_1 %v16
+  jnz %v18, @block_3, @block_4
+@block_3
+  %v19 =w add %v9, %v5
+  %v20 =w copy %v3
+  %v21 =w add %v19, %v20
+  %v22 =w copy %v21
+  ret %v22
+@block_4
+  %v23 =w add %v5, %v9
+  %v24 =w copy %v23
+  ret %v24
+}
+
+
+export function w $main() {
+@block_0
+  %v1 =w copy -4
+  %v2 =w copy 10
+  %v3 =w copy 5
+  %v28 =w extsb %v1
+  %v29 =w extsh %v2
+  %v30 =l extsw %v3
+  %v4 =w call $FN__M0_O0__signed_ops (sb  %v28, sh  %v29, l  %v30)
+  %v5 =w copy %v4
+  %v6 =w copy 20
+  %v7 =w copy 3
+  %v8 =w copy 4
+  %v9 =l extsw %v8
+  %v31 =w extub %v6
+  %v32 =w extuh %v7
+  %v10 =w call $FN__M0_O0__unsigned_ops (ub  %v31, uh  %v32, l  %v9)
+  %v11 =w copy %v10
+  %v12 =w copy 65
+  %v13 =w copy %v12
+  %v14 =w copy 1
+  %v15 =w copy %v14
+  %v33 =w extub %v13
+  %v16 =w copy %v33
+  %v34 =w extub %v15
+  %v17 =w copy %v34
+  %v18 =s copy s_1.5
+  %v19 =s copy %v18
+  %v35 =d exts %v19
+  %v20 =d copy %v35
+  %v21 =w copy %v11
+  %v22 =w add %v5, %v21
+  %v23 =w add %v22, %v16
+  %v24 =w add %v23, %v17
+  %v25 =w dtosi %v20
+  %v26 =w add %v24, %v25
+  %v27 =w copy %v26
+  ret %v27
+}
+
+
+function :t0 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_0_len_ptr =l add %v9, 8
+  storew %v15, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v9, 12
+  storew %v15, %bi_0_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+

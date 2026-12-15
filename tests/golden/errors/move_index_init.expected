@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/move_index_init.klep:5:16: ownership error: cannot move out of an indexed element; it is not owned by this expression
+      List<Int> x = lst[0];
+                    ^^^^^^

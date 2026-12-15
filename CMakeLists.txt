@@ -35,6 +35,7 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID MATCHES "Clang")
             -Wno-error=unused-local-typedefs
             -Wno-error=unused-result
             -Wno-error=unused-function
+            -Wno-missing-braces
             -Werror=missing-field-initializers
     )
 

@@ -1,0 +1,17 @@
+// TEST: error
+
+List<Ref<Int>> bad_multiline_return(Slice<Int> s, Uint32 idx) {
+    return [
+        s[idx],
+        s[idx]
+    ];
+}
+
+Int main() {
+    List<Int> nums = [1, 2, 3];
+    bad_multiline_return(
+        nums,
+        0
+    );
+    return 0;
+}

@@ -1,0 +1,16 @@
+
+<GOLDEN_DIR>/errors/borrow_struct_field_overlap.klep:16:22: borrow error: cannot borrow value as mutable because it is already borrowed
+      MutRef<Int> mx = o.inner.x;
+                       ^^^^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_struct_field_overlap.klep:15:21: hint: previous borrow occurs here
+      Ref<Outer> ro = o;
+                      ^
+
+<GOLDEN_DIR>/errors/borrow_struct_field_overlap.klep:17:5: borrow error: cannot mutate value because it is borrowed
+      mx = 42;
+      ^^
+
+<GOLDEN_DIR>/errors/borrow_struct_field_overlap.klep:15:21: hint: borrow of value occurs here
+      Ref<Outer> ro = o;
+                      ^

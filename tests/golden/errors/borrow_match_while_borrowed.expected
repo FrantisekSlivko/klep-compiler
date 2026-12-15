@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/borrow_match_while_borrowed.klep:7:13: borrow error: cannot assign to value because it is borrowed
+              opt = new Option::None;
+              ^^^
+
+<GOLDEN_DIR>/errors/borrow_match_while_borrowed.klep:6:22: hint: borrow of value occurs here
+          Option::Some(v) => {
+                       ^

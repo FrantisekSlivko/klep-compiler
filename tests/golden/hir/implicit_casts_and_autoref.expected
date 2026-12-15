@@ -1,0 +1,185 @@
+module 0 at '<GOLDEN_DIR>/hir/implicit_casts_and_autoref.klep':
+  function 'take_i64' (FN__M0_O0__take_i64) {
+    args: [
+      Int64 x
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'x' %1 }
+        VAR_DECL $x %1 {Int64}
+        %2 = MOVE %1
+        DROP $x %1 'Int64'
+        RETURN %2
+    ]
+  }
+  function 'take_f64' (FN__M0_O0__take_f64) {
+    args: [
+      Float64 x
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'x' %1 }
+        VAR_DECL $x %1 {Float64}
+        %2 = MOVE %1
+        DROP $x %1 'Float64'
+        RETURN %2
+    ]
+  }
+  function 'take_ref' (FN__M0_O0__take_ref) {
+    args: [
+      Ref<Int32> r
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'r' %1 }
+        VAR_DECL $r %1 {Ref<Int32>}
+        %2 = MOVE %1
+        DROP $r %1 'Ref<Int32>'
+        RETURN %2
+    ]
+  }
+  function 'take_slice' (FN__M0_O0__take_slice) {
+    args: [
+      Slice<Int32> s
+    ]
+    blocks: [
+      block 0 {
+        binds: { 's' %1 }
+        VAR_DECL $s %1 {Slice<Int32>}
+        %2 = CONST_INT 0
+        %3 = INDEX_PTR %1 [ %2 ]
+        %4 = MOVE %3
+        DROP $s %1 'Slice<Int32>'
+        RETURN %4
+    ]
+  }
+  function 'mut_slice_set' (FN__M0_O0__mut_slice_set) {
+    args: [
+      MutSlice<Int32> s,
+      Int32 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 's' %1, 'val' %2 }
+        VAR_DECL $s %1 {MutSlice<Int32>}
+        VAR_DECL $val %2 {Int32}
+        %3 = CONST_INT 0
+        %4 = INDEX_PTR %1 [ %3 ]
+        %5 = ASSIGN .old=%4, .new=%2
+        DROP $val %2 'Int32'
+        DROP $s %1 'MutSlice<Int32>'
+        RETURN VOID
+    ]
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    blocks: [
+      block 0 {
+        binds: { 'a' %2, 'u' %4, 'b' %5, 'c' %6, 'd' %8, 'f' %10, 'g' %12, 'ch' %14, 'flag' %16, 'from_ch' %17, 'from_flag' %18, 'x' %20, 'mr' %21, 'rr' %22, 'rval' %24, 'bx' %27, 'unboxed' %28, 'arr' %32, 's1' %34, 'xs' %38, 's2' %41 }
+        %1 = CONST_INT 5
+        VAR_DECL $a %2 {Int8}
+        %2 = MOVE %1
+        %3 = CONST_INT 255
+        VAR_DECL $u %4 {Uint8}
+        %4 = MOVE %3
+        VAR_DECL $b %5 {Int16}
+        %5 = MOVE %4
+        VAR_DECL $c %6 {Int32}
+        %6 = MOVE %5
+        %7 = CALL <take_i64> (%6)
+        VAR_DECL $d %8 {Int64}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        %9 = CONST_FLOAT 1.500000
+        VAR_DECL $f %10 {Float32}
+        %10 = MOVE %9
+        %11 = CALL <take_f64> (%10)
+        VAR_DECL $g %12 {Float64}
+        %12 = MOVE %11
+        DROP %11 <inferred>
+        %13 = CONST_INT 65
+        VAR_DECL $ch %14 {Char}
+        %14 = MOVE %13
+        %15 = CONST_INT 1
+        VAR_DECL $flag %16 {Bool}
+        %16 = MOVE %15
+        VAR_DECL $from_ch %17 {Int32}
+        %17 = MOVE %14
+        VAR_DECL $from_flag %18 {Uint32}
+        %18 = MOVE %16
+        %19 = CONST_INT 10
+        VAR_DECL $x %20 {Int32}
+        %20 = MOVE %19
+        VAR_DECL $mr %21 {MutRef<Int32>}
+        %21 = MOVE %20
+        VAR_DECL $rr %22 {Ref<Int32>}
+        %22 = MOVE %21
+        %23 = CALL <take_ref> (%20)
+        VAR_DECL $rval %24 {Int32}
+        %24 = MOVE %23
+        DROP %23 <inferred>
+        %25 = CONST_INT 42
+        %26 = MAKE_BOX %25
+        VAR_DECL $bx %27 {Box<Int32>}
+        %27 = MOVE %26
+        DROP %26 <inferred>
+        VAR_DECL $unboxed %28 {Int32}
+        %28 = MOVE %27
+        %29 = CONST_INT 1
+        %30 = CONST_INT 2
+        %31 = MAKE_ARRAY [%29, %30]
+        VAR_DECL $arr %32 {Array<Int32, {2}>}
+        %32 = MOVE %31
+        DROP %31 <inferred>
+        %33 = CALL <take_slice> (%32)
+        VAR_DECL $s1 %34 {Int32}
+        %34 = MOVE %33
+        DROP %33 <inferred>
+        %35 = CONST_INT 3
+        %36 = CONST_INT 4
+        %37 = MAKE_ARRAY [%35, %36]
+        VAR_DECL $xs %38 {List<Int32>}
+        %38 = MOVE %37
+        DROP %37 <inferred>
+        %39 = CONST_INT 9
+        CALL <mut_slice_set> (%38, %39)
+        %40 = CALL <take_slice> (%38)
+        VAR_DECL $s2 %41 {Int32}
+        %41 = MOVE %40
+        DROP %40 <inferred>
+        %42 = CAST{Int32}(%8)
+        %43 = ADD %42, %17
+        %44 = CAST{Int32}(%18)
+        %45 = ADD %43, %44
+        %46 = ADD %45, %22
+        %47 = ADD %46, %24
+        %48 = ADD %47, %28
+        %49 = ADD %48, %34
+        %50 = ADD %49, %41
+        %51 = CAST{Int32}(%12)
+        %52 = ADD %50, %51
+        %53 = MOVE %52
+        DROP $s2 %41 'Int32'
+        DROP $xs %38 'List<Int32>'
+        DROP $s1 %34 'Int32'
+        DROP $arr %32 'Array<Int32, {2}>'
+        DROP $unboxed %28 'Int32'
+        DROP $bx %27 'Box<Int32>'
+        DROP $rval %24 'Int32'
+        DROP $rr %22 'Ref<Int32>'
+        DROP $mr %21 'MutRef<Int32>'
+        DROP $x %20 'Int32'
+        DROP $from_flag %18 'Uint32'
+        DROP $from_ch %17 'Int32'
+        DROP $flag %16 'Bool'
+        DROP $ch %14 'Char'
+        DROP $g %12 'Float64'
+        DROP $f %10 'Float32'
+        DROP $d %8 'Int64'
+        DROP $c %6 'Int32'
+        DROP $b %5 'Int16'
+        DROP $u %4 'Uint8'
+        DROP $a %2 'Int8'
+        RETURN %53
+    ]
+  }

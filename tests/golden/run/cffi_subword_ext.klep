@@ -1,0 +1,89 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern int abs(int x) into Bool c_ret_bool(Int32 x);
+extern int abs(int x) into Int8 c_ret_i8(Int32 x);
+extern int abs(int x) into Uint8 c_ret_u8(Int32 x);
+extern int abs(int x) into Int16 c_ret_i16(Int32 x);
+extern int abs(int x) into Uint16 c_ret_u16(Int32 x);
+extern int abs(int x) into Char c_ret_char(Int32 x);
+
+Bool check_bool_param(Bool b) {
+    return b;
+}
+
+Int32 check_i8_param(Int8 v) {
+    return cast<Int32>(v);
+}
+
+Uint32 check_u8_param(Uint8 v) {
+    return cast<Uint32>(v);
+}
+
+Int32 check_i16_param(Int16 v) {
+    return cast<Int32>(v);
+}
+
+Uint32 check_u16_param(Uint16 v) {
+    return cast<Uint32>(v);
+}
+
+Int main() {
+    // 0x12345600 = 305419776: low 8 bits are 0x00, upper 24 bits are non-zero
+    if c_ret_bool(305419776) {
+        print!("FAIL: c_ret_bool(0x12345600) was true\n");
+        return 1;
+    }
+    if check_bool_param(c_ret_bool(305419776)) {
+        print!("FAIL: check_bool_param(0x12345600) was true\n");
+        return 2;
+    }
+
+    // 0x12345601 = 305419777: low 8 bits are 0x01
+    if !c_ret_bool(305419777) {
+        print!("FAIL: c_ret_bool(0x12345601) was false\n");
+        return 3;
+    }
+    if !check_bool_param(c_ret_bool(305419777)) {
+        print!("FAIL: check_bool_param(0x12345601) was false\n");
+        return 4;
+    }
+
+    // 0x123456FF = 305420031: low 8 bits are 0xFF (-1 as Int8, 255 as Uint8)
+    Int8 i8 = c_ret_i8(305420031);
+    if cast<Int32>(i8) != -1 || check_i8_param(i8) != -1 {
+        print!("FAIL: i8 = ", i8, "\n");
+        return 5;
+    }
+
+    // 0x123456AB = 305419947: low 8 bits are 0xAB (171 as Uint8)
+    Uint8 u8 = c_ret_u8(305419947);
+    if cast<Uint32>(u8) != 171 || check_u8_param(u8) != 171 {
+        print!("FAIL: u8 = ", u8, "\n");
+        return 6;
+    }
+
+    // 0x12348000 = 305430528: low 16 bits are 0x8000 (-32768 as Int16)
+    Int16 i16 = c_ret_i16(305430528);
+    if cast<Int32>(i16) != -32768 || check_i16_param(i16) != -32768 {
+        print!("FAIL: i16 = ", i16, "\n");
+        return 7;
+    }
+
+    // 0x12340000 = 305397760: low 16 bits are 0x0000 (0 as Uint16)
+    Uint16 u16 = c_ret_u16(305397760);
+    if cast<Uint32>(u16) != 0 || check_u16_param(u16) != 0 {
+        print!("FAIL: u16 = ", u16, "\n");
+        return 8;
+    }
+
+    // 0x12345641 = 305419841: low 8 bits are 0x41 ('A')
+    Char ch = c_ret_char(305419841);
+    if cast<Int32>(ch) != 65 {
+        print!("FAIL: ch = ", ch, "\n");
+        return 9;
+    }
+
+    print!("PASS\n");
+    return 0;
+}

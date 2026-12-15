@@ -85,10 +85,18 @@ FILE* open_pipe(const char* command) {
     const char* cm = wrap_for_shell(command);
     if (cm == NULL) {
         const int saved_errno = errno;
-        if (saved_errno != 0) {
-            fprintf(stderr, "Backend popen failed for '%s': %s\n", command, strerror(saved_errno));
+        if (command != NULL) {
+            if (saved_errno != 0) {
+                fprintf(stderr, "Backend popen failed for '%s': %s\n", command, strerror(saved_errno));
+            } else {
+                fprintf(stderr, "Backend popen failed for '%s'\n", command);
+            }
         } else {
-            fprintf(stderr, "Backend popen failed for '%s'\n", command);
+            if (saved_errno != 0) {
+                fprintf(stderr, "Backend popen failed: %s\n", strerror(saved_errno));
+            } else {
+                fprintf(stderr, "Backend popen failed\n");
+            }
         }
         errno = saved_errno;
         return NULL;

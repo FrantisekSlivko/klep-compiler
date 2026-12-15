@@ -466,11 +466,6 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         }
     }
 
-    if (!raii_borrow_check_module(&mir_funcs, &nct, &type_needing_destructor, identifier_map)) {
-        free(canonical_cwd_cstr);
-        exit(1);
-    }
-
 
     if (compiler_args->emit_mir) {
         printf("MIR EMISSION START\n");
@@ -532,6 +527,11 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         printf("MIR EMISSION END\n");
     }
 
+
+    if (!raii_borrow_check_module(&mir_funcs, &nct, &type_needing_destructor, identifier_map)) {
+        free(canonical_cwd_cstr);
+        exit(1);
+    }
 
 
 

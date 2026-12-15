@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/raii_box_move_after_inner_move.klep:9:5: ownership error: use of moved value 'b'
+      consume_box(b);
+      ^^^^^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/raii_box_move_after_inner_move.klep:7:20: hint: variable declared here
+      Box<List<Int>> b = box([1, 2, 3]);
+                     ^

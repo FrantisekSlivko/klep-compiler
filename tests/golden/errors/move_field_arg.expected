@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/move_field_arg.klep:13:2: ownership error: cannot move out of a field; partial moves are not supported
+      take(h.items);
+      ^^^^^^^^^^^^^

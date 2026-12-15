@@ -1,0 +1,9 @@
+Void take(List<Int> l) {
+	print!(l.len, "\n");
+}
+
+Int main() {
+	List<List<List<Int>>> lst = [[[1,2]]];
+	take(lst[0][0]);
+	return 0;
+}

@@ -1,0 +1,4 @@
+
+<GOLDEN_DIR>/errors/move_index_loop.klep:23:3: ownership error: cannot move out of an indexed element; it is not owned by this expression
+          consume(lst[i]);
+          ^^^^^^^^^^^^^^^

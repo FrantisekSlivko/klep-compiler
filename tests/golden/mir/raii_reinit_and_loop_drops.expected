@@ -1,0 +1,161 @@
+module 0 at '<GOLDEN_DIR>/mir/raii_reinit_and_loop_drops.klep':
+  function 'consume' (FN__M0_O0__consume) {
+    args: [
+      List<Int32> %1
+    ]
+    temporals: [
+      %1: List<Int32> (addr=1, size=16, align=8)
+    ]
+      block 0 {
+        DROP %1
+        RETURN VOID
+      }
+  }
+  function 'reinit_and_overwrite' (FN__M0_O0__reinit_and_overwrite) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: List<Int32> (addr=0, size=16, align=8)
+      %4: List<Int32> (addr=1, size=16, align=8)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: Int32 (addr=0, size=4, align=4)
+      %7: List<Int32> (addr=0, size=16, align=8)
+      %8: List<Int32> (addr=0, size=16, align=8)
+      %9: Int32 (addr=0, size=4, align=4)
+      %10: Int32 (addr=0, size=4, align=4)
+      %11: List<Int32> (addr=0, size=16, align=8)
+      %12: List<Int32> (addr=0, size=16, align=8)
+      %13: Ref<Uint32> (addr=0, size=8, align=8)
+      %14: Uint32 (addr=1, size=4, align=4)
+      %15: Int32 (addr=0, size=4, align=4)
+      %16: Int32 (addr=0, size=4, align=4)
+      %17: Uint32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %1 = CONST_INT 1
+        %2 = CONST_INT 2
+        %3 = MAKE_ARRAY [%1, %2] (HEAP)
+        %4 = ALLOC_STACK
+        STORE_INIT INTO %4 VALUE %3 (STACK) (MOVE)
+        DROP %3
+        CALL <consume> (%4)
+        %5 = CONST_INT 3
+        %6 = CONST_INT 4
+        %7 = MAKE_ARRAY [%5, %6] (HEAP)
+        DROP %4 (slot_contents)
+        STORE_ASSIGN INTO %4 VALUE %7 (STACK) (MOVE)
+        DROP %7
+        %9 = CONST_INT 5
+        %10 = CONST_INT 6
+        %11 = MAKE_ARRAY [%9, %10] (HEAP)
+        DROP %4 (slot_contents)
+        STORE_ASSIGN INTO %4 VALUE %11 (STACK) (MOVE)
+        DROP %11
+        %13 = CALC_PTR[FIELD#0] %4 + 8
+        %17 = READ_PTR_COPY %13 (offset=0, size=4)
+        %14 = COPY %17
+        %15 = CAST(%14) EXPLICIT
+        %16 = COPY %15
+        DROP %14
+        DROP %4
+        RETURN %16
+      }
+  }
+  function 'loop_with_early_return' (FN__M0_O0__loop_with_early_return) {
+    args: [
+      Int32 %1
+    ]
+    temporals: [
+      %1: Int32 (addr=1, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=1, size=4, align=4)
+      %4: Void (addr=0, size=0, align=0)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: Bool (addr=0, size=1, align=1)
+      %7: Int32 (addr=0, size=4, align=4)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: List<Int32> (addr=0, size=16, align=8)
+      %10: List<Int32> (addr=1, size=16, align=8)
+      %11: Int32 (addr=0, size=4, align=4)
+      %12: Bool (addr=0, size=1, align=1)
+      %13: Ref<Uint32> (addr=0, size=8, align=8)
+      %14: Uint32 (addr=1, size=4, align=4)
+      %15: Int32 (addr=0, size=4, align=4)
+      %16: Int32 (addr=0, size=4, align=4)
+      %17: Int32 (addr=0, size=4, align=4)
+      %18: Int32 (addr=0, size=4, align=4)
+      %19: Int32 (addr=0, size=4, align=4)
+      %20: Int32 (addr=0, size=4, align=4)
+      %21: Int32 (addr=0, size=4, align=4)
+      %22: Uint32 (addr=1, size=4, align=4)
+    ]
+      block 0 (preds=[], succs=[1]) {
+        %2 = CONST_INT 0
+        %3 = COPY %2
+        JUMP BLOCK<1>
+      }
+      block 1 (preds=[0, 4], succs=[2, 5]) {
+        %5 = PHI { %3 BLOCK<0>, %20 BLOCK<4>}
+        %6 = CMP_LESS %5, %1
+        BR %6, (TRUE)->BLOCK<2>, (FALSE)->BLOCK<5>
+      }
+      block 2 (preds=[1], succs=[3, 4]) {
+        %7 = CONST_INT 1
+        %8 = ADD %5, %7
+        %9 = MAKE_ARRAY [%5, %8] (HEAP)
+        %10 = ALLOC_STACK
+        STORE_INIT INTO %10 VALUE %9 (STACK) (MOVE)
+        DROP %9
+        %11 = CONST_INT 2
+        %12 = CMP_EQ %5, %11
+        BR %12, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      }
+      block 3 (preds=[2], succs=[]) {
+        %13 = CALC_PTR[FIELD#0] %10 + 8
+        %22 = READ_PTR_COPY %13 (offset=0, size=4)
+        %14 = COPY %22
+        %15 = CAST(%14) EXPLICIT
+        %16 = ADD %15, %5
+        %17 = COPY %16
+        DROP %14
+        DROP %10
+        DROP %5
+        DROP %1
+        RETURN %17
+      }
+      block 4 (preds=[2], succs=[1]) {
+        %18 = CONST_INT 1
+        %19 = ADD %5, %18
+        %20 = COPY %19
+        DROP %5
+        DROP %10
+        JUMP BLOCK<1>
+      }
+      block 5 (preds=[1], succs=[]) {
+        %21 = COPY %5
+        DROP %5
+        DROP %1
+        RETURN %21
+      }
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int32 (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        %1 = CALL <reinit_and_overwrite> ()
+        %2 = CONST_INT 5
+        %3 = CALL <loop_with_early_return> (%2)
+        %4 = ADD %1, %3
+        %5 = COPY %4
+        DROP %3
+        DROP %1
+        RETURN %5
+      }
+  }

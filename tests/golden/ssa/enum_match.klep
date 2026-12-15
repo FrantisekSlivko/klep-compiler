@@ -1,0 +1,37 @@
+// TEST: ssa
+
+enum Color {
+    Red,
+    Any(Uint8, Uint8, Uint8)
+}
+
+Int32 eval_color(Ref<Color> c) {
+    Int32 res = 0;
+    match c {
+        Color::Red => {
+            res = 1;
+        }
+        Color::Any(r, g, b) => {
+            Uint8 r0 = r;
+            Uint8 g0 = g;
+            Uint8 b0 = b;
+            Int32 ri = r0;
+            Int32 gi = g0;
+            Int32 bi = b0;
+            res = ri + gi + bi;
+        }
+    }
+    return res;
+}
+
+Int main() {
+    Color c = new Color::Any(10, 20, 30);
+    match mut c {
+        Color::Red => {}
+        Color::Any(r, g, b) => {
+            r += 5;
+        }
+    }
+    Color red = new Color::Red;
+    return eval_color(c) + eval_color(red);
+}

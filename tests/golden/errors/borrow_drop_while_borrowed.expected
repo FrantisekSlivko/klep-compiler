@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/borrow_drop_while_borrowed.klep:13:5: borrow error: cannot drop value because it is borrowed
+      }
+      ^
+
+<GOLDEN_DIR>/errors/borrow_drop_while_borrowed.klep:12:17: hint: borrow of value occurs here
+          h = new Holder { r = nums[0] };
+                  ^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,18 @@
+// TEST: ssa
+
+struct Empty {}
+
+Empty bounce(Empty e) {
+    return e;
+}
+
+Int32 use_box(Int32 v) {
+    Box<Int32> bx = box(v);
+    Int32 x = bx;
+    return x + 1;
+}
+
+Int main() {
+    Empty e = bounce(new Empty {});
+    return use_box(41);
+}

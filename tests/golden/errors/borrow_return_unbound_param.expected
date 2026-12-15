@@ -1,0 +1,12 @@
+
+<GOLDEN_DIR>/errors/borrow_return_unbound_param.klep:9:18: warn: 'bad_slice_elem' function's return value discarded
+      Ref<Int> r = bad_slice_elem(nums, 0);
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_return_unbound_param.klep:4:12: borrow error: cannot return reference that outlives borrowed value
+      return s[idx];
+             ^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_return_unbound_param.klep:3:36: hint: consider marking this parameter as `bound`
+  Ref<Int> bad_slice_elem(Slice<Int> s, Uint32 idx) {
+                                     ^

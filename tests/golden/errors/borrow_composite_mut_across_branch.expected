@@ -1,0 +1,16 @@
+
+<GOLDEN_DIR>/errors/borrow_composite_mut_across_branch.klep:12:17: borrow error: cannot borrow value as mutable because it is already borrowed
+          h = new MutHolder { m = y };
+                  ^^^^^^^^^^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_composite_mut_across_branch.klep:10:23: hint: previous borrow occurs here
+      MutHolder h = new MutHolder { m = x };
+                        ^^^^^^^^^^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_composite_mut_across_branch.klep:14:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
+      Ref<Int> r = x;
+                   ^
+
+<GOLDEN_DIR>/errors/borrow_composite_mut_across_branch.klep:10:23: hint: previous borrow occurs here
+      MutHolder h = new MutHolder { m = x };
+                        ^^^^^^^^^^^^^^^^^^^

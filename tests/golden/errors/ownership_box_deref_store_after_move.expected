@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/ownership_box_deref_store_after_move.klep:10:19: ownership error: use of moved value 'b'
+      List<Int> x = b;
+                    ^
+
+<GOLDEN_DIR>/errors/ownership_box_deref_store_after_move.klep:8:20: hint: variable declared here
+      Box<List<Int>> b = box([1, 2, 3]);
+                     ^

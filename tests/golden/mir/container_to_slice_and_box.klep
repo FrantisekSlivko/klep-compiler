@@ -1,0 +1,25 @@
+// TEST: mir
+
+Int32 sum_slice(Slice<Int32> s) {
+    return s[0] + s[1];
+}
+
+Void inc_first(MutSlice<Int32> s) {
+    s[0] += 10;
+}
+
+Int main() {
+    Array<Int32, 3> arr = [1, 2, 3];
+    Int32 a = sum_slice(arr);
+
+    List<Int32> xs = [4, 5];
+    inc_first(xs);
+    Int32 b = sum_slice(xs);
+
+    Box<Int32> bx = box(20);
+    Int32 c = bx;
+    bx = box(30);
+    Int32 d = bx;
+
+    return a + b + c + d;
+}

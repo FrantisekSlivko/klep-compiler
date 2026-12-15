@@ -86,6 +86,186 @@ Borrowing follows exclusive mutable borrowing rules (shared read-only access or 
 - **Shared (`Ref`, `Slice`)**: A value may be referenced by multiple `Ref` or `Slice` values simultaneously, provided no `MutRef` or `MutSlice` is currently referencing it.
 - **Exclusive (`MutRef`, `MutSlice`)**: A value may be referenced by at most one `MutRef` or `MutSlice` at a time, and cannot be simultaneously referenced by any `Ref` or `Slice`.
 
+## ownership, moves and drops
+
+Ownership is verified per function on the MIR by a forward dataflow analysis (`raii_borrow_check.c`). Violations are reported as *ownership errors*.
+
+### ownership states
+
+Every value (variable or temporary) is in one of four states at each program point:
+
+| State         | Meaning                                                          |
+|---------------|------------------------------------------------------------------|
+| `uninit`      | declared, not yet initialized                                    |
+| `init`        | holds a valid value                                              |
+| `moved`       | value was moved out                                              |
+| `maybe-moved` | moved on some control-flow paths only (e.g. inside one `if` arm) |
+
+- Function arguments start as `init`, all other values as `uninit`.
+- At control-flow joins (and `phi` nodes), only reachable predecessor blocks contribute; equal states stay unchanged, and any two different states join to `maybe-moved`.
+- Assigning a new value to a variable (`x = ...`) makes it `init` again, including after it was moved.
+- For `Box<T>`, the checker tracks two separate ownership states: the **outer** `Box` shell and the **inner** heap value. Both start in the same initial state.
+
+### what is moved
+
+Only owning values are moved. Copy types (e.g. primitives) are never moved, and `MutRef<T>` / `MutSlice<T>` are non-owning borrows and are never treated as moved values.
+
+A value is moved when it is:
+- assigned or used as an initializer of another variable (`B b = a;`),
+- stored into a field, list or array element, or variable via assignment,
+- passed by value as a function argument (including fold calls and UFCS receivers passed by value),
+- used as a field in a struct construction, an element in an array literal, or a payload argument in an enum construction,
+- returned from a function.
+
+The source of a move becomes `moved`.
+
+Moving out of a `Box<T>` (dereferencing to move its inner value) is allowed: it sets only the `Box`'s **inner** state to `moved` while leaving its **outer** shell `init`. However, moving or loading the `Box<T>` itself requires both its outer and inner states to be `init`. Storing a new non-`Box` value into a `Box<T>` sets its inner state back to `init`.
+
+### use of moved values
+
+Using a value whose state is not `init` is an ownership error. This includes `moved`, `maybe-moved`, and `uninit`:
+- `use of moved value 'x'` (a move out of `x`)
+- `use of moved or uninitialized value 'x'` (a load from `x`)
+
+The diagnostic carries a hint pointing to the variable declaration.
+
+```text
+List<Int> a = [1, 2, 3];
+List<Int> b = a;     // a is moved
+List<Int> c = a;     // error: use of moved value 'a'
+a = [4];             // a is initialized again; valid
+```
+
+```text
+List<Int> a = [1, 2, 3];
+if cond {
+    consume(a);      // moves a
+}
+// a is maybe-moved here: any use is an error
+```
+
+### moving out of non-owned places
+
+Moving an owning value out of a place that is not itself an owned local (or `Box<T>`) is rejected:
+- from an indexed element (`list[i]`, `array[i]`, ...): `cannot move out of an indexed element; it is not owned by this expression`
+- from a struct field: `cannot move out of a field; partial moves are not supported`
+- from any other reference (`Ref<T>`, `MutRef<T>`, ...): `cannot move out of a reference`
+
+Partial moves out of structs are not supported; move the whole struct instead.
+
+### moving or dropping a borrowed value
+
+Moving a value while a borrow of it is still live (see [borrow checking](#borrow-checking)) is a borrow error: `cannot move out of value because it is borrowed`. This applies to moves into variables, stores, function arguments, struct/array/enum construction, and moving dereferences.
+
+Dropping an owned value while a borrow of it is still live is likewise a borrow error: `cannot drop value because it is borrowed`. Both diagnostics carry a hint `borrow of value occurs here`.
+
+### drops (RAII)
+
+Owning types that need a destructor (e.g. `List<T>`, `Box<T>`, and `struct`/`enum`/`Array` containing them) are dropped at scope exit. The checker decides per drop point:
+
+- value is `init` → the destructor call is kept,
+- value is `moved` or `uninit` → the drop is removed,
+- value is `maybe-moved` → the destructor call is kept behind a **drop flag**: a hidden `Bool` stack slot that is set to true when the value is initialized or assigned and set to false when it is moved out (arguments start with the flag set to true, other variables with false). The destructor runs only if the flag is true.
+
+Drops of copy types and of types that need no destructor are always removed.
+
+For `Box<T>`, the checker uses both the outer and inner states to reduce the drop:
+- outer is `moved` or `uninit` → the drop is removed,
+- outer is `init` and inner is `init` → the full `Box` destructor is kept,
+- outer is `init` and inner is `moved` → reduced to a shell-only drop (frees the heap allocation without running the inner destructor),
+- outer is `maybe-moved` and inner is `moved` → reduced to a shell-only drop guarded by the outer drop flag,
+- outer is `init` and inner is `maybe-moved` → reduced to an unconditional shell-only drop, plus (if the inner type needs a destructor) a deref-contents drop guarded by a separate inner drop flag,
+- outer is `maybe-moved` and inner is `maybe-moved` → reduced to a shell-only drop guarded by the outer drop flag, plus (if the inner type needs a destructor) a deref-contents drop guarded by a separate inner drop flag.
+
+Deref-contents drops (e.g. overwriting through a `MutRef<T>` or `Box<T>`) are kept whenever the contained type is non-copy and needs a destructor.
+
+
+## borrow checking
+
+Borrows are verified per function on the MIR. Violations are reported as *borrow errors*. The analysis is flow-sensitive with non-lexical lifetimes (NLL).
+
+### what creates a borrow
+
+A borrow is created by taking a reference to a value (explicitly or via auto-ref), by borrow-converting casts (`MutRef<T>` -> `Ref<T>`, `List<T>`/`Array<T, N>` -> `Slice<T>`/`MutSlice<T>`, ...), by projections (field, index, enum payload, deref) that produce a materialized reference, and by calls returning a `Ref`/`MutRef`/`Slice`/`MutSlice` (or a type containing one). When a mutable borrow is cast to a shared borrow (`Ref<T>`/`Slice<T>`), the resulting loan is tracked as shared.
+
+Borrows propagate through variables, copies, loads, `struct`/`enum`/array construction, and merges of control flow: a value containing a reference borrows everything that reference borrows. Provenance is computed to a fixed point over the function's blocks.
+
+### places and overlap
+
+A borrow refers to a *place*: a variable plus a path of projections (field, index, enum payload, deref). Two places conflict when they have the same base variable and their common projection prefix matches. In particular:
+- different fields of the same struct (and different enum payloads) do not overlap,
+- all index projections of the same kind are treated as overlapping (`xs[0]` and `xs[1]` are the same place for borrow checking),
+- a borrow of a whole value overlaps with a borrow of any part of it.
+
+### non-lexical lifetimes
+
+A borrow lasts from its creation until the last use of the reference (or of any value derived from it). Dropping a reference does not count as a use, and an unused `phi` result does not keep incoming borrows live. A borrow whose reference is never used afterwards conflicts with nothing.
+
+```text
+List<Int> xs = [1, 2];
+Ref<List<Int>> r = xs;
+print(r.len);
+xs.push(3);          // valid: r is not used afterwards
+```
+
+```text
+List<Int> xs = [1, 2];
+Ref<List<Int>> r = xs;
+xs.push(3);          // error: cannot borrow value as mutable because it is already borrowed
+print(r.len);
+```
+
+### conflicts
+
+Between two overlapping borrows that are live at the same time:
+- `cannot borrow value as mutable because it is already borrowed` — a new `MutRef`/`MutSlice` while any borrow is live,
+- `cannot borrow value as immutable because it is also borrowed as mutable` — a new `Ref`/`Slice` while a `MutRef`/`MutSlice` is live.
+
+Both messages include a hint `previous borrow occurs here`. This is the same rule as in [reference exclusivity](#reference-exclusivity).
+
+A reference obtained from a projection (e.g. `a.b[i]`) counts as mutable only if it is actually used mutably, i.e. stored, moved, passed or returned as `MutRef`/`MutSlice`; a projection used only to read a value or as the left side of an assignment does not by itself create a mutable borrow.
+
+### reborrows
+
+Borrowing through an existing reference (a reborrow or sub-borrow of `r`) does not conflict with the borrow `r` itself or with its own ancestors, as long as `r` is live.
+
+### assignment while borrowed
+
+While a borrow of a variable is live:
+- assigning to the variable itself is an error: `cannot assign to value because it is borrowed`,
+- assigning through a projection or reference (`x.f = ...`, `list[i] = ...`) is an error if it overlaps another live borrow: `cannot mutate value because it is borrowed`. This is checked at the point of the write, so borrows that end before the write do not conflict.
+
+Both errors include the hint `borrow of value occurs here`.
+
+### returning references
+
+If the function's return type is or contains a `Ref`, `MutRef`, `Slice`, or `MutSlice`, every value the returned reference may borrow from must be a `bound` parameter. Returning a reference to a local variable, to a parameter that is not `bound`, or with an external borrow from a call without `bound` arguments, is an error: `cannot return reference that outlives borrowed value`, with the hint:
+- `consider marking this parameter as `bound`` for a non-`bound` parameter,
+- `borrowed value does not live long enough` for a local or external borrow.
+
+At a call site, a reference returned by a function borrows from the places passed in its `bound` arguments (reborrowing/sub-borrowing from those `bound` arguments without conflicting with them) and stays live for as long as the result is used.
+
+```text
+Ref<Int> first(bound Slice<Int> list) {
+    return list[0];       // valid: borrows from bound parameter
+}
+ 
+Ref<Int> bad(Slice<Int> list) {
+    return list[0];       // error: cannot return reference that outlives borrowed value
+}
+ 
+Ref<Int> local() {
+    Int x = 1;
+    return x;             // error: cannot return reference that outlives borrowed value
+}
+```
+
+### limitations of the current implementation
+
+- Index projections are not distinguished by index value (see above).
+- Calls returning a reference without any `bound` argument are marked as borrowing from an external source and are not tracked against local variables (though returning such a reference from a function is rejected).
+
+
 
 ## auto-ref and auto-deref
 > applies in any expr

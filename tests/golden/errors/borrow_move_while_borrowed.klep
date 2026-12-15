@@ -1,0 +1,11 @@
+// TEST: error
+
+Void consume(List<Int> xs) {
+}
+
+Int main() {
+    List<Int> nums = [10, 20, 30];
+    Ref<Int> r = nums[0];
+    consume(nums);
+    return r;
+}

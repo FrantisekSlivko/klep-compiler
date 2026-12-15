@@ -1,0 +1,196 @@
+type :t0 = align 8 { b 24 }
+
+
+function ub $FN__M0_O0__pass_subword(ub %v1_raw, sb %v2_raw, ub %v3_raw, sh %v4_raw, uh %v5_raw, ub %v6_raw) {
+@block_0
+  %v1 =w extub %v1_raw
+  %v2 =w extsb %v2_raw
+  %v3 =w extub %v3_raw
+  %v4 =w extsh %v4_raw
+  %v5 =w extuh %v5_raw
+  %v6 =w extub %v6_raw
+  jnz %v1, @block_1, @block_2
+@block_1
+  %v8 =w copy 0
+  %v37 =w extsb %v8
+  %v9 =w csltw %v2, %v37
+  jmp @block_2
+@block_2
+  %v11 =w phi @block_0 %v1, @block_1 %v9
+  jnz %v11, @block_3, @block_4
+@block_3
+  %v13 =w copy 0
+  %v38 =w extub %v13
+  %v14 =w cugtw %v3, %v38
+  jmp @block_4
+@block_4
+  %v16 =w phi @block_2 %v11, @block_3 %v14
+  jnz %v16, @block_5, @block_6
+@block_5
+  %v18 =w copy 0
+  %v39 =w extsh %v18
+  %v19 =w csltw %v4, %v39
+  jmp @block_6
+@block_6
+  %v21 =w phi @block_4 %v16, @block_5 %v19
+  jnz %v21, @block_7, @block_8
+@block_7
+  %v23 =w copy 0
+  %v40 =w extuh %v23
+  %v24 =w ceqw %v5, %v40
+  jmp @block_8
+@block_8
+  %v26 =w phi @block_6 %v21, @block_7 %v24
+  jnz %v26, @block_9, @block_10
+@block_9
+  %v28 =w extub %v6
+  %v29 =w copy 65
+  %v30 =w ceqw %v28, %v29
+  jmp @block_10
+@block_10
+  %v32 =w phi @block_8 %v26, @block_9 %v30
+  jnz %v32, @block_11, @block_12
+@block_11
+  %v33 =w copy 1
+  %v34 =w copy %v33
+  ret %v34
+@block_12
+  %v35 =w copy 0
+  %v36 =w copy %v35
+  ret %v36
+}
+
+
+export function w $main() {
+@block_0
+  %v1 =w copy 0
+  %v2_raw =ub call $FN__M0_O0__c_ret_bool (w  %v1)
+  %v2 =w extub %v2_raw
+  %v3 =w copy %v2
+  %v4 =w copy 0
+  %v5_raw =sb call $FN__M0_O0__c_ret_i8 (w  %v4)
+  %v5 =w extsb %v5_raw
+  %v6 =w copy %v5
+  %v7 =w copy 0
+  %v8_raw =ub call $FN__M0_O0__c_ret_u8 (w  %v7)
+  %v8 =w extub %v8_raw
+  %v9 =w copy %v8
+  %v10 =w copy 0
+  %v11_raw =sh call $FN__M0_O0__c_ret_i16 (w  %v10)
+  %v11 =w extsh %v11_raw
+  %v12 =w copy %v11
+  %v13 =w copy 0
+  %v14_raw =uh call $FN__M0_O0__c_ret_u16 (w  %v13)
+  %v14 =w extuh %v14_raw
+  %v15 =w copy %v14
+  %v16 =w copy 0
+  %v17_raw =ub call $FN__M0_O0__c_ret_char (w  %v16)
+  %v17 =w extub %v17_raw
+  %v18 =w copy %v17
+  %v19_raw =ub call $FN__M0_O0__pass_subword (ub  %v3, sb  %v6, ub  %v9, sh  %v12, uh  %v15, ub  %v18)
+  %v19 =w extub %v19_raw
+  jnz %v19, @block_1, @block_2
+@block_1
+  %v20 =w copy 1
+  %v21 =w copy %v20
+  ret %v21
+@block_2
+  %v22 =w copy 0
+  %v23 =w copy %v22
+  ret %v23
+}
+
+
+function :t0 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_0_len_ptr =l add %v9, 8
+  storew %v15, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v9, 12
+  storew %v15, %bi_0_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function ub $FN__M0_O0__c_ret_bool(w %v1) {
+@block_0
+  %v2_raw =ub call $abs (w  %v1)
+  %v2 =w extub %v2_raw
+  ret %v2
+}
+
+
+function sb $FN__M0_O0__c_ret_i8(w %v1) {
+@block_0
+  %v2_raw =sb call $abs (w  %v1)
+  %v2 =w extsb %v2_raw
+  ret %v2
+}
+
+
+function ub $FN__M0_O0__c_ret_u8(w %v1) {
+@block_0
+  %v2_raw =ub call $abs (w  %v1)
+  %v2 =w extub %v2_raw
+  ret %v2
+}
+
+
+function sh $FN__M0_O0__c_ret_i16(w %v1) {
+@block_0
+  %v2_raw =sh call $abs (w  %v1)
+  %v2 =w extsh %v2_raw
+  ret %v2
+}
+
+
+function uh $FN__M0_O0__c_ret_u16(w %v1) {
+@block_0
+  %v2_raw =uh call $abs (w  %v1)
+  %v2 =w extuh %v2_raw
+  ret %v2
+}
+
+
+function ub $FN__M0_O0__c_ret_char(w %v1) {
+@block_0
+  %v2_raw =ub call $abs (w  %v1)
+  %v2 =w extub %v2_raw
+  ret %v2
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+

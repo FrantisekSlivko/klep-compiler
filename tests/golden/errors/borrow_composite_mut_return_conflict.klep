@@ -1,0 +1,19 @@
+// TEST: error
+
+struct MutWrap {
+    MutRef<Int> m;
+}
+
+MutWrap make_mut(bound MutRef<Int> x) {
+    return new MutWrap { m = x };
+}
+
+Int main() {
+    Int x = 1;
+    MutWrap w = make_mut(x);
+    Ref<Int> r = x;
+    MutRef<Int> m2 = w.m;
+    m2 += 1;
+    print!(r, "\n");
+    return 0;
+}

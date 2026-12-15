@@ -1,0 +1,13 @@
+// TEST: error
+
+Int main() {
+    Option<Int> opt = new Option::Some(10);
+    match opt {
+        Option::Some(v) => {
+            opt = new Option::None;
+            print(v);
+        }
+        Option::None => {}
+    }
+    return 0;
+}

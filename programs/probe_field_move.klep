@@ -1,0 +1,13 @@
+struct Holder {
+	List<Int> items;
+}
+
+Void take(List<Int> l) {
+	print!(l.len, "\n");
+}
+
+Int main() {
+	Holder h = new Holder { items = [1, 2] };
+	take(h.items);
+	return 0;
+}

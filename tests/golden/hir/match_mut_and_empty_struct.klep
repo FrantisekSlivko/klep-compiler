@@ -1,0 +1,39 @@
+// TEST: hir
+
+struct Empty {}
+
+enum Bag {
+    One(Int32),
+    Empty
+}
+
+Empty pass_empty(Empty e) {
+    return e;
+}
+
+Int main() {
+    Empty e = pass_empty(new Empty {});
+
+    Bag b = new Bag::One(5);
+    Int32 out = 0;
+    match mut b {
+        Bag::One(v) => {
+            out = v;
+            v += 10;
+            v *= 2;
+            v -= 4;
+            v /= 2;
+        }
+        Bag::Empty => {}
+    }
+
+    match b {
+        Bag::One(rv) => {
+            out = rv;
+        }
+        Bag::Empty => {
+            out = -1;
+        }
+    }
+    return out;
+}

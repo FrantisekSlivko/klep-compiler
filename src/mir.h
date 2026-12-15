@@ -116,6 +116,7 @@ typedef enum {
     MIR_DROP_VALUE = 0,          // Drop owned value in temporal/slot at scope exit or discard
     MIR_DROP_SLOT_CONTENTS,      // Drop old value inside promoted stack slot before STORE_ASSIGN
     MIR_DROP_DEREF_CONTENTS,     // Drop old value behind MutRef<T> before STORE_ASSIGN
+    MIR_DROP_BOX_SHELL,          // Free outer Box<T> allocation only, without dropping inner T
 } MIR_drop_kind;
 
 typedef struct {

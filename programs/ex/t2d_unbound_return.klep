@@ -1,0 +1,11 @@
+extern char* strchr(char* s, int c)
+  into Ref<Char> c_strchr(Ref<Char> s, Int32 c);
+
+Ref<Char> dangling() {
+    Char z = 0;
+    return c_strchr(z, 0);
+}
+
+Int32 main() {
+    return 0;
+}

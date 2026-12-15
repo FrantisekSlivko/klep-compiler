@@ -1,0 +1,35 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Inner {
+    Int a;
+    Int b;
+}
+
+struct Outer {
+    Inner left;
+    Inner right;
+    Int tag;
+}
+
+Int main() {
+    Outer o = new Outer {
+        left = new Inner { a = 1, b = 2 },
+        right = new Inner { a = 10, b = 20 },
+        tag = 100
+    };
+
+    MutRef<Int> la = o.left.a;
+    MutRef<Int> lb = o.left.b;
+    MutRef<Int> ra = o.right.a;
+    Ref<Int> rb = o.right.b;
+    MutRef<Int> t = o.tag;
+
+    la += 5;
+    lb += 10;
+    ra += rb;
+    t += la + lb + ra;
+
+    print!(o.left.a, " ", o.left.b, " ", o.right.a, " ", o.right.b, " ", o.tag, "\n");
+    return 0;
+}

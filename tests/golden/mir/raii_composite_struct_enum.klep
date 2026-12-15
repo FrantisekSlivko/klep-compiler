@@ -1,0 +1,31 @@
+// TEST: mir
+
+struct Holder {
+    List<Int32> items;
+    Box<Int32> tag;
+}
+
+enum Payload {
+    Full(List<Int32>),
+    Empty
+}
+
+Void take_holder(Holder h) {
+}
+
+Int32 use_composites(Int32 flag) {
+    Holder h = new Holder { items = [1, 2], tag = box(7) };
+    Payload p = new Payload::Full([3, 4]);
+    Array<List<Int32>, 2> arr = [[5], [6, 7]];
+
+    if flag != 0 {
+        take_holder(h);
+    }
+
+    Uint32 len0 = arr[0].len;
+    return cast<Int32>(len0);
+}
+
+Int main() {
+    return use_composites(1);
+}

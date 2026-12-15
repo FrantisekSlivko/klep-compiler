@@ -13,6 +13,25 @@ typedef struct {
     size_t inline_start;
 } TokenLocation;
 
+static void print_expanded_line(const SV* line) {
+    size_t col = 0;
+    for (size_t i = 0; i < line->len; i++) {
+        const unsigned char c = (unsigned char)line->start[i];
+        if (c == '\t') {
+            const size_t spaces = 4 - (col % 4);
+            for (size_t s = 0; s < spaces; s++) {
+                putc(' ', stderr);
+            }
+            col += spaces;
+        } else {
+            putc(c, stderr);
+            if ((c & 0xC0) != 0x80) {
+                col++;
+            }
+        }
+    }
+}
+
 static void print_diagnostic(
     const SV* restrict filename,
     const size_t line_num,
@@ -30,22 +49,7 @@ static void print_diagnostic(
             SV_p_args(filename), line_num, char_num, color, label, SV_p_args(message));
 
     fprintf(stderr, "  ");
-    size_t col = 0;
-    for (size_t i = 0; i < code_line->len; i++) {
-        const unsigned char c = (unsigned char)code_line->start[i];
-        if (c == '\t') {
-            const size_t spaces = 4 - (col % 4);
-            for (size_t s = 0; s < spaces; s++) {
-                putc(' ', stderr);
-            }
-            col += spaces;
-        } else {
-            putc(c, stderr);
-            if ((c & 0xC0) != 0x80) {
-                col++;
-            }
-        }
-    }
+    print_expanded_line(code_line);
     putc('\n', stderr);
 
     fprintf(stderr, "  ");
@@ -132,18 +136,75 @@ TokenLocation locate_token(const SV* source, const SV* token) {
     };
 }
 
-void syntax_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
+static void print_code_diagnostic(
+    const SV* source,
+    const SV* restrict source_filename,
+    const SV* token,
+    const char* color,
+    const char* label,
+    const SV* message
+) {
     const TokenLocation tl = locate_token(source, token);
 
+    const bool token_in_source =
+        source->start != NULL &&
+        token->start != NULL &&
+        token->start >= source->start &&
+        token->start <= source->start + source->len;
+
+    if (token_in_source && token->len > 0) {
+        const size_t token_start = (size_t)(token->start - source->start);
+        const size_t remaining = source->len - token_start;
+        const size_t clamped_len = token->len < remaining ? token->len : remaining;
+        size_t effective_end = token_start + clamped_len;
+        while (effective_end > token_start && source->start[effective_end - 1] == '\n') {
+            effective_end--;
+        }
+
+        const size_t first_line_end = tl.line_start + tl.line_len;
+        if (effective_end > first_line_end) {
+            fprintf(stderr, "\n");
+            fprintf(stderr, C_BLUE SV_format ":%zu:%zu:" C_RESET " %s%s:" C_RESET " " SV_format "\n",
+                    SV_p_args(source_filename), tl.line_num + 1, tl.inline_start + 1, color, label, SV_p_args(message));
+
+            size_t line_start = tl.line_start;
+            while (line_start < effective_end) {
+                size_t line_end = line_start;
+                while (line_end < source->len && source->start[line_end] != '\n') {
+                    line_end++;
+                }
+                const SV line = SV_from_str_len(source->start + line_start, line_end - line_start);
+                fprintf(stderr, "  ");
+                print_expanded_line(&line);
+                putc('\n', stderr);
+
+                if (line_end >= source->len) {
+                    break;
+                }
+                line_start = line_end + 1;
+            }
+            return;
+        }
+    }
+
     const SV line = SV_from_str_len(source->start + tl.line_start, tl.line_len);
-    print_diagnostic(source_filename, tl.line_num+1, tl.inline_start+1, C_RED, "error", message, &line, tl.inline_start, token->len);
+    print_diagnostic(source_filename, tl.line_num + 1, tl.inline_start + 1, color, label, message, &line, tl.inline_start, token->len);
+}
+
+void syntax_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
+    print_code_diagnostic(source, source_filename, token, C_RED, "error", message);
 }
 
 void type_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
-    const TokenLocation tl = locate_token(source, token);
+    print_code_diagnostic(source, source_filename, token, C_RED, "type error", message);
+}
 
-    const SV line = SV_from_str_len(source->start + tl.line_start, tl.line_len);
-    print_diagnostic(source_filename, tl.line_num+1, tl.inline_start+1, C_RED, "type error", message, &line, tl.inline_start, token->len);
+void ownership_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
+    print_code_diagnostic(source, source_filename, token, C_RED, "ownership error", message);
+}
+
+void borrow_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
+    print_code_diagnostic(source, source_filename, token, C_RED, "borrow error", message);
 }
 
 void expected_token_error(const SV* source, const SV* restrict source_filename, const SV* last_token, const char* restrict expected) {
@@ -171,17 +232,11 @@ void note_standalone(const SV* message) {
 }
 
 void hint_on_code(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
-    const TokenLocation tl = locate_token(source, token);
-
-    const SV line = SV_from_str_len(source->start + tl.line_start, tl.line_len);
-    print_diagnostic(source_filename, tl.line_num+1, tl.inline_start+1, C_CYAN, "hint", message, &line, tl.inline_start, token->len);
+    print_code_diagnostic(source, source_filename, token, C_CYAN, "hint", message);
 }
 
 void warn_on_code(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message) {
-    const TokenLocation tl = locate_token(source, token);
-
-    const SV line = SV_from_str_len(source->start + tl.line_start, tl.line_len);
-    print_diagnostic(source_filename, tl.line_num+1, tl.inline_start+1, C_YELLOW, "warn", message, &line, tl.inline_start, token->len);
+    print_code_diagnostic(source, source_filename, token, C_YELLOW, "warn", message);
 }
 
 SV format_source_location(const SV* source, const SV* restrict source_filename, const SV* token) {

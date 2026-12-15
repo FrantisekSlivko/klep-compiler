@@ -1,0 +1,57 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Counter {
+    Int val;
+}
+
+Void take_list(List<Int> xs) {
+    print!(xs[0], " ", xs[1], "\n");
+}
+
+Int main() {
+    // 1. Int: MutRef -> Ref -> MutRef -> direct assign
+    Int x = 10;
+    MutRef<Int> mx = x;
+    mx += 5;
+    // mx dead here
+    Ref<Int> rx = x;
+    print!(rx, "\n");
+    // rx dead here
+    MutRef<Int> mx2 = x;
+    mx2 *= 2;
+    x = x + 1;
+    print!(x, "\n");
+
+    // 2. Box: MutRef -> Ref -> move
+    Box<Int> bx = box(100);
+    MutRef<Int> mb = bx;
+    mb += 23;
+    Ref<Int> rb = bx;
+    print!(rb, "\n");
+    Box<Int> bx2 = bx;
+    print!(bx2, "\n");
+
+    // 3. Array: MutRef -> Ref -> MutRef
+    Array<Int, 3> arr = [1, 2, 3];
+    MutRef<Int> ma = arr[1];
+    ma = 20;
+    Slice<Int> sa = arr;
+    print!(sa[0], " ", sa[1], " ", sa[2], "\n");
+
+    // 4. Struct & List: MutRef -> Ref -> move
+    Counter c = new Counter { val = 7 };
+    MutRef<Int> mc = c.val;
+    mc += 3;
+    Ref<Counter> rc = c;
+    print!(rc.val, "\n");
+
+    List<Int> nums = [40, 50];
+    MutRef<Int> mn = nums[0];
+    mn += 2;
+    Ref<Int> rn = nums[1];
+    print!(rn, "\n");
+    take_list(nums);
+
+    return 0;
+}

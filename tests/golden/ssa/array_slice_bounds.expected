@@ -1,0 +1,109 @@
+type :t0 = align 8 { b 24 }
+
+
+function w $FN__M0_O0__sum_slice(l %v1, w %v2) {
+@block_0
+  %v3 =w copy 0
+  %rp8_ptr =l add %v1, 8
+  %v8 =w loaduw %rp8_ptr
+  call $__klep_bounds_check(w %v8, w %v3, l $str0, w 83)
+  %v9 =l loadl %v1
+  %ccp4c0 =l extuw %v3
+  %ccp4c1 =l mul %ccp4c0, 4
+  %v4 =l add %v9, %ccp4c1
+  %rp10_ptr =l add %v1, 8
+  %v10 =w loaduw %rp10_ptr
+  call $__klep_bounds_check(w %v10, w %v2, l $str1, w 83)
+  %v11 =l loadl %v1
+  %ccp5c0 =l extuw %v2
+  %ccp5c1 =l mul %ccp5c0, 4
+  %v5 =l add %v11, %ccp5c1
+  %v12 =w loadsw %v4
+  %v13 =w loadsw %v5
+  %v6 =w add %v12, %v13
+  %v7 =w copy %v6
+  ret %v7
+}
+
+
+export function w $main() {
+@block_0
+  %v4 =l alloc4 12
+  %v5 =l alloc4 12
+  %v15 =l alloc8 12
+  %v1 =w copy 10
+  %v2 =w copy 20
+  %v3 =w copy 30
+  storew %v1, %v4
+  %ma4_el1 =l add %v4, 4
+  storew %v2, %ma4_el1
+  %ma4_el2 =l add %v4, 8
+  storew %v3, %ma4_el2
+  blit %v4, %v5, 12
+  %v6 =w copy 1
+  %ccp7c0 =l extuw %v6
+  %ccp7c1 =l mul %ccp7c0, 4
+  %v7 =l add %v5, %ccp7c1
+  %v14 =w loadsw %v7
+  %v8 =w copy %v14
+  %v9 =w copy 2
+  storel %v5, %v15
+  %cast15_len_val =w copy 3
+  %cast15_len_ptr =l add %v15, 8
+  storew %cast15_len_val, %cast15_len_ptr
+  %v16 =w copy %v9
+  %v10 =w call $FN__M0_O0__sum_slice (l  %v15, w  %v16)
+  %v11 =w copy %v10
+  %v12 =w add %v8, %v11
+  %v13 =w copy %v12
+  ret %v13
+}
+
+
+function :t0 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_0_len_ptr =l add %v9, 8
+  storew %v15, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v9, 12
+  storew %v15, %bi_0_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+
+data $str0 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 116 101 115 116 115 47 103 111 108 100 101 110 47 115 115 97 47 97 114 114 97 121 95 115 108 105 99 101 95 98 111 117 110 100 115 46 107 108 101 112 58 52 58 49 50, b 0 }
+data $str1 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 116 101 115 116 115 47 103 111 108 100 101 110 47 115 115 97 47 97 114 114 97 121 95 115 108 105 99 101 95 98 111 117 110 100 115 46 107 108 101 112 58 52 58 49 57, b 0 }

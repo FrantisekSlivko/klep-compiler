@@ -1,0 +1,23 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Void take_list(List<Int> xs) {
+    print!(xs.len, "\n");
+}
+
+Int main() {
+    List<Int> a = [1, 2, 3];
+    if true {
+        take_list(a);
+    }
+    a = [4, 5];
+    print!(a[0], "\n");
+
+    List<Int> b = [10, 20];
+    if false {
+        take_list(b);
+    }
+    b = [30, 40, 50];
+    print!(b.len, "\n");
+    return 0;
+}

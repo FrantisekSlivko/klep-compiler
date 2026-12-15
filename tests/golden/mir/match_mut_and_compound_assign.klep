@@ -1,0 +1,29 @@
+// TEST: mir
+
+struct Acc {
+    Int32 total;
+}
+
+Void add_to_ref(MutRef<Int32> r, Int32 v) {
+    r += v;
+}
+
+Int main() {
+    Acc acc = new Acc { total = 10 };
+    acc.total += 5;
+    acc.total -= 3;
+    acc.total *= 2;
+    acc.total /= 3;
+    add_to_ref(acc.total, 4);
+
+    List<Int32> xs = [1, 2];
+    Option<List<Int32>> opt = new Option::Some(xs);
+    match mut opt {
+        Option::Some(list) => {
+            list.push(3);
+        }
+        Option::None => {}
+    }
+
+    return acc.total;
+}

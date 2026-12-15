@@ -1,0 +1,13 @@
+// TEST: ssa
+
+Int main() {
+    Slice<Char> s = "hello";
+    Array<Char, 5> arr = "world";
+    List<Char> lst = "klep!";
+    Uint32 slen = s.len;
+    Char c0 = arr[0];
+    Char c1 = lst[4];
+    Int32 i0 = c0;
+    Int32 i1 = c1;
+    return cast<Int32>(slen) + i0 + i1;
+}

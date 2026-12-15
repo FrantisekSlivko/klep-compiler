@@ -1,0 +1,19 @@
+// TEST: error
+
+struct MutHolder {
+    MutRef<Int> m;
+}
+
+Int main() {
+    Int x = 1;
+    Int y = 2;
+    MutHolder h = new MutHolder { m = x };
+    if false {
+        h = new MutHolder { m = y };
+    }
+    Ref<Int> r = x;
+    print!(r, "\n");
+    MutRef<Int> m2 = h.m;
+    m2 += 1;
+    return 0;
+}

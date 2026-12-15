@@ -241,6 +241,19 @@ static void mir_instr_alloc_to_qbe(const MIR_instr* restrict instr, FILE* restri
 static void mir_instr_builtin_call_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
 static void mir_instr_bounds_check_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict string_const_data);
 
+static bool qbe_subword_ext_op(const TC_typeid* restrict t, char out_op[6]) {
+    if (t->ty != TC_TY_Primitive) return false;
+    switch (t->info.primitive) {
+        case TC_Primitive__Int8:   memcpy(out_op, "extsb", 6); return true;
+        case TC_Primitive__Int16:  memcpy(out_op, "extsh", 6); return true;
+        case TC_Primitive__Uint8:
+        case TC_Primitive__Char:
+        case TC_Primitive__Bool:   memcpy(out_op, "extub", 6); return true;
+        case TC_Primitive__Uint16: memcpy(out_op, "extuh", 6); return true;
+        default: return false;
+    }
+}
+
 void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict global_string_const_table) {
 
 
@@ -263,7 +276,12 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
 
     for (size_t n = 0; n < fn->args.len; n++) {
         write_type(&fn->args.array[n].type, qbe_mat_needing_types, qbe_out, target_info);
-        fprintf(qbe_out, "%%v%lu", n+1);
+        char ext_op[6];
+        if (qbe_subword_ext_op(&fn->args.array[n].type, ext_op)) {
+            fprintf(qbe_out, "%%v%lu_raw", n+1);
+        } else {
+            fprintf(qbe_out, "%%v%lu", n+1);
+        }
         if (n + 1 != fn->args.len) {
             fprintf(qbe_out, ", ");
         }
@@ -272,6 +290,12 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
 
     if (fn->blocks.len > 0) {
         fprintf(qbe_out, "@block_0\n");
+        for (size_t n = 0; n < fn->args.len; n++) {
+            char ext_op[6];
+            if (qbe_subword_ext_op(&fn->args.array[n].type, ext_op)) {
+                fprintf(qbe_out, "  %%v%lu =w %s %%v%lu_raw\n", n+1, ext_op, n+1);
+            }
+        }
         for (size_t block_id = 0; block_id < fn->blocks.len; block_id++) {
             for (size_t i = 0; i < fn->blocks.array[block_id].instructions.len; i++) {
                 mir_instr_alloc_to_qbe(&fn->blocks.array[block_id].instructions.array[i], qbe_out, nct, target_info);
@@ -766,7 +790,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 INTERNAL_ERROR()
             }
             const char val_ty = qbe_val_type(&instr->info.binop.type, target_info);
-            SV op;
+            SV op = {0};
             switch (instr->info.binop.op) {
                 case MIR_BINOP_ADD: { op = (SV) {.start="add", .len=3}; break; }
                 case MIR_BINOP_SUB: { op = (SV) {.start="sub", .len=3}; break; }
@@ -827,6 +851,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 case MIR_BINOP_BIT_XOR:
                 case MIR_BINOP_SHL:
                 case MIR_BINOP_SHR: { UNIMPLEMENTED() }
+                default: { UNREACHABLE() }
             }
             fprintf(qbe_out, "  %%v%lu =%c "SV_format" %%v%lu, %%v%lu\n", instr->info.binop.dest, val_ty, SV_v_args(op), instr->info.binop.a, instr->info.binop.b);
             break;
@@ -906,8 +931,14 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             break;
         }
         case MIR_TY__CALL: {
+            char ext_op[6];
+            const bool needs_ext = instr->info.call.has_dest && qbe_subword_ext_op(&instr->info.call.ret_type, ext_op);
             if (instr->info.call.has_dest) {
-                fprintf(qbe_out, "  %%v%lu =", instr->info.call.dest);
+                if (needs_ext) {
+                    fprintf(qbe_out, "  %%v%lu_raw =", instr->info.call.dest);
+                } else {
+                    fprintf(qbe_out, "  %%v%lu =", instr->info.call.dest);
+                }
                 write_type(&instr->info.call.ret_type, qbe_mat_needing_types, qbe_out, target_info);
             } else {
                 fprintf(qbe_out, "  ");
@@ -927,6 +958,9 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 
             }
             fprintf(qbe_out, ")\n");
+            if (needs_ext) {
+                fprintf(qbe_out, "  %%v%lu =w %s %%v%lu_raw\n", instr->info.call.dest, ext_op, instr->info.call.dest);
+            }
             break;
         }
         case MIR_TY__BUILTIN_CALL: {

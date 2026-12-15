@@ -1,0 +1,22 @@
+// TEST: ssa
+
+Void consume(List<Int32> xs) {
+}
+
+Int32 logic_and_loop(Int32 a, Int32 b) {
+    List<Int32> xs = [1, 2, 3];
+    if a > 0 && (b == 0 || a < 10) {
+        consume(xs);
+    }
+    Int32 i = 0;
+    Int32 sum = 0;
+    while i < 4 {
+        sum += i;
+        i += 1;
+    }
+    return sum;
+}
+
+Int main() {
+    return logic_and_loop(3, 1);
+}

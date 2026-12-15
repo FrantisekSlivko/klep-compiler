@@ -1,0 +1,12 @@
+// TEST: error
+
+Void take_box(Box<List<Int>> b) {
+    return;
+}
+
+Int main() {
+    Box<List<Int>> b = box([1, 2, 3]);
+    take_box(b);
+    List<Int> x = b;
+    return 0;
+}

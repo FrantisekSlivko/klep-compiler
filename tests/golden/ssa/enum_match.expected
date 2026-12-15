@@ -1,0 +1,156 @@
+type :t0 = align 1 { b 4 }
+type :t1 = align 8 { b 24 }
+
+
+function w $FN__M0_O0__eval_color(l %v1) {
+@block_0
+  %v2 =w copy 0
+  %v3 =w copy %v2
+  %v4 =l copy %v1
+  %v5 =w loadub %v4
+  %v6 =w copy 0
+  %v30 =w extub %v6
+  %v7 =w ceqw %v5, %v30
+  jnz %v7, @block_1, @block_2
+@block_1
+  %v8 =w copy 1
+  %v9 =w copy %v8
+  jmp @block_5
+@block_2
+  %v13 =w loadub %v4
+  %v14 =w copy 1
+  %v31 =w extub %v14
+  %v15 =w ceqw %v13, %v31
+  jnz %v15, @block_3, @block_5
+@block_3
+  %v16 =l add %v4, 1
+  %v17 =l add %v4, 2
+  %v18 =l add %v4, 3
+  jmp @block_4
+@block_4
+  %v32 =w loadub %v16
+  %v19 =w copy %v32
+  %v33 =w loadub %v17
+  %v20 =w copy %v33
+  %v34 =w loadub %v18
+  %v21 =w copy %v34
+  %v35 =w extub %v19
+  %v22 =w copy %v35
+  %v36 =w extub %v20
+  %v23 =w copy %v36
+  %v37 =w extub %v21
+  %v24 =w copy %v37
+  %v25 =w add %v22, %v23
+  %v26 =w add %v25, %v24
+  %v27 =w copy %v26
+  jmp @block_5
+@block_5
+  %v28 =w phi @block_1 %v9, @block_4 %v27, @block_2 %v3
+  %v29 =w copy %v28
+  ret %v29
+}
+
+
+export function w $main() {
+@block_0
+  %v4 =l alloc1 4
+  %v5 =l alloc1 4
+  %v22 =l alloc1 4
+  %v23 =l alloc1 4
+  %v1 =w copy 10
+  %v2 =w copy 20
+  %v3 =w copy 30
+  %me_disc4 =w copy 1
+  storeb %me_disc4, %v4
+  %ei4off0 =l add %v4, 1
+  storeb %v1, %ei4off0
+  %ei4off1 =l add %v4, 2
+  storeb %v2, %ei4off1
+  %ei4off2 =l add %v4, 3
+  storeb %v3, %ei4off2
+  blit %v4, %v5, 4
+  %v6 =l copy %v5
+  %v7 =w loadub %v6
+  %v8 =w copy 0
+  %v28 =w extub %v8
+  %v9 =w ceqw %v7, %v28
+  jnz %v9, @block_1, @block_2
+@block_1
+  jmp @block_5
+@block_2
+  %v13 =w loadub %v6
+  %v14 =w copy 1
+  %v29 =w extub %v14
+  %v15 =w ceqw %v13, %v29
+  jnz %v15, @block_3, @block_5
+@block_3
+  %v16 =l add %v6, 1
+  %v17 =l add %v6, 2
+  %v18 =l add %v6, 3
+  jmp @block_4
+@block_4
+  %v19 =w copy 5
+  %v30 =w loadub %v16
+  %v31 =w extub %v19
+  %v20 =w add %v30, %v31
+  storeb %v20, %v16
+  jmp @block_5
+@block_5
+  %me_disc22 =w copy 0
+  storeb %me_disc22, %v22
+  blit %v22, %v23, 4
+  %v32 =l copy %v5
+  %v24 =w call $FN__M0_O0__eval_color (l  %v32)
+  %v33 =l copy %v23
+  %v25 =w call $FN__M0_O0__eval_color (l  %v33)
+  %v26 =w add %v24, %v25
+  %v27 =w copy %v26
+  ret %v27
+}
+
+
+function :t1 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_0_len_ptr =l add %v9, 8
+  storew %v15, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v9, 12
+  storew %v15, %bi_0_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+

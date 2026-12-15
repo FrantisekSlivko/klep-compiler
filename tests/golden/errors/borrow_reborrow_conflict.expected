@@ -1,0 +1,16 @@
+
+<GOLDEN_DIR>/errors/borrow_reborrow_conflict.klep:12:5: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
+      mp.a = 10;
+      ^^^^
+
+<GOLDEN_DIR>/errors/borrow_reborrow_conflict.klep:11:22: hint: previous borrow occurs here
+      MutRef<Int> ma = mp.a;
+                       ^^^^
+
+<GOLDEN_DIR>/errors/borrow_reborrow_conflict.klep:12:5: borrow error: cannot mutate value because it is borrowed
+      mp.a = 10;
+      ^^^^
+
+<GOLDEN_DIR>/errors/borrow_reborrow_conflict.klep:11:22: hint: borrow of value occurs here
+      MutRef<Int> ma = mp.a;
+                       ^^^^

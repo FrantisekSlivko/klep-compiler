@@ -1,0 +1,139 @@
+module 0 at '<GOLDEN_DIR>/mir/bounds_check_list_and_slice.klep':
+  function 'read_list' (FN__M0_O0__read_list) {
+    args: [
+      Ref<List<Int32>> %1,
+      Uint32 %2
+    ]
+    temporals: [
+      %1: Ref<List<Int32>> (addr=1, size=8, align=8)
+      %2: Uint32 (addr=1, size=4, align=4)
+      %3: Ref<Int32> (addr=0, size=8, align=8)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Uint32 (addr=0, size=4, align=4)
+      %6: Ref<Int32> (addr=0, size=8, align=8)
+      %7: Int32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %5 = READ_PTR_COPY %1 (offset=8, size=4)
+        BOUNDS_CHECK len=%5, index=%2, loc="<GOLDEN_DIR>/mir/bounds_check_list_and_slice.klep:4:12"
+        %6 = READ_PTR_COPY %1 (offset=0, size=8)
+        %3 = CALC_PTR[INDEX#0] %6 + 0 + %2 * 4 (root=%1)
+        %7 = READ_PTR_COPY %3 (offset=0, size=4)
+        %4 = COPY %7
+        DROP %2
+        DROP %1
+        RETURN %4
+      }
+  }
+  function 'read_slice' (FN__M0_O0__read_slice) {
+    args: [
+      Slice<Int32> %1,
+      Uint32 %2
+    ]
+    temporals: [
+      %1: Slice<Int32> (addr=1, size=12, align=8)
+      %2: Uint32 (addr=1, size=4, align=4)
+      %3: Ref<Int32> (addr=0, size=8, align=8)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Uint32 (addr=0, size=4, align=4)
+      %6: Ref<Int32> (addr=0, size=8, align=8)
+      %7: Int32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %5 = READ_PTR_COPY %1 (offset=8, size=4)
+        BOUNDS_CHECK len=%5, index=%2, loc="<GOLDEN_DIR>/mir/bounds_check_list_and_slice.klep:8:12"
+        %6 = READ_PTR_COPY %1 (offset=0, size=8)
+        %3 = CALC_PTR[INDEX#0] %6 + 0 + %2 * 4 (root=%1)
+        %7 = READ_PTR_COPY %3 (offset=0, size=4)
+        %4 = COPY %7
+        DROP %2
+        DROP %1
+        RETURN %4
+      }
+  }
+  function 'write_mut_slice' (FN__M0_O0__write_mut_slice) {
+    args: [
+      MutSlice<Int32> %1,
+      Uint32 %2,
+      Int32 %3
+    ]
+    temporals: [
+      %1: MutSlice<Int32> (addr=1, size=12, align=8)
+      %2: Uint32 (addr=1, size=4, align=4)
+      %3: Int32 (addr=1, size=4, align=4)
+      %4: MutRef<Int32> (addr=0, size=8, align=8)
+      %5: MutRef<Int32> (addr=0, size=8, align=8)
+      %6: Uint32 (addr=0, size=4, align=4)
+      %7: MutRef<Int32> (addr=0, size=8, align=8)
+    ]
+      block 0 {
+        %6 = READ_PTR_COPY %1 (offset=8, size=4)
+        BOUNDS_CHECK len=%6, index=%2, loc="<GOLDEN_DIR>/mir/bounds_check_list_and_slice.klep:12:5"
+        %7 = READ_PTR_COPY %1 (offset=0, size=8)
+        %4 = CALC_PTR[INDEX#0] %7 + 0 + %2 * 4 (root=%1)
+        DROP %4 (deref_contents)
+        STORE_ASSIGN INTO %4 VALUE %3 (COPY)
+        DROP %3
+        DROP %2
+        DROP %1
+        RETURN VOID
+      }
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: List<Int32> (addr=0, size=16, align=8)
+      %5: List<Int32> (addr=1, size=16, align=8)
+      %6: Int32 (addr=0, size=4, align=4)
+      %7: Int32 (addr=0, size=4, align=4)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Int32 (addr=0, size=4, align=4)
+      %10: Int32 (addr=1, size=4, align=4)
+      %11: Int32 (addr=0, size=4, align=4)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Int32 (addr=1, size=4, align=4)
+      %14: Int32 (addr=0, size=4, align=4)
+      %15: Int32 (addr=0, size=4, align=4)
+      %16: MutSlice<Int32> (addr=0, size=12, align=8)
+      %17: Uint32 (addr=0, size=4, align=4)
+      %18: Ref<List<Int32>> (addr=0, size=8, align=8)
+      %19: Uint32 (addr=0, size=4, align=4)
+      %20: Slice<Int32> (addr=0, size=12, align=8)
+      %21: Uint32 (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        %1 = CONST_INT 10
+        %2 = CONST_INT 20
+        %3 = CONST_INT 30
+        %4 = MAKE_ARRAY [%1, %2, %3] (HEAP)
+        %5 = ALLOC_STACK
+        STORE_INIT INTO %5 VALUE %4 (STACK) (MOVE)
+        DROP %4
+        %6 = CONST_INT 1
+        %7 = CONST_INT 99
+        %16 = CAST(%5) IMPLICIT (MUT_BORROW)
+        %17 = CAST(%6) IMPLICIT
+        CALL <write_mut_slice> (%16, %17, %7)
+        %8 = CONST_INT 1
+        %18 = REF_OF<Ref> %5
+        %19 = CAST(%8) IMPLICIT
+        %9 = CALL <read_list> (%18, %19)
+        %10 = COPY %9
+        DROP %9
+        %11 = CONST_INT 2
+        %20 = CAST(%5) IMPLICIT (BORROW)
+        %21 = CAST(%11) IMPLICIT
+        %12 = CALL <read_slice> (%20, %21)
+        %13 = COPY %12
+        DROP %12
+        %14 = ADD %10, %13
+        %15 = COPY %14
+        DROP %13
+        DROP %10
+        DROP %5
+        RETURN %15
+      }
+  }

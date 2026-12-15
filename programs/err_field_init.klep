@@ -1,0 +1,10 @@
+struct Holder {
+	List<Int> items;
+}
+
+Int main() {
+	Holder h = new Holder { items = [1, 2] };
+	List<Int> x = h.items;
+	print!(x.len, "\n");
+	return 0;
+}

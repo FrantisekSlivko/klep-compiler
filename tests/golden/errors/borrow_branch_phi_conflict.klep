@@ -1,0 +1,17 @@
+// TEST: error
+
+struct SliceWrap {
+    Slice<Int> s;
+}
+
+Int main() {
+    List<Int> a = [1, 2];
+    List<Int> b = [3, 4];
+    Bool cond = true;
+    SliceWrap w = new SliceWrap { s = a };
+    if cond {
+        w = new SliceWrap { s = b };
+    }
+    a.push(10);
+    return w.s[0];
+}

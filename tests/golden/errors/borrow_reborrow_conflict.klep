@@ -1,0 +1,15 @@
+// TEST: error
+
+struct Pair {
+    Int a;
+    Int b;
+}
+
+Int main() {
+    Pair p = new Pair { a = 1, b = 2 };
+    MutRef<Pair> mp = p;
+    MutRef<Int> ma = mp.a;
+    mp.a = 10;
+    ma = 20;
+    return p.a + p.b;
+}

@@ -1,0 +1,14 @@
+Void consume(List<Int> items) {}
+
+Int main() {
+    List<Int> xs = [1, 2, 3];
+    Box<List<Int>> b = box(xs);
+
+    Int i = 0;
+    while i < 2 {
+        consume(b);
+        i += 1;
+    }
+
+    return 0;
+}

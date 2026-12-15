@@ -1,0 +1,33 @@
+// TEST: ssa
+
+Int32 signed_ops(Int8 a, Int16 b, Int64 c) {
+    Int32 x = a;
+    Int32 y = b;
+    Int32 d = x / 2;
+    if x < 0 && c > cast<Int64>(0) {
+        return d + y + cast<Int32>(c);
+    }
+    return y - d;
+}
+
+Uint32 unsigned_ops(Uint8 a, Uint16 b, Uint64 c) {
+    Uint32 x = a;
+    Uint32 y = b;
+    Uint32 d = x / cast<Uint32>(2);
+    if x > cast<Uint32>(10) && c < cast<Uint64>(100) {
+        return d + y + cast<Uint32>(c);
+    }
+    return y + d;
+}
+
+Int main() {
+    Int32 s = signed_ops(-4, 10, 5);
+    Uint32 u = unsigned_ops(20, 3, cast<Uint64>(4));
+    Char ch = 'A';
+    Bool flag = true;
+    Int32 ci = ch;
+    Int32 bi = flag;
+    Float32 f32 = 1.5;
+    Float64 f64 = f32;
+    return s + cast<Int32>(u) + ci + bi + cast<Int32>(f64);
+}

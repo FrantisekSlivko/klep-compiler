@@ -1,0 +1,12 @@
+Void take(List<Int> l) {
+	print!(l.len, "\n");
+}
+
+Int main() {
+	List<List<Int>> outer = [];
+	List<Int> a = [1, 2];
+	outer.push(a);
+	List<Int> b = outer.pop();
+	take(b);
+	return 0;
+}

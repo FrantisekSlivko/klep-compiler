@@ -1,0 +1,54 @@
+// TEST: hir
+
+Int64 take_i64(Int64 x) {
+    return x;
+}
+
+Float64 take_f64(Float64 x) {
+    return x;
+}
+
+Int32 take_ref(Ref<Int32> r) {
+    return r;
+}
+
+Int32 take_slice(Slice<Int32> s) {
+    return s[0];
+}
+
+Void mut_slice_set(MutSlice<Int32> s, Int32 val) {
+    s[0] = val;
+}
+
+Int main() {
+    Int8 a = 5;
+    Uint8 u = 255;
+    Int16 b = u;
+    Int32 c = b;
+    Int64 d = take_i64(c);
+
+    Float32 f = 1.5;
+    Float64 g = take_f64(f);
+
+    Char ch = 'A';
+    Bool flag = true;
+    Int32 from_ch = ch;
+    Uint32 from_flag = flag;
+
+    Int32 x = 10;
+    MutRef<Int32> mr = x;
+    Ref<Int32> rr = mr;
+    Int32 rval = take_ref(x);
+
+    Box<Int32> bx = box(42);
+    Int32 unboxed = bx;
+
+    Array<Int32, 2> arr = [1, 2];
+    Int32 s1 = take_slice(arr);
+
+    List<Int32> xs = [3, 4];
+    mut_slice_set(xs, 9);
+    Int32 s2 = take_slice(xs);
+
+    return cast<Int32>(d) + from_ch + cast<Int32>(from_flag) + rr + rval + unboxed + s1 + s2 + cast<Int32>(g);
+}

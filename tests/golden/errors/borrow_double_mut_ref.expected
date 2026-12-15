@@ -1,0 +1,16 @@
+
+<GOLDEN_DIR>/errors/borrow_double_mut_ref.klep:6:22: borrow error: cannot borrow value as mutable because it is already borrowed
+      MutRef<Int> m2 = x;
+                       ^
+
+<GOLDEN_DIR>/errors/borrow_double_mut_ref.klep:5:22: hint: previous borrow occurs here
+      MutRef<Int> m1 = x;
+                       ^
+
+<GOLDEN_DIR>/errors/borrow_double_mut_ref.klep:7:5: borrow error: cannot mutate value because it is borrowed
+      m1 = 20;
+      ^^
+
+<GOLDEN_DIR>/errors/borrow_double_mut_ref.klep:6:22: hint: borrow of value occurs here
+      MutRef<Int> m2 = x;
+                       ^

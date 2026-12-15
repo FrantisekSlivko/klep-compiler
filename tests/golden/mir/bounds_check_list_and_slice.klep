@@ -1,0 +1,21 @@
+// TEST: mir
+
+Int32 read_list(Ref<List<Int32>> xs, Uint32 idx) {
+    return xs[idx];
+}
+
+Int32 read_slice(Slice<Int32> s, Uint32 idx) {
+    return s[idx];
+}
+
+Void write_mut_slice(MutSlice<Int32> s, Uint32 idx, Int32 val) {
+    s[idx] = val;
+}
+
+Int main() {
+    List<Int32> xs = [10, 20, 30];
+    write_mut_slice(xs, 1, 99);
+    Int32 a = read_list(xs, 1);
+    Int32 b = read_slice(xs, 2);
+    return a + b;
+}

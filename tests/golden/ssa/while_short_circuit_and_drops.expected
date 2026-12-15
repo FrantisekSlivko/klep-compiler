@@ -1,0 +1,137 @@
+type :t0 = align 8 { b 24 }
+
+
+function $FN__M0_O0__consume(l %v1) {
+@block_0
+  ret
+}
+
+
+function w $FN__M0_O0__logic_and_loop(w %v1, w %v2) {
+@block_0
+  %v37 =l alloc1 1
+  %v6 =l alloc8 16
+  %v7 =l alloc8 16
+  %v38 =w copy 0
+  storeb %v38, %v37
+  %v3 =w copy 1
+  %v4 =w copy 2
+  %v5 =w copy 3
+  %ma6_buf =l call $malloc(l 12)
+  storew %v3, %ma6_buf
+  %ma6_el1 =l add %ma6_buf, 4
+  storew %v4, %ma6_el1
+  %ma6_el2 =l add %ma6_buf, 8
+  storew %v5, %ma6_el2
+  storel %ma6_buf, %v6
+  %ma6_len_val =w copy 3
+  %ma6_len_ptr =l add %v6, 8
+  storew %ma6_len_val, %ma6_len_ptr
+  %ma6_cap_ptr =l add %v6, 12
+  storew %ma6_len_val, %ma6_cap_ptr
+  blit %v6, %v7, 16
+  %v39 =w copy 1
+  storeb %v39, %v37
+  %v8 =w copy 0
+  %v9 =w csgtw %v1, %v8
+  jnz %v9, @block_1, @block_4
+@block_1
+  %v11 =w copy 0
+  %v12 =w ceqw %v2, %v11
+  jnz %v12, @block_3, @block_2
+@block_2
+  %v14 =w copy 10
+  %v15 =w csltw %v1, %v14
+  jmp @block_3
+@block_3
+  %v17 =w phi @block_1 %v12, @block_2 %v15
+  jmp @block_4
+@block_4
+  %v19 =w phi @block_0 %v9, @block_3 %v17
+  jnz %v19, @block_5, @block_6
+@block_5
+  call $FN__M0_O0__consume (l  %v7)
+  %v40 =w copy 0
+  storeb %v40, %v37
+  jmp @block_6
+@block_6
+  %v20 =w copy 0
+  %v21 =w copy %v20
+  %v22 =w copy 0
+  %v23 =w copy %v22
+  jmp @block_7
+@block_7
+  %v28 =w phi @block_6 %v23, @block_8 %v32
+  %v27 =w phi @block_6 %v21, @block_8 %v35
+  %v29 =w copy 4
+  %v30 =w csltw %v27, %v29
+  jnz %v30, @block_8, @block_9
+@block_8
+  %v31 =w add %v28, %v27
+  %v32 =w copy %v31
+  %v33 =w copy 1
+  %v34 =w add %v27, %v33
+  %v35 =w copy %v34
+  jmp @block_7
+@block_9
+  %v36 =w copy %v28
+  %v41 =w loadub %v37
+  ret %v36
+}
+
+
+export function w $main() {
+@block_0
+  %v1 =w copy 3
+  %v2 =w copy 1
+  %v3 =w call $FN__M0_O0__logic_and_loop (w  %v1, w  %v2)
+  %v4 =w copy %v3
+  ret %v4
+}
+
+
+function :t0 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_0_len_ptr =l add %v9, 8
+  storew %v15, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v9, 12
+  storew %v15, %bi_0_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+

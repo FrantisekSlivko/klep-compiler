@@ -1,0 +1,8 @@
+
+<GOLDEN_DIR>/errors/borrow_reassign_store_conflict.klep:12:5: borrow error: cannot borrow value as mutable because it is already borrowed
+      b.push(10);
+      ^^^^^^^^^^
+
+<GOLDEN_DIR>/errors/borrow_reassign_store_conflict.klep:11:13: hint: previous borrow occurs here
+      w = new SliceWrap { s = b };
+              ^^^^^^^^^^^^^^^^^^^

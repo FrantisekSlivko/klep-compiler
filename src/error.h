@@ -4,6 +4,8 @@
 
 void syntax_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message);
 void type_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message);
+void ownership_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message);
+void borrow_error(const SV* source, const SV* restrict source_filename, const SV* token, const SV* message);
 
 void expected_token_error(const SV* source, const SV* restrict source_filename, const SV* last_token, const char* expected);
 

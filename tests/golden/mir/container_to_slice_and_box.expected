@@ -1,0 +1,156 @@
+module 0 at '<GOLDEN_DIR>/mir/container_to_slice_and_box.klep':
+  function 'sum_slice' (FN__M0_O0__sum_slice) {
+    args: [
+      Slice<Int32> %1
+    ]
+    temporals: [
+      %1: Slice<Int32> (addr=1, size=12, align=8)
+      %2: Uint32 (addr=0, size=4, align=4)
+      %3: Ref<Int32> (addr=0, size=8, align=8)
+      %4: Uint32 (addr=0, size=4, align=4)
+      %5: Ref<Int32> (addr=0, size=8, align=8)
+      %6: Int32 (addr=0, size=4, align=4)
+      %7: Int32 (addr=0, size=4, align=4)
+      %8: Uint32 (addr=0, size=4, align=4)
+      %9: Ref<Int32> (addr=0, size=8, align=8)
+      %10: Uint32 (addr=0, size=4, align=4)
+      %11: Ref<Int32> (addr=0, size=8, align=8)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Int32 (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        %2 = CONST_INT 0
+        %8 = READ_PTR_COPY %1 (offset=8, size=4)
+        BOUNDS_CHECK len=%8, index=%2, loc="<GOLDEN_DIR>/mir/container_to_slice_and_box.klep:4:12"
+        %9 = READ_PTR_COPY %1 (offset=0, size=8)
+        %3 = CALC_PTR[INDEX#0] %9 + 0 + %2 * 4 (root=%1)
+        %4 = CONST_INT 1
+        %10 = READ_PTR_COPY %1 (offset=8, size=4)
+        BOUNDS_CHECK len=%10, index=%4, loc="<GOLDEN_DIR>/mir/container_to_slice_and_box.klep:4:19"
+        %11 = READ_PTR_COPY %1 (offset=0, size=8)
+        %5 = CALC_PTR[INDEX#0] %11 + 0 + %4 * 4 (root=%1)
+        %12 = READ_PTR_COPY %3 (offset=0, size=4)
+        %13 = READ_PTR_COPY %5 (offset=0, size=4)
+        %6 = ADD %12, %13
+        %7 = COPY %6
+        DROP %1
+        RETURN %7
+      }
+  }
+  function 'inc_first' (FN__M0_O0__inc_first) {
+    args: [
+      MutSlice<Int32> %1
+    ]
+    temporals: [
+      %1: MutSlice<Int32> (addr=1, size=12, align=8)
+      %2: Uint32 (addr=0, size=4, align=4)
+      %3: MutRef<Int32> (addr=0, size=8, align=8)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: MutRef<Int32> (addr=0, size=8, align=8)
+      %7: Uint32 (addr=0, size=4, align=4)
+      %8: MutRef<Int32> (addr=0, size=8, align=8)
+      %9: Int32 (addr=0, size=4, align=4)
+    ]
+      block 0 {
+        %2 = CONST_INT 0
+        %7 = READ_PTR_COPY %1 (offset=8, size=4)
+        BOUNDS_CHECK len=%7, index=%2, loc="<GOLDEN_DIR>/mir/container_to_slice_and_box.klep:8:5"
+        %8 = READ_PTR_COPY %1 (offset=0, size=8)
+        %3 = CALC_PTR[INDEX#0] %8 + 0 + %2 * 4 (root=%1)
+        %4 = CONST_INT 10
+        %9 = READ_PTR_COPY %3 (offset=0, size=4)
+        %5 = ADD %9, %4
+        DROP %3 (deref_contents)
+        STORE_ASSIGN INTO %3 VALUE %5 (COPY)
+        DROP %1
+        RETURN VOID
+      }
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    temporals: [
+      %1: Int32 (addr=0, size=4, align=4)
+      %2: Int32 (addr=0, size=4, align=4)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Array<Int32, 3> (addr=0, size=12, align=4)
+      %5: Array<Int32, 3> (addr=1, size=12, align=4)
+      %6: Int32 (addr=0, size=4, align=4)
+      %7: Int32 (addr=1, size=4, align=4)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Int32 (addr=0, size=4, align=4)
+      %10: List<Int32> (addr=0, size=16, align=8)
+      %11: List<Int32> (addr=1, size=16, align=8)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Int32 (addr=1, size=4, align=4)
+      %14: Int32 (addr=0, size=4, align=4)
+      %15: Box<Int32> (addr=0, size=8, align=8)
+      %16: Box<Int32> (addr=1, size=8, align=8)
+      %17: Int32 (addr=1, size=4, align=4)
+      %18: Int32 (addr=0, size=4, align=4)
+      %19: Box<Int32> (addr=0, size=8, align=8)
+      %20: Box<Int32> (addr=0, size=8, align=8)
+      %21: Int32 (addr=1, size=4, align=4)
+      %22: Int32 (addr=0, size=4, align=4)
+      %23: Int32 (addr=0, size=4, align=4)
+      %24: Int32 (addr=0, size=4, align=4)
+      %25: Int32 (addr=0, size=4, align=4)
+      %26: Slice<Int32> (addr=0, size=12, align=8)
+      %27: MutSlice<Int32> (addr=0, size=12, align=8)
+      %28: Slice<Int32> (addr=0, size=12, align=8)
+      %29: Int32 (addr=1, size=4, align=4)
+      %30: Int32 (addr=1, size=4, align=4)
+    ]
+      block 0 {
+        %1 = CONST_INT 1
+        %2 = CONST_INT 2
+        %3 = CONST_INT 3
+        %4 = MAKE_ARRAY [%1, %2, %3]
+        %5 = ALLOC_STACK
+        STORE_INIT INTO %5 VALUE %4 (STACK) (COPY)
+        DROP %4
+        %26 = CAST(%5) IMPLICIT (BORROW)
+        %6 = CALL <sum_slice> (%26)
+        %7 = COPY %6
+        DROP %6
+        %8 = CONST_INT 4
+        %9 = CONST_INT 5
+        %10 = MAKE_ARRAY [%8, %9] (HEAP)
+        %11 = ALLOC_STACK
+        STORE_INIT INTO %11 VALUE %10 (STACK) (MOVE)
+        DROP %10
+        %27 = CAST(%11) IMPLICIT (MUT_BORROW)
+        CALL <inc_first> (%27)
+        %28 = CAST(%11) IMPLICIT (BORROW)
+        %12 = CALL <sum_slice> (%28)
+        %13 = COPY %12
+        DROP %12
+        %14 = CONST_INT 20
+        %15 = ALLOC_HEAP
+        STORE_INIT INTO %15 VALUE %14 (COPY)
+        %16 = MOVE %15
+        DROP %15
+        %29 = READ_PTR_COPY %16 (offset=0, size=4)
+        %17 = COPY %29
+        %18 = CONST_INT 30
+        %19 = ALLOC_HEAP
+        STORE_INIT INTO %19 VALUE %18 (COPY)
+        %20 = MOVE %19
+        DROP %16
+        DROP %19
+        %30 = READ_PTR_COPY %20 (offset=0, size=4)
+        %21 = COPY %30
+        %22 = ADD %7, %13
+        %23 = ADD %22, %17
+        %24 = ADD %23, %21
+        %25 = COPY %24
+        DROP %21
+        DROP %17
+        DROP %20
+        DROP %13
+        DROP %11
+        DROP %7
+        DROP %5
+        RETURN %25
+      }
+  }

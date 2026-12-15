@@ -77,27 +77,30 @@ Executable
 
 Implemented and tested:
 
-- Modules and imports
+- Modules and imports (module, selective, and wildcard)
 - Generic types and functions
-- Function overloading
-- Method-style calls
-- Structs
-- References and mutable references
-- Arrays and slices
-- Enums with payloads
-- Pattern matching
-- Type inference
+- Function overloading (specificity-based resolution)
+- Method-style calls (UFCS) and fold calls (`fn!(...)`)
+- Structs (including empty structs) and enums with payloads
+- Type attributes (`@discard`, `@must_use`)
+- Pattern matching (`match` and `match mut`)
+- Ownership, RAII drops (with drop flags), and `Box<T>` heap ownership
+- Flow-sensitive NLL borrow checking (reference exclusivity, reborrows, and `bound` lifetimes)
+- References (`Ref`, `MutRef`) and slices (`Slice`, `MutSlice`)
+- `Array<T, const N>` and `List<T>` (`push`, `pop`, `clear`, `reserve`) with runtime bounds checking
+- Implicit casts (widening, constant narrowing, mutability, and container-to-slice)
+- Type inference and auto-ref / auto-deref
 - Monomorphization
 - HIR generation
 - MIR generation
 - Basic C FFI (`extern` functions for primitives/references and opaque `extern type` declarations)
+- Built-in `print` overloads and basic standard I/O (`std/base.klep`: `FILE`, `stdin`, `stdout`, `stderr`, `flush`)
 - Golden test suite covering runtime, diagnostics, and IR output
 
 ## Roadmap
 
-- RAII verification pass
 - Additional built-in collection functionality
-- Create a standard library
+- Expand the standard library
 - Improved extern interoperability
 - Better diagnostics
 
