@@ -7,7 +7,7 @@
 
 **Klep** is a statically typed programming language and multi-stage SSA compiler written in C targeting the [QBE](https://c9x.me) compiler backend.
 
-The project is actively developed and includes a growing language implementation with regression-tested support for generics, overloads, enums, pattern matching, modules, references, and multiple IR stages.
+The project is actively developed and includes a growing language implementation with regression-tested support for generics, overloads, enums, pattern matching, modules, references, ownership/RAII, borrow checking, and multiple IR stages.
 
 
 The repository contains golden tests covering successful compilation, runtime execution, compiler diagnostics, and IR generation.
@@ -20,6 +20,7 @@ See `LANG.md` for language specification.
 - Frontend & IR: Emits SSA HIR directly during parsing without building an AST or resolving types.
 - HIR Analysis: Type inference on temporals and stack slot materialization for address taken or oversized values.
 - Middle-End: Progressive lowering from SSA HIR to SSA MIR with static type checking and lazy monomorphization for generics.
+- RAII & Borrow Checking: Per-function MIR pass (`raii_borrow_check.c`) performing forward dataflow ownership/drop-flag analysis and flow-sensitive NLL borrow checking (reference exclusivity, reborrows, and `bound` lifetimes).
 - Backend: Lowers verified SSA MIR to QBE IR.
 
 ### Compiler internal memory management
@@ -47,6 +48,8 @@ SSA MIR
   ↓
 Monomorphization
   ↓
+RAII & Borrow Checking
+  ↓
 QBE IR
   ↓
 QBE
@@ -64,6 +67,8 @@ Executable
 - Enums with payloads
 - Pattern matching
 - References and mutable references
+- Ownership and RAII (automatic drops and `Box<T>` heap ownership)
+- Flow-sensitive borrow checking (NLL reference exclusivity, reborrows, and `bound` lifetimes)
 - Arrays and slices
 - Modules and imports
 - Function overloading
@@ -103,6 +108,8 @@ Implemented and tested:
 - Expand the standard library
 - Improved extern interoperability
 - Better diagnostics
+- More borrow checker testing
+- Lower RAII drops to QBE IR
 
 ## Building
 
