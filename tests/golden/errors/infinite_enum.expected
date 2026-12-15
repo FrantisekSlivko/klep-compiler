@@ -1,5 +1,5 @@
 
-<GOLDEN_DIR>/errors/infinite_enum.klep:3:6: error: infinitely sized type
+errors/infinite_enum.klep:3:6: error: infinitely sized type
   enum InfEnum {
        ^^^^^^^
  = cycle

@@ -53,7 +53,7 @@ module 0 at '<GOLDEN_DIR>/mir/bounds_check_array_const.klep':
         STORE_INIT INTO %6 VALUE %5 (STACK) (COPY)
         DROP %5
         %9 = CONST_INT 3
-        BOUNDS_CHECK len=%9, index=%1, loc="<GOLDEN_DIR>/mir/bounds_check_array_const.klep:10:12"
+        BOUNDS_CHECK len=%9, index=%1, loc="mir/bounds_check_array_const.klep:10:12"
         %7 = CALC_PTR[INDEX#0] %6 + 0 + %1 * 4
         %10 = READ_PTR_COPY %7 (offset=0, size=4)
         %8 = COPY %10

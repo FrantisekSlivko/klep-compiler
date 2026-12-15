@@ -1,8 +1,8 @@
 
-<GOLDEN_DIR>/errors/borrow_return_local.klep:6:12: borrow error: cannot return reference that outlives borrowed value
+errors/borrow_return_local.klep:6:12: borrow error: cannot return reference that outlives borrowed value
       return r;
              ^
 
-<GOLDEN_DIR>/errors/borrow_return_local.klep:4:9: hint: borrowed value does not live long enough
+errors/borrow_return_local.klep:4:9: hint: borrowed value does not live long enough
       Int x = 42;
           ^

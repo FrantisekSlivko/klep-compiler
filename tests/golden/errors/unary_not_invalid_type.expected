@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/unary_not_invalid_type.klep:9:8: type error: needs to be a Bool value, got S
+errors/unary_not_invalid_type.klep:9:8: type error: needs to be a Bool value, got S
       if !s {
          ^^

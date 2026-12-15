@@ -1,16 +1,16 @@
 
-<GOLDEN_DIR>/errors/borrow_shared_then_mut.klep:6:24: borrow error: cannot borrow value as mutable because it is already borrowed
+errors/borrow_shared_then_mut.klep:6:24: borrow error: cannot borrow value as mutable because it is already borrowed
       MutSlice<Int> ms = nums;
                          ^^^^
 
-<GOLDEN_DIR>/errors/borrow_shared_then_mut.klep:5:20: hint: previous borrow occurs here
+errors/borrow_shared_then_mut.klep:5:20: hint: previous borrow occurs here
       Slice<Int> s = nums;
                      ^^^^
 
-<GOLDEN_DIR>/errors/borrow_shared_then_mut.klep:7:5: borrow error: cannot mutate value because it is borrowed
+errors/borrow_shared_then_mut.klep:7:5: borrow error: cannot mutate value because it is borrowed
       ms[0] = 10;
       ^^^^^
 
-<GOLDEN_DIR>/errors/borrow_shared_then_mut.klep:5:20: hint: borrow of value occurs here
+errors/borrow_shared_then_mut.klep:5:20: hint: borrow of value occurs here
       Slice<Int> s = nums;
                      ^^^^

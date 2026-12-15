@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/move_index_via_ref.klep:8:2: ownership error: cannot move out of an indexed element; it is not owned by this expression
+errors/move_index_via_ref.klep:8:2: ownership error: cannot move out of an indexed element; it is not owned by this expression
       take(r[0]);
       ^^^^^^^^^^

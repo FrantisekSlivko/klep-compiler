@@ -1,24 +1,24 @@
 
-<GOLDEN_DIR>/errors/borrow_mut_conflict.klep:6:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
+errors/borrow_mut_conflict.klep:6:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
       Ref<Int> r = nums[1];
                    ^^^^^^^
 
-<GOLDEN_DIR>/errors/borrow_mut_conflict.klep:5:21: hint: previous borrow occurs here
+errors/borrow_mut_conflict.klep:5:21: hint: previous borrow occurs here
       MutRef<Int> m = nums[0];
                       ^^^^^^^
 
-<GOLDEN_DIR>/errors/borrow_mut_conflict.klep:6:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
+errors/borrow_mut_conflict.klep:6:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
       Ref<Int> r = nums[1];
                    ^^^^^^^
 
-<GOLDEN_DIR>/errors/borrow_mut_conflict.klep:5:21: hint: previous borrow occurs here
+errors/borrow_mut_conflict.klep:5:21: hint: previous borrow occurs here
       MutRef<Int> m = nums[0];
                       ^^^^^^^
 
-<GOLDEN_DIR>/errors/borrow_mut_conflict.klep:7:5: borrow error: cannot mutate value because it is borrowed
+errors/borrow_mut_conflict.klep:7:5: borrow error: cannot mutate value because it is borrowed
       m = 10;
       ^
 
-<GOLDEN_DIR>/errors/borrow_mut_conflict.klep:6:18: hint: borrow of value occurs here
+errors/borrow_mut_conflict.klep:6:18: hint: borrow of value occurs here
       Ref<Int> r = nums[1];
                    ^^^^^^^

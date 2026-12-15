@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/must_use_and_discard.klep:4:1: error: attributes '@discard' and '@must_use' cannot be combined
+errors/must_use_and_discard.klep:4:1: error: attributes '@discard' and '@must_use' cannot be combined
   @must_use
   ^^^^^^^^^

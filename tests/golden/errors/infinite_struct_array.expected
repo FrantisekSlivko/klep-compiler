@@ -1,5 +1,5 @@
 
-<GOLDEN_DIR>/errors/infinite_struct_array.klep:3:8: error: infinitely sized type
+errors/infinite_struct_array.klep:3:8: error: infinitely sized type
   struct TreeNode {
          ^^^^^^^^
  = cycle

@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/move_index_nested.klep:9:2: ownership error: cannot move out of an indexed element; it is not owned by this expression
+errors/move_index_nested.klep:9:2: ownership error: cannot move out of an indexed element; it is not owned by this expression
       take(lst[0][0]);
       ^^^^^^^^^^^^^^^

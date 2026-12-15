@@ -95,17 +95,26 @@ def compiler_env() -> dict[str, str]:
 
 def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golden_dir: Path) -> str:
     abs_compiler = str(Path(compiler).resolve())
-    abs_input = str(input_path.resolve())
+    resolved_input = input_path.resolve()
+    resolved_golden = golden_dir.resolve()
+    try:
+        compile_input = str(resolved_input.relative_to(resolved_golden))
+        compile_cwd = str(resolved_golden)
+    except ValueError:
+        compile_input = str(resolved_input)
+        compile_cwd = None
     env = compiler_env()
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         bin_path = tmp / "test_bin"
+        if compile_cwd is None:
+            compile_cwd = tmpdir
 
         if mode == "run":
             compile_res = subprocess.run(
-                [abs_compiler, "-o", str(bin_path), abs_input],
-                cwd=tmpdir,
+                [abs_compiler, "-o", str(bin_path), compile_input],
+                cwd=compile_cwd,
                 env=env,
                 capture_output=True,
                 text=True,
@@ -135,8 +144,8 @@ def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golde
 
         if mode in ("hir", "mir"):
             compile_res = subprocess.run(
-                [abs_compiler, f"--emit-{mode}", "-o", str(bin_path), abs_input],
-                cwd=tmpdir,
+                [abs_compiler, f"--emit-{mode}", "-o", str(bin_path), compile_input],
+                cwd=compile_cwd,
                 env=env,
                 capture_output=True,
                 text=True,
@@ -155,8 +164,8 @@ def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golde
         if mode == "ssa":
             ssa_path = tmp / "out.ssa"
             compile_res = subprocess.run(
-                [abs_compiler, "--emit-ssa", str(ssa_path), "-o", str(bin_path), abs_input],
-                cwd=tmpdir,
+                [abs_compiler, "--emit-ssa", str(ssa_path), "-o", str(bin_path), compile_input],
+                cwd=compile_cwd,
                 env=env,
                 capture_output=True,
                 text=True,
@@ -172,8 +181,8 @@ def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golde
 
         if mode == "error":
             compile_res = subprocess.run(
-                [abs_compiler, "-o", str(bin_path), abs_input],
-                cwd=tmpdir,
+                [abs_compiler, "-o", str(bin_path), compile_input],
+                cwd=compile_cwd,
                 env=env,
                 capture_output=True,
                 text=True,

@@ -1,5 +1,5 @@
 
-<GOLDEN_DIR>/errors/generic_recursive_enum.klep:3:14: error: infinitely sized type
+errors/generic_recursive_enum.klep:3:14: error: infinitely sized type
   generic enum Chain<T> {
                ^^^^^
  = cycle

@@ -1,5 +1,5 @@
 
-<GOLDEN_DIR>/errors/overload_ambiguous_const_narrow.klep:7:12: type error: ambiguous call to function 'f' with argument types (Int32)
+errors/overload_ambiguous_const_narrow.klep:7:12: type error: ambiguous call to function 'f' with argument types (Int32)
       return f(5);
              ^
 note: candidate: Int32 f(Int8 a)

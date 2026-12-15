@@ -147,7 +147,7 @@ module 0 at '<GOLDEN_DIR>/mir/chained_calls.klep':
         %10 = CALL <make_boxes> ()
         %11 = CONST_INT 1
         %18 = READ_PTR_COPY %10 (offset=8, size=4)
-        BOUNDS_CHECK len=%18, index=%11, loc="<GOLDEN_DIR>/mir/chained_calls.klep:31:13"
+        BOUNDS_CHECK len=%18, index=%11, loc="mir/chained_calls.klep:31:13"
         %19 = READ_PTR_COPY %10 (offset=0, size=8)
         %12 = CALC_PTR[INDEX#0] %19 + 0 + %11 * 4 (root=%10)
         %20 = READ_PTR_COPY %12 (offset=0, size=4)

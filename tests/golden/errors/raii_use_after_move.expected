@@ -1,8 +1,8 @@
 
-<GOLDEN_DIR>/errors/raii_use_after_move.klep:9:5: ownership error: use of moved value 'a'
+errors/raii_use_after_move.klep:9:5: ownership error: use of moved value 'a'
       consume(a);
       ^^^^^^^^^^
 
-<GOLDEN_DIR>/errors/raii_use_after_move.klep:7:15: hint: variable declared here
+errors/raii_use_after_move.klep:7:15: hint: variable declared here
       List<Int> a = [1, 2, 3];
                 ^

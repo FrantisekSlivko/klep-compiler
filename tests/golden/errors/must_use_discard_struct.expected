@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/must_use_discard_struct.klep:13:5: type error: function return value with @must_use type discarded
+errors/must_use_discard_struct.klep:13:5: type error: function return value with @must_use type discarded
       make_important();
       ^^^^^^^^^^^^^^^^

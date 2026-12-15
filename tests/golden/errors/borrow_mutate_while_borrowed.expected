@@ -1,8 +1,8 @@
 
-<GOLDEN_DIR>/errors/borrow_mutate_while_borrowed.klep:6:5: borrow error: cannot assign to value because it is borrowed
+errors/borrow_mutate_while_borrowed.klep:6:5: borrow error: cannot assign to value because it is borrowed
       x = 12;
       ^
 
-<GOLDEN_DIR>/errors/borrow_mutate_while_borrowed.klep:5:18: hint: borrow of value occurs here
+errors/borrow_mutate_while_borrowed.klep:5:18: hint: borrow of value occurs here
       Ref<Int> r = x;
                    ^

@@ -1,4 +1,4 @@
 
-<GOLDEN_DIR>/errors/attr_duplicate.klep:4:1: error: duplicate attribute 'discard'
+errors/attr_duplicate.klep:4:1: error: duplicate attribute 'discard'
   @discard
   ^^^^^^^^
