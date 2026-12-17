@@ -1,0 +1,4 @@
+
+errors/primitive_enum_overflow_bool.klep:3:6: error: Bool primitive enum cannot have more than 2 variants
+  enum B: Bool {
+       ^

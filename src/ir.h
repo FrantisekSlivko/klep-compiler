@@ -106,6 +106,7 @@ typedef enum {
     IR_IEI_explicit_cast,
     IR_IEI_make_array,
     IR_IEI_make_enum,
+    IR_IEI_make_enum_from_value,
     IR_IEI_function_call,
     IR_IEI_struct_constructor,
     IR_IEI_get_struct_field,
@@ -151,6 +152,10 @@ typedef struct {
             size_t items_cnt;
             TokenSpan whole;
         } make_enum;
+        struct {
+            TokenSpan expr;
+            TokenSpan whole;
+        } make_enum_from_value;
         struct {
             TokenSpan name;
             TokenSpan* args;
@@ -312,6 +317,9 @@ typedef enum {
     /// dest = MAKE_ENUM p1.optional_typed_name={name, type} ( .p2.array )
     IR_INST_TY__MAKE_ENUM,
 
+    /// dest = MAKE_ENUM_FROM_VALUE type ( src )
+    IR_INST_TY__MAKE_ENUM_FROM_VALUE,
+
     IR_INST_TY__MATCH_META__TARGET,
     IR_INST_TY__MATCH_META__MATCH,
 
@@ -450,6 +458,11 @@ typedef struct {
             SpannedIdentifier variant;
             IR_temporal_LIST* args;
         } make_enum;
+        struct {
+            IR_temporal dest;
+            IR_typeuse* type;
+            IR_temporal src;
+        } make_enum_from_value;
         struct {
             IR_temporal target;
             bool is_mut;

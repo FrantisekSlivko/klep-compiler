@@ -199,6 +199,12 @@ void rb_apply_instr_ownership(
             break;
         case MIR_TY__BOUNDS_CHECK:
             break;
+        case MIR_TY__MAKE_ENUM_FROM_VALUE:
+            if (instr->info.make_enum_from_value.dest < num_temps) {
+                state[instr->info.make_enum_from_value.dest] = RB_OWN_INIT;
+                box_inner[instr->info.make_enum_from_value.dest] = RB_OWN_INIT;
+            }
+            break;
         case MIR_TY__CAST:
             if (instr->info.cast.dest < num_temps) {
                 state[instr->info.cast.dest] = RB_OWN_INIT;
@@ -544,6 +550,10 @@ void rb_instr_def_use(
             rb_bitset_set(def_bs, instr->info.make_enum.dest, num_temps);
             for (size_t i = 0; i < instr->info.make_enum.args.len; i++)
                 rb_bitset_set(use_bs, instr->info.make_enum.args.array[i], num_temps);
+            break;
+        case MIR_TY__MAKE_ENUM_FROM_VALUE:
+            rb_bitset_set(def_bs, instr->info.make_enum_from_value.dest, num_temps);
+            rb_bitset_set(use_bs, instr->info.make_enum_from_value.src, num_temps);
             break;
         case MIR_TY__CAST:
             rb_bitset_set(def_bs, instr->info.cast.dest, num_temps);

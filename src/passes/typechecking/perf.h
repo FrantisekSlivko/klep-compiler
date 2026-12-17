@@ -34,7 +34,7 @@ TC_typeid get_common_numeric_type(const TC_typeid t1, const TC_typeid t2);
 bool can_const_narrow(const uint64_t temporal, const TC_typeid* to, const TC_Entry_LIST* temporals_map,
                       const TC_Value_LIST* temporals_map_values);
 
-bool can_be_implicit_casted(const TC_typeid* from, const TC_typeid* to);
+bool can_be_implicit_casted(const TC_typeid* from, const TC_typeid* to, const TC_TypeTable* nct);
 
 DoubleIR_temporal_and_TC_typeid perf_numeric_promotion(
     const IR_temporal* a,
@@ -91,6 +91,6 @@ IR_temporal perf_autos(
     MIR_instr_LIST* restrict mir_instrs
 );
 
-bool can_be_explicit_casted(const TC_typeid* from, const TC_typeid* to);
+bool can_be_explicit_casted(const TC_typeid* from, const TC_typeid* to, const TC_TypeTable* nct);
 
 #endif //KLEPCOMPILER_PERF_H

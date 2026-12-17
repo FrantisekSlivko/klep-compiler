@@ -1,0 +1,4 @@
+
+errors/primitive_enum_out_of_range.klep:4:9: error: enum variant value out of range for backing type
+      A = 256
+          ^^^

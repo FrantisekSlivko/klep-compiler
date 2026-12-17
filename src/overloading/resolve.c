@@ -71,7 +71,8 @@ static OverloadMatchRank score_argument_compatibility(
     const TC_typeid* arg_t,
     const TC_typeid* param_t,
     const TC_Entry_LIST* temporals_map,
-    const TC_Value_LIST* temporals_map_values
+    const TC_Value_LIST* temporals_map_values,
+    const TC_TypeTable* nct
 ) {
     if (is_type_eq(arg_t, param_t)) {
         return OVERLOAD_MATCH_EXACT;
@@ -127,7 +128,7 @@ static OverloadMatchRank score_argument_compatibility(
         return OVERLOAD_MATCH_INCOMPATIBLE;
     }
     // widening and constant narrowing
-    if (can_be_implicit_casted(&unwrapped_arg_t, param_t)) {
+    if (can_be_implicit_casted(&unwrapped_arg_t, param_t, nct)) {
         return did_deref ? OVERLOAD_MATCH_AUTO_DEREF_CONVERT : OVERLOAD_MATCH_WIDENING;
     }
     if (can_const_narrow(arg_temp.val, param_t, temporals_map, temporals_map_values)) {
@@ -491,7 +492,8 @@ OverloadResolutionResult resolve_function_overload_concreate(
                 arg_t,
                 &param_t,
                 temporals_map,
-                temporals_map_values
+                temporals_map_values,
+                nct
             );
             mr[a] = rank;
             if (rank == OVERLOAD_MATCH_INCOMPATIBLE) {
@@ -855,7 +857,8 @@ OverloadResolutionResult resolve_function_overload(
                         &args.array[a],
                         &param_t,
                         temporals_map,
-                        temporals_map_values
+                        temporals_map_values,
+                        nct
                     );
                     if (rank != OVERLOAD_MATCH_INCOMPATIBLE) {
                         arg_penalty = rank_to_penalty(rank);

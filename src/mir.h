@@ -56,6 +56,7 @@ typedef enum {
     MIR_TY__STRUCT_INIT,
     MIR_TY__MAKE_ARRAY,
     MIR_TY__MAKE_ENUM,
+    MIR_TY__MAKE_ENUM_FROM_VALUE,
     MIR_TY__CAST,
     MIR_TY__OP_BINOP,
     MIR_TY__OP_CMP,
@@ -213,6 +214,11 @@ typedef struct {
             MIR_temporal_id_LIST args;
             SizeAlign sa;
         } make_enum;
+        struct {
+            MIR_temporal_id dest;
+            MIR_temporal_id src;
+            uint32_t enum_type_id;
+        } make_enum_from_value;
         struct {
             MIR_temporal_id dest;
             MIR_temporal_id src;

@@ -164,6 +164,13 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             printf(" )");
             break;
         }
+        case MIR_TY__MAKE_ENUM_FROM_VALUE: {
+            printf("%%%lu = MAKE_ENUM_FROM_VALUE #%u ( %%%lu )",
+                instr->info.make_enum_from_value.dest,
+                instr->info.make_enum_from_value.enum_type_id,
+                instr->info.make_enum_from_value.src);
+            break;
+        }
         case MIR_TY__CAST: {
             const char* kind = instr->info.cast.cast_kind == MIR_CAST_EXPLICIT ? "EXPLICIT" : "IMPLICIT";
             const char* borrow = instr->info.cast.is_borrow_cast

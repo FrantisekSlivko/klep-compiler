@@ -1,0 +1,4 @@
+
+errors/primitive_enum_non_primitive_from_value.klep:9:11: type error: new Type(expr) is only supported for primitive enums
+      E e = new E(0);
+            ^^^^^^^^

@@ -1,0 +1,12 @@
+// TEST: run
+// EXPECT_EXIT: 1
+
+enum C_flag: Uint8 {
+    Allow = 1,
+    Deny = 2
+}
+
+Int main() {
+    C_flag f = new C_flag(99);
+    return 0;
+}

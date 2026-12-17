@@ -23,6 +23,12 @@ static bool is_scalar_loadable(const TC_typeid* t, const TC_TypeTable* nct, cons
         case TC_TY_MutRef:
         case TC_TY_Box:
             return calc_size_of(t, nct, ti).size <= ti->reg_size;
+        case TC_TY_Enum:
+            if (nct != NULL && t->info.type_id < nct->enums.len &&
+                nct->enums.array[t->info.type_id].has_backing_type) {
+                return calc_size_of(t, nct, ti).size <= ti->reg_size;
+            }
+            return false;
         default:
             return false;
     }
@@ -494,7 +500,15 @@ TC_typeid get_common_numeric_type(const TC_typeid t1, const TC_typeid t2) {
 
 /// returns TRUE when possible
 /// describes intentional explicit casting by the user
-bool can_be_explicit_casted(const TC_typeid* from, const TC_typeid* to) {
+bool can_be_explicit_casted(const TC_typeid* from, const TC_typeid* to, const TC_TypeTable* nct) {
+    if (from->ty == TC_TY_Enum && nct != NULL && from->info.type_id < nct->enums.len &&
+        nct->enums.array[from->info.type_id].has_backing_type) {
+        const TC_typeid backing_t = {
+            .ty = TC_TY_Primitive,
+            .info.primitive = nct->enums.array[from->info.type_id].backing_type,
+        };
+        return can_be_explicit_casted(&backing_t, to, nct);
+    }
     if (from->ty == TC_TY_Primitive && to->ty == TC_TY_Primitive) {
         return true;
     }
@@ -538,7 +552,15 @@ bool can_const_narrow(const uint64_t temporal, const TC_typeid* to, const TC_Ent
 /// returns TRUE when possible
 /// describes unintentional casting originating from two types not being equal (like Int32 a = 5_i16)
 /// for unsigned to signed, allows only if fits, e.g Uint8 into Int16
-bool can_be_implicit_casted(const TC_typeid* from, const TC_typeid* to) {
+bool can_be_implicit_casted(const TC_typeid* from, const TC_typeid* to, const TC_TypeTable* nct) {
+    if (from->ty == TC_TY_Enum && nct != NULL && from->info.type_id < nct->enums.len &&
+        nct->enums.array[from->info.type_id].has_backing_type) {
+        const TC_typeid backing_t = {
+            .ty = TC_TY_Primitive,
+            .info.primitive = nct->enums.array[from->info.type_id].backing_type,
+        };
+        return can_be_implicit_casted(&backing_t, to, nct);
+    }
     if (to->ty == TC_TY_Primitive && from->ty == TC_TY_Primitive) {
         if (to->info.primitive == from->info.primitive) return true;
 
@@ -647,8 +669,73 @@ DoubleIR_temporal_and_TC_typeid perf_numeric_promotion(
     const TC_typeid safe_b_type = TC_typeid_deep_copy(b_type);
 
 
-    const IR_temporal_and_TC_type derefered_a = perf_auto_deref(&safe_a_type, a, highest_temporal, temporals_map, promoted, nct, target_info, mir_instrs);
-    const IR_temporal_and_TC_type derefered_b = perf_auto_deref(&safe_b_type, b, highest_temporal, temporals_map, promoted, nct, target_info, mir_instrs);
+    const IR_temporal_and_TC_type raw_deref_a = perf_auto_deref(&safe_a_type, a, highest_temporal, temporals_map, promoted, nct, target_info, mir_instrs);
+    const IR_temporal_and_TC_type raw_deref_b = perf_auto_deref(&safe_b_type, b, highest_temporal, temporals_map, promoted, nct, target_info, mir_instrs);
+
+    IR_temporal_and_TC_type derefered_a = raw_deref_a;
+    IR_temporal_and_TC_type derefered_b = raw_deref_b;
+
+    if (derefered_a.type.ty == TC_TY_Enum && nct != NULL && derefered_a.type.info.type_id < nct->enums.len &&
+        nct->enums.array[derefered_a.type.info.type_id].has_backing_type) {
+        const TC_typeid bt = {
+            .ty = TC_TY_Primitive,
+            .info.primitive = nct->enums.array[derefered_a.type.info.type_id].backing_type
+        };
+        const uint64_t new_temp = (*highest_temporal)++;
+        mir_emit(mir_instrs, (MIR_instr){
+            .type = MIR_TY__CAST,
+            .info.cast = {
+                .dest = new_temp,
+                .src = derefered_a.temporal.val,
+                .from_type = TC_typeid_deep_copy(&derefered_a.type),
+                .to_type = bt,
+                .cast_kind = MIR_CAST_IMPLICIT,
+                .is_borrow_cast = false,
+                .is_mut_borrow = false
+            }
+        });
+        if (temporals_map->cap < new_temp + 1) TC_Entry_LIST_inflate(temporals_map, new_temp + 5);
+        while (temporals_map->len <= new_temp) TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+        temporals_map->array[new_temp] = (TC_Entry){
+            .known_temporal = true,
+            .type = bt,
+            .is_value_known = false,
+            .is_addressable = false,
+        };
+        derefered_a.temporal.val = new_temp;
+        derefered_a.type = bt;
+    }
+
+    if (derefered_b.type.ty == TC_TY_Enum && nct != NULL && derefered_b.type.info.type_id < nct->enums.len &&
+        nct->enums.array[derefered_b.type.info.type_id].has_backing_type) {
+        const TC_typeid bt = {
+            .ty = TC_TY_Primitive,
+            .info.primitive = nct->enums.array[derefered_b.type.info.type_id].backing_type
+        };
+        const uint64_t new_temp = (*highest_temporal)++;
+        mir_emit(mir_instrs, (MIR_instr){
+            .type = MIR_TY__CAST,
+            .info.cast = {
+                .dest = new_temp,
+                .src = derefered_b.temporal.val,
+                .from_type = TC_typeid_deep_copy(&derefered_b.type),
+                .to_type = bt,
+                .cast_kind = MIR_CAST_IMPLICIT,
+                .is_borrow_cast = false,
+                .is_mut_borrow = false
+            }
+        });
+        if (temporals_map->cap < new_temp + 1) TC_Entry_LIST_inflate(temporals_map, new_temp + 5);
+        while (temporals_map->len <= new_temp) TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
+        temporals_map->array[new_temp] = (TC_Entry){
+            .known_temporal = true,
+            .type = bt,
+            .is_value_known = false,
+            .is_addressable = false,
+        };
+        derefered_b.temporal.val = new_temp;
+        derefered_b.type = bt;
+    }
 
     {
         // check if derefered_a and derefered_b are number types
@@ -1059,14 +1146,14 @@ IR_temporal perf_autos(
     }
 
     const TC_typeid target_base =
-        can_be_implicit_casted(&current_type, &output_type_s)
+        can_be_implicit_casted(&current_type, &output_type_s, nct)
             ? output_type_s
             : ((output_type_s.ty == TC_TY_Ref || output_type_s.ty == TC_TY_MutRef)
                 ? (*output_type_s.info.contained)
                 : output_type_s);
 
     // Check standard widening OR constant narrowing
-    bool can_widen = can_be_implicit_casted(&current_type, &target_base);
+    bool can_widen = can_be_implicit_casted(&current_type, &target_base, nct);
     bool can_narrow = !can_widen && can_const_narrow(current_temp, &target_base, temporals_map, temporals_map_values);
 
     // if (!is_type_eq(&current_type, target_base) && can_be_implicit_casted(&current_type, target_base)) {

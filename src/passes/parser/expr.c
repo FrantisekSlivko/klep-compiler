@@ -513,7 +513,28 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
         } else {
             P_require_having_next_token(p, TT_StartCurlyBracket);
             Token t1 = P_next_token(p);
-            if (Token_cmp(t1, "::")) {
+            if (Token_cmp(t1, "(")) {
+                const IR_temporal_with_span val_expr = P_get_expr(p);
+                const Token end_tok = P_require_next_be(p, TT_EndBracket, SV_from_str_len(")", 1));
+                const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *t, .file_id = p->module_path_id}, &(TokenSpan){.sv = *end_tok, .file_id = p->module_path_id});
+                const IR_temporal rs = P_new_temporal(p);
+                P_emit(p, (IR_instr){
+                           .ty = IR_INST_TY__MAKE_ENUM_FROM_VALUE,
+                           .info.make_enum_from_value = {
+                               .dest = rs,
+                               .type = type,
+                               .src = val_expr.temp,
+                           }
+                       }, (IR_instr_error_info){
+                           .kind = IR_IEI_make_enum_from_value,
+                           .info.make_enum_from_value = {
+                               .expr = val_expr.span,
+                               .whole = whole,
+                           }
+                       });
+                P_track_temp_drop(p, rs, whole);
+                return P_expr_accesors_wrapper(p, (IR_temporal_with_span){rs, whole});
+            } else if (Token_cmp(t1, "::")) {
                 P_require_having_next_token(p, TT_Identifier);
                 const Token raw_variant_name = P_next_token(p);
                 variant_name = P_to_identifier(p, raw_variant_name);
@@ -521,7 +542,7 @@ IR_temporal_with_span P_get_expr_val(Parser* p) {
                 is_enum = true;
             } else if (!Token_cmp(t1, "{")) {
                 // error
-                P_syntax_error(p, t1, SV_from_str("expected either '{' or \"::\""));
+                P_syntax_error(p, t1, SV_from_str("expected either '{', '(' or \"::\""));
                 exit(1);
             }
         }

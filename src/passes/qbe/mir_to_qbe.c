@@ -39,8 +39,17 @@ SV reg_size_to_letter(const uint64_t align) {
 }
 
 
-void write_type(const TC_typeid* restrict t, TC_typeid_LIST* restrict qbe_mat_needing_types, FILE* restrict qbe_out, const TargetInfo* restrict target_info) {
+void write_type(const TC_typeid* restrict t, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, FILE* restrict qbe_out, const TargetInfo* restrict target_info) {
     if (t->ty == TC_TY_Void) INTERNAL_ERROR()
+    if (t->ty == TC_TY_Enum && nct != NULL && t->info.type_id < nct->enums.len &&
+        nct->enums.array[t->info.type_id].has_backing_type) {
+        const TC_typeid bt = {
+            .ty = TC_TY_Primitive,
+            .info.primitive = nct->enums.array[t->info.type_id].backing_type,
+        };
+        write_type(&bt, nct, qbe_mat_needing_types, qbe_out, target_info);
+        return;
+    }
     if (t->ty == TC_TY_Primitive) {
         switch (t->info.primitive) {
             case TC_Primitive__Int8: { fprintf(qbe_out, "sb "); return; }
@@ -82,6 +91,7 @@ void write_type(const TC_typeid* restrict t, TC_typeid_LIST* restrict qbe_mat_ne
 
 static void emit_qbe_field_members(
     const TC_typeid* restrict t,
+    const TC_TypeTable* restrict nct,
     const TC_typeid_LIST* restrict qbe_mat_needing_types,
     FILE* restrict qbe_out,
     const TargetInfo* restrict target_info,
@@ -96,7 +106,7 @@ static void emit_qbe_field_members(
         case TC_TY_Box:
         case TC_TY_External_Type: {
             if (*emitted_any) fprintf(qbe_out, ", ");
-            fprintf(qbe_out, "%c", qbe_store_type(t, target_info));
+            fprintf(qbe_out, "%c", qbe_store_type(t, nct, target_info));
             *emitted_any = true;
             break;
         }
@@ -117,12 +127,22 @@ static void emit_qbe_field_members(
         }
         case TC_TY_Array: {
             for (uint64_t i = 0; i < t->info.t_array.array_size; i++) {
-                emit_qbe_field_members(t->info.t_array.contained, qbe_mat_needing_types, qbe_out, target_info, emitted_any);
+                emit_qbe_field_members(t->info.t_array.contained, nct, qbe_mat_needing_types, qbe_out, target_info, emitted_any);
             }
             break;
         }
-        case TC_TY_Struct:
         case TC_TY_Enum: {
+            if (nct != NULL && t->info.type_id < nct->enums.len &&
+                nct->enums.array[t->info.type_id].has_backing_type) {
+                if (*emitted_any) fprintf(qbe_out, ", ");
+                fprintf(qbe_out, "%c", qbe_store_type(t, nct, target_info));
+                *emitted_any = true;
+                break;
+            }
+            [[fallthrough]];
+        }
+        // fallthrough for non-primitive enum
+        case TC_TY_Struct: {
             uint64_t id = 0;
             if (!is_reg_t(t, &id, qbe_mat_needing_types)) {
                 INTERNAL_ERROR("unregistered struct/enum field type in mir_type_prereg");
@@ -143,7 +163,7 @@ void mir_type_prereg(const TC_typeid* restrict t, const TC_TypeTable* restrict n
         const TC_structdef* sd = &nct->structs.array[t->info.type_id];
         bool emitted_any = false;
         for (size_t f = 0; f < sd->fields.len; f++) {
-            emit_qbe_field_members(&sd->fields.array[f].type, qbe_mat_needing_types, qbe_out, target_info, &emitted_any);
+            emit_qbe_field_members(&sd->fields.array[f].type, nct, qbe_mat_needing_types, qbe_out, target_info, &emitted_any);
         }
         if (!emitted_any) {
             fprintf(qbe_out, "b 0");
@@ -168,6 +188,10 @@ static void mir_type_prereg_deps(
         return;
     }
     if (t->ty != TC_TY_Struct && t->ty != TC_TY_Enum) {
+        return;
+    }
+    if (t->ty == TC_TY_Enum && nct != NULL && t->info.type_id < nct->enums.len &&
+        nct->enums.array[t->info.type_id].has_backing_type) {
         return;
     }
     uint64_t existing_id = 0;
@@ -228,6 +252,9 @@ void mir_types_preregister(const TC_TypeTable* restrict nct, const MIR_func_LIST
         mir_type_prereg_deps(&t, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
     }
     for (size_t n = 0; n < nct->enums.len; n++) {
+        if (nct->enums.array[n].has_backing_type) {
+            continue;
+        }
         const TC_typeid t = (TC_typeid) {
             .ty = TC_TY_Enum,
             .info.type_id = n
@@ -239,11 +266,20 @@ void mir_types_preregister(const TC_TypeTable* restrict nct, const MIR_func_LIST
 void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
 static void mir_instr_alloc_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info);
 static void mir_instr_builtin_call_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
+static void mir_instr_make_enum_from_value_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, SVList* restrict string_const_data);
 static void mir_instr_bounds_check_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict string_const_data);
 
-static bool qbe_subword_ext_op(const TC_typeid* restrict t, char out_op[6]) {
-    if (t->ty != TC_TY_Primitive) return false;
-    switch (t->info.primitive) {
+static bool qbe_subword_ext_op(const TC_typeid* restrict t, const TC_TypeTable* restrict nct, char out_op[6]) {
+    TC_Primitive_TY prim;
+    if (t->ty == TC_TY_Primitive) {
+        prim = t->info.primitive;
+    } else if (t->ty == TC_TY_Enum && nct != NULL && t->info.type_id < nct->enums.len &&
+               nct->enums.array[t->info.type_id].has_backing_type) {
+        prim = nct->enums.array[t->info.type_id].backing_type;
+    } else {
+        return false;
+    }
+    switch (prim) {
         case TC_Primitive__Int8:   memcpy(out_op, "extsb", 6); return true;
         case TC_Primitive__Int16:  memcpy(out_op, "extsh", 6); return true;
         case TC_Primitive__Uint8:
@@ -261,13 +297,13 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
         fprintf(qbe_out, "\n\nexport function ");
 
         if (fn->has_ret) {
-            write_type(&fn->ret_type, qbe_mat_needing_types, qbe_out, target_info);
+            write_type(&fn->ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
         }
         fprintf(qbe_out, "$main(");
     } else {
         fprintf(qbe_out, "\n\nfunction ");
         if (fn->has_ret) {
-            write_type(&fn->ret_type, qbe_mat_needing_types, qbe_out, target_info);
+            write_type(&fn->ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
 
         }
         fprintf(qbe_out, "$"SV_format"(", SV_v_args(fn->fn_raw_name));
@@ -275,9 +311,9 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
 
 
     for (size_t n = 0; n < fn->args.len; n++) {
-        write_type(&fn->args.array[n].type, qbe_mat_needing_types, qbe_out, target_info);
+        write_type(&fn->args.array[n].type, nct, qbe_mat_needing_types, qbe_out, target_info);
         char ext_op[6];
-        if (qbe_subword_ext_op(&fn->args.array[n].type, ext_op)) {
+        if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
             fprintf(qbe_out, "%%v%lu_raw", n+1);
         } else {
             fprintf(qbe_out, "%%v%lu", n+1);
@@ -292,7 +328,7 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
         fprintf(qbe_out, "@block_0\n");
         for (size_t n = 0; n < fn->args.len; n++) {
             char ext_op[6];
-            if (qbe_subword_ext_op(&fn->args.array[n].type, ext_op)) {
+            if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
                 fprintf(qbe_out, "  %%v%lu =w %s %%v%lu_raw\n", n+1, ext_op, n+1);
             }
         }
@@ -314,7 +350,12 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
     fprintf(qbe_out, "}\n");
 }
 
-static bool is_aggregate(const size_t size, const TC_type_ty ty) {
+static bool is_aggregate(const TC_typeid* restrict t, const size_t size, const TC_TypeTable* restrict nct) {
+    if (t != NULL && t->ty == TC_TY_Enum && nct != NULL && t->info.type_id < nct->enums.len &&
+        nct->enums.array[t->info.type_id].has_backing_type) {
+        return false;
+    }
+    const TC_type_ty ty = t->ty;
     return size > 8 ||
                 ty == TC_TY_Struct ||
                 ty == TC_TY_Enum ||
@@ -340,7 +381,7 @@ static void mir_instr_alloc_to_qbe(
         }
         case MIR_TY__READ_PTR_COPY:
         case MIR_TY__READ_PTR_MOVE: {
-            if (is_aggregate(instr->info.read_ptr.read_size, instr->info.read_ptr.value_type.ty)) {
+            if (is_aggregate(&instr->info.read_ptr.value_type, instr->info.read_ptr.read_size, nct)) {
                 const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
                 fprintf(qbe_out, "  %%v%lu =l alloc%lu %lu\n",
                         instr->info.read_ptr.dest, sa.align, sa.size);
@@ -366,6 +407,9 @@ static void mir_instr_alloc_to_qbe(
             break;
         }
         case MIR_TY__MAKE_ENUM: {
+            if (nct->enums.array[instr->info.make_enum.enum_type_id].has_backing_type) {
+                break;
+            }
             const SizeAlign e_sa = instr->info.make_enum.sa;
             const SV rg = reg_size_to_letter(target_info->ptr_size);
             fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.make_enum.dest, SV_v_args(rg), e_sa.align, e_sa.size); // ptr
@@ -384,7 +428,7 @@ static void mir_instr_alloc_to_qbe(
             if (instr->info.builtin_call.has_dest) {
                 const TC_typeid* ret_t = &instr->info.builtin_call.ret_type;
                 const SizeAlign sa = calc_size_of(ret_t, nct, target_info);
-                if (is_aggregate(sa.size, ret_t->ty)) {
+                if (is_aggregate(ret_t, sa.size, nct)) {
                     const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
                     fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n",
                             instr->info.builtin_call.dest, SV_v_args(ptr_reg), sa.align, sa.size);
@@ -423,7 +467,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         case MIR_TY__CONST_INT: {
             // const SizeAlign sa = calc_size_of(&instr->info.const_int.type, nct, target_info);
             // const SV val_st_sz = reg_size_to_letter(sa.size);
-            const char val_ty = qbe_val_type(&instr->info.const_int.type, target_info);
+            const char val_ty = qbe_val_type(&instr->info.const_int.type, nct, target_info);
             fprintf(qbe_out, "  %%v%lu =%c copy %li\n", instr->info.const_int.dest, val_ty, instr->info.const_int.val);
             break;
         }
@@ -450,20 +494,20 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__MOVE:
         case MIR_TY__COPY: {
-            const char val_ty = qbe_val_type(&instr->info.move.type, target_info);
+            const char val_ty = qbe_val_type(&instr->info.move.type, nct, target_info);
             fprintf(qbe_out, "  %%v%lu =%c copy %%v%lu\n", instr->info.move.dest, val_ty, instr->info.move.src);
             break;
         }
         case MIR_TY__LOAD: {
             char ck[2];
-            qbe_fn_call_type(&instr->info.load.type, target_info, ck);
+            qbe_fn_call_type(&instr->info.load.type, nct, target_info, ck);
             SV rs;
             if (ck[0] == ' ') {
                 rs = (SV) {.start = &ck[1], .len = 1};
             } else {
                 rs = (SV) {.start = ck, .len = 2};
             }
-            const char val_ty = qbe_val_type(&instr->info.load.type, target_info);
+            const char val_ty = qbe_val_type(&instr->info.load.type, nct, target_info);
             fprintf(qbe_out, "  %%v%lu =%c load"SV_format" %%v%lu\n",
                     instr->info.load.dest, val_ty, SV_v_args(rs), instr->info.load.slot);
             break;
@@ -471,11 +515,11 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         case MIR_TY__STORE_INIT:
         case MIR_TY__STORE_ASSIGN: {
             const SizeAlign sa = calc_size_of(&instr->info.store.val_type, nct, target_info);
-            const bool is_aggregate_v = is_aggregate(sa.size, instr->info.store.val_type.ty);
+            const bool is_aggregate_v = is_aggregate(&instr->info.store.val_type, sa.size, nct);
             if (instr->info.store.is_val_stack && is_aggregate_v) { // instr->info.store.is_val_stack
                 fprintf(qbe_out, "  blit %%v%lu, %%v%lu, %lu\n", instr->info.store.val, instr->info.store.ptr, sa.size);
             } else {
-                const char st_ty = qbe_store_type(&instr->info.store.val_type, target_info);
+                const char st_ty = qbe_store_type(&instr->info.store.val_type, nct, target_info);
                 fprintf(qbe_out, "  store%c %%v%lu, %%v%lu\n", st_ty, instr->info.store.val, instr->info.store.ptr);
             }
 
@@ -490,7 +534,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                         instr->info.read_ptr.ptr, instr->info.read_ptr.offset);
             }
             // load or blit
-            if (is_aggregate(instr->info.read_ptr.read_size, instr->info.read_ptr.value_type.ty)) {
+            if (is_aggregate(&instr->info.read_ptr.value_type, instr->info.read_ptr.read_size, nct)) {
                 // const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
                 // fprintf(qbe_out, "  %%v%lu =l alloc%lu %lu\n",
                 //         instr->info.read_ptr.dest, sa.align, sa.size);
@@ -503,14 +547,14 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 }
             } else {
                 char ck[2];
-                qbe_fn_call_type(&instr->info.read_ptr.value_type, target_info, ck);
+                qbe_fn_call_type(&instr->info.read_ptr.value_type, nct, target_info, ck);
                 SV rs;
                 if (ck[0] == ' ') {
                     rs = (SV) {.start = &ck[1], .len = 1};
                 } else {
                     rs = (SV) {.start = ck, .len = 2};
                 }
-                const char val_ty = qbe_val_type(&instr->info.read_ptr.value_type, target_info);
+                const char val_ty = qbe_val_type(&instr->info.read_ptr.value_type, nct, target_info);
                 if (instr->info.read_ptr.offset != 0) {
                     fprintf(qbe_out, "  %%v%lu =%c load"SV_format" %%rp%lu_ptr\n",
                             instr->info.read_ptr.dest, val_ty, SV_v_args(rs), instr->info.read_ptr.dest);
@@ -556,10 +600,10 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 fprintf(qbe_out, "  %%si%luoff%lu =l add %%v%lu, %u\n", instr->info.struct_init.dest, f, instr->info.struct_init.dest, field.offset);
 
                 const SizeAlign sa = calc_size_of(&sd->fields.array[f].type, nct, target_info);
-                if (is_aggregate(sa.size, sd->fields.array[f].type.ty)) {
+                if (is_aggregate(&sd->fields.array[f].type, sa.size, nct)) {
                     fprintf(qbe_out, "  blit %%v%lu, %%si%luoff%lu, %lu\n", field.temp, instr->info.struct_init.dest, f, sa.size);
                 } else {
-                    const char st_ty = qbe_store_type(&sd->fields.array[f].type, target_info);
+                    const char st_ty = qbe_store_type(&sd->fields.array[f].type, nct, target_info);
                     fprintf(qbe_out, "  store%c %%v%lu, %%si%luoff%lu\n", st_ty, field.temp, instr->info.struct_init.dest, f);
                 }
 
@@ -573,7 +617,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             const SizeAlign item_sa = calc_size_of(&instr->info.make_array.item_type, nct, target_info);
             const size_t total_bytes = count * item_sa.size;
             const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
-            const bool item_is_aggregate = is_aggregate(item_sa.size, instr->info.make_array.item_type.ty);
+            const bool item_is_aggregate = is_aggregate(&instr->info.make_array.item_type, item_sa.size, nct);
             if (instr->info.make_array.is_heap) {
                 // allocate heap buffer for elements: %ma<dest>_buf =l call $malloc(l <bytes>)
                 fprintf(qbe_out, "  %%ma%lu_buf ="SV_format" call $malloc("SV_format" %lu)\n", dest, SV_v_args(ptr_reg), SV_v_args(ptr_reg), total_bytes);
@@ -585,7 +629,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                         if (item_is_aggregate) {
                             fprintf(qbe_out, "  blit %%v%lu, %%ma%lu_buf, %lu\n", item_temp, dest, item_sa.size);
                         } else {
-                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, target_info);
+                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
                             fprintf(qbe_out, "  store%c %%v%lu, %%ma%lu_buf\n", st_ty, item_temp, dest);
                         }
                     } else {
@@ -593,7 +637,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                         if (item_is_aggregate) {
                             fprintf(qbe_out, "  blit %%v%lu, %%ma%lu_el%lu, %lu\n", item_temp, dest, i, item_sa.size);
                         } else {
-                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, target_info);
+                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
                             fprintf(qbe_out, "  store%c %%v%lu, %%ma%lu_el%lu\n", st_ty, item_temp, dest, i);
                         }
                     }
@@ -620,7 +664,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                         if (item_is_aggregate) {
                             fprintf(qbe_out, "  blit %%v%lu, %%v%lu, %lu\n", item_temp, dest, item_sa.size);
                         } else {
-                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, target_info);
+                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
                             fprintf(qbe_out, "  store%c %%v%lu, %%v%lu\n", st_ty, item_temp, dest);
                         }
                     } else {
@@ -628,7 +672,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                         if (item_is_aggregate) {
                             fprintf(qbe_out, "  blit %%v%lu, %%ma%lu_el%lu, %lu\n", item_temp, dest, i, item_sa.size);
                         } else {
-                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, target_info);
+                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
                             fprintf(qbe_out, "  store%c %%v%lu, %%ma%lu_el%lu\n", st_ty, item_temp, dest, i);
                         }
                     }
@@ -637,11 +681,30 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             break;
         }
         case MIR_TY__MAKE_ENUM: {
+            const TC_enumdef edef = nct->enums.array[instr->info.make_enum.enum_type_id];
+            if (edef.has_backing_type) {
+                const TC_typeid bt = {
+                    .ty = TC_TY_Primitive,
+                    .info.primitive = edef.backing_type
+                };
+                const char val_ty = qbe_val_type(&bt, nct, target_info);
+                const TC_enumdef_variant* var = &edef.variants.array[instr->info.make_enum.variant_idx];
+                if (edef.backing_type == TC_Primitive__Float32 || edef.backing_type == TC_Primitive__Float64) {
+                    fprintf(qbe_out, "  %%v%lu =%c copy %c_%.17g\n",
+                            instr->info.make_enum.dest, val_ty, val_ty, var->backing_val.float_val);
+                } else if (edef.backing_type >= TC_Primitive__Int8 && edef.backing_type <= TC_Primitive__Int64) {
+                    fprintf(qbe_out, "  %%v%lu =%c copy %li\n",
+                            instr->info.make_enum.dest, val_ty, var->backing_val.signed_val);
+                } else {
+                    fprintf(qbe_out, "  %%v%lu =%c copy %lu\n",
+                            instr->info.make_enum.dest, val_ty, var->backing_val.unsigned_val);
+                }
+                break;
+            }
 
             const SizeAlign e_sa = instr->info.make_enum.sa;
             // const SV rg = reg_size_to_letter(target_info->ptr_size);
             // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", instr->info.make_enum.dest, SV_v_args(rg), e_sa.align, e_sa.size); // ptr
-            const TC_enumdef edef = nct->enums.array[instr->info.make_enum.enum_type_id];
 
             // discriminant
             const SV ds_s = reg_size_to_letter(edef.discriminant_size);
@@ -660,10 +723,10 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 
                 const MIR_temporal_id arg = instr->info.make_enum.args.array[v];
 
-                if (is_aggregate(sa.size, edefv.values[v].ty)) {
+                if (is_aggregate(&edefv.values[v], sa.size, nct)) {
                     fprintf(qbe_out, "  blit %%v%lu, %%ei%luoff%lu, %lu\n", arg, instr->info.make_enum.dest, v, sa.size);
                 } else {
-                    const char st_ty = qbe_store_type(&edefv.values[v], target_info);
+                    const char st_ty = qbe_store_type(&edefv.values[v], nct, target_info);
                     fprintf(qbe_out, "  store%c %%v%lu, %%ei%luoff%lu\n", st_ty, arg, instr->info.make_enum.dest, v);
                 }
 
@@ -673,10 +736,30 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
 
             break;
         }
+        case MIR_TY__MAKE_ENUM_FROM_VALUE: {
+            mir_instr_make_enum_from_value_to_qbe(instr, qbe_out, nct, target_info, string_const_data);
+            break;
+        }
         case MIR_TY__CAST: {
-            if (instr->info.cast.from_type.ty == TC_TY_Primitive && instr->info.cast.to_type.ty == TC_TY_Primitive) {
-                const TC_primitive_classification from = tc_primitive_classification(instr->info.cast.from_type.info.primitive);
-                const TC_primitive_classification to = tc_primitive_classification(instr->info.cast.to_type.info.primitive);
+            TC_typeid from_type = instr->info.cast.from_type;
+            TC_typeid to_type = instr->info.cast.to_type;
+            if (from_type.ty == TC_TY_Enum && nct != NULL && from_type.info.type_id < nct->enums.len &&
+                nct->enums.array[from_type.info.type_id].has_backing_type) {
+                from_type = (TC_typeid){
+                    .ty = TC_TY_Primitive,
+                    .info.primitive = nct->enums.array[from_type.info.type_id].backing_type
+                };
+            }
+            if (to_type.ty == TC_TY_Enum && nct != NULL && to_type.info.type_id < nct->enums.len &&
+                nct->enums.array[to_type.info.type_id].has_backing_type) {
+                to_type = (TC_typeid){
+                    .ty = TC_TY_Primitive,
+                    .info.primitive = nct->enums.array[to_type.info.type_id].backing_type
+                };
+            }
+            if (from_type.ty == TC_TY_Primitive && to_type.ty == TC_TY_Primitive) {
+                const TC_primitive_classification from = tc_primitive_classification(from_type.info.primitive);
+                const TC_primitive_classification to = tc_primitive_classification(to_type.info.primitive);
 
                 fprintf(qbe_out, "  %%v%lu =", instr->info.cast.dest);
 
@@ -686,12 +769,12 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                     } else if (from.primitive_byte_size == 4 && to.primitive_byte_size == 8) {
                         fprintf(qbe_out, "d exts %%v%lu\n", instr->info.cast.src);
                     } else if (from.primitive_byte_size == to.primitive_byte_size) {
-                        fprintf(qbe_out, "%c copy %%v%lu\n", qbe_val_type(&instr->info.cast.to_type, target_info), instr->info.cast.src);
+                        fprintf(qbe_out, "%c copy %%v%lu\n", qbe_val_type(&to_type, nct, target_info), instr->info.cast.src);
                     } else {
                         INTERNAL_ERROR()
                     }
-                } else if (instr->info.cast.to_type.info.primitive == TC_Primitive__Bool) {
-                    const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
+                } else if (to_type.info.primitive == TC_Primitive__Bool) {
+                    const char tc = qbe_val_type(&from_type, nct, target_info);
                     if (tc == 's') {
                         fprintf(qbe_out, "w cnes %%v%lu, s_0\n", instr->info.cast.src);
                     } else if (tc == 'd') {
@@ -701,13 +784,13 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                     }
                 } else if (!from.is_float_primitive && to.is_float_primitive) {
                     const char singed = from.is_signed_int_primitive ? 's' : 'u';
-                    const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
-                    const char to_c = qbe_val_type(&instr->info.cast.to_type, target_info);
+                    const char tc = qbe_val_type(&from_type, nct, target_info);
+                    const char to_c = qbe_val_type(&to_type, nct, target_info);
 
                     fprintf(qbe_out, "%c %c%ctof %%v%lu\n", to_c, singed, tc, instr->info.cast.src);
                 } else if (from.is_float_primitive && !to.is_float_primitive) {
-                    const char tc = qbe_val_type(&instr->info.cast.from_type, target_info);
-                    const char to_c = qbe_val_type(&instr->info.cast.to_type, target_info);
+                    const char tc = qbe_val_type(&from_type, nct, target_info);
+                    const char to_c = qbe_val_type(&to_type, nct, target_info);
                     const char singed = to.is_signed_int_primitive ? 's' : 'u';
 
                     fprintf(qbe_out, "%c %cto%ci %%v%lu\n", to_c, tc, singed, instr->info.cast.src);
@@ -789,7 +872,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             if (instr->info.binop.type.ty != TC_TY_Primitive) {
                 INTERNAL_ERROR()
             }
-            const char val_ty = qbe_val_type(&instr->info.binop.type, target_info);
+            const char val_ty = qbe_val_type(&instr->info.binop.type, nct, target_info);
             SV op = {0};
             switch (instr->info.binop.op) {
                 case MIR_BINOP_ADD: { op = (SV) {.start="add", .len=3}; break; }
@@ -915,7 +998,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 }
             }
 
-            const char rg = qbe_val_type(&instr->info.cmp.type, target_info);
+            const char rg = qbe_val_type(&instr->info.cmp.type, nct, target_info);
             fprintf(qbe_out, "%c ", rg);
 
             fprintf(qbe_out, "%%v%lu, %%v%lu\n", instr->info.cmp.a, instr->info.cmp.b);
@@ -932,14 +1015,14 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__CALL: {
             char ext_op[6];
-            const bool needs_ext = instr->info.call.has_dest && qbe_subword_ext_op(&instr->info.call.ret_type, ext_op);
+            const bool needs_ext = instr->info.call.has_dest && qbe_subword_ext_op(&instr->info.call.ret_type, nct, ext_op);
             if (instr->info.call.has_dest) {
                 if (needs_ext) {
                     fprintf(qbe_out, "  %%v%lu_raw =", instr->info.call.dest);
                 } else {
                     fprintf(qbe_out, "  %%v%lu =", instr->info.call.dest);
                 }
-                write_type(&instr->info.call.ret_type, qbe_mat_needing_types, qbe_out, target_info);
+                write_type(&instr->info.call.ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
             } else {
                 fprintf(qbe_out, "  ");
             }
@@ -949,7 +1032,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 // char ck[2];
                 // qbe_fn_call_type(&instr->info.call.arg_types.array[n], target_info, ck);
 
-                write_type(&instr->info.call.arg_types.array[n], qbe_mat_needing_types, qbe_out, target_info);
+                write_type(&instr->info.call.arg_types.array[n], nct, qbe_mat_needing_types, qbe_out, target_info);
 
                 fprintf(qbe_out, " %%v%lu", instr->info.call.args.array[n]);
                 if (n + 1 != instr->info.call.args.len) {
@@ -985,14 +1068,28 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 || instr->info.phi.type.ty == TC_TY_List
                 || instr->info.phi.type.ty == TC_TY_Slice
                 || instr->info.phi.type.ty == TC_TY_MutSlice
-                || instr->info.phi.type.ty == TC_TY_Box) {
+                || instr->info.phi.type.ty == TC_TY_Box
+            ) {
                 rg = reg_size_to_letter(target_info->ptr_size);
-                } else if (instr->info.phi.type.ty == TC_TY_Primitive) {
-                    const SizeAlign sa = calc_size_of(&instr->info.phi.type, nct, target_info);
-                    rg = reg_size_to_letter(sa.size >= 8 ? 8 : 4);
-                } else {
-                    UNIMPLEMENTED()
-                }
+            } else if (instr->info.phi.type.ty == TC_TY_Primitive ||
+                (instr->info.phi.type.ty == TC_TY_Enum && nct != NULL &&
+                instr->info.phi.type.info.type_id < nct->enums.len &&
+                nct->enums.array[instr->info.phi.type.info.type_id].has_backing_type)
+            ) {
+                const char vt = qbe_val_type(&instr->info.phi.type, nct, target_info);
+
+                static const char w_ch[] = "w";
+                static const char l_ch[] = "l";
+                static const char s_ch[] = "s";
+                static const char d_ch[] = "d";
+
+                // static const char w_ch = 'w', l_ch = 'l', s_ch = 's', d_ch = 'd';
+                const char* p_ch = vt == 'l' ? l_ch : (vt == 's' ? s_ch : (vt == 'd' ? d_ch : w_ch));
+                rg = (SV){ .start = p_ch, .len = 1 };
+            } else {
+                rg = (SV) {.start="a", 1}; // to make compiler satisfied
+                UNIMPLEMENTED()
+            }
             fprintf(qbe_out, "  %%v%lu ="SV_format" phi ", instr->info.phi.dest, SV_v_args(rg));
             for (size_t n = 0; n < instr->info.phi.args.len; n++) {
                 fprintf(qbe_out, "@block_%lu %%v%lu", instr->info.phi.args.array[n].block_id, instr->info.phi.args.array[n].temp);
@@ -1018,6 +1115,7 @@ typedef enum {
     BI_HELPER_LIST_PUSH = 0,
     BI_HELPER_LIST_RESERVE,
     BI_HELPER_PRINT_BOOL,
+    BI_HELPER_INVALID_ENUM_PANIC,
 } BuiltinHelperKind;
 
 typedef struct {
@@ -1142,6 +1240,15 @@ void mir_emit_pending_builtin_helpers(FILE* restrict qbe_out, const TargetInfo* 
                     SV_v_args(ptr_reg), SV_v_args(ptr_reg));
             fprintf(qbe_out, "  ret\n");
             fprintf(qbe_out, "}\n");
+        } else if (k.kind == BI_HELPER_INVALID_ENUM_PANIC) {
+            fprintf(qbe_out, "\ndata $__klep_invalid_enum_fmt = { b \"runtime error: invalid enum value for %%s\\n\", b 0 }\n");
+            fprintf(qbe_out, "function $__klep_invalid_enum_panic("SV_format" %%enum_name) {\n", SV_v_args(ptr_reg));
+            fprintf(qbe_out, "@entry\n");
+            fprintf(qbe_out, "  call $dprintf(w 2, "SV_format" $__klep_invalid_enum_fmt, ..., "SV_format" %%enum_name)\n",
+                    SV_v_args(ptr_reg), SV_v_args(ptr_reg));
+            fprintf(qbe_out, "  call $exit(w 1)\n");
+            fprintf(qbe_out, "  ret\n");
+            fprintf(qbe_out, "}\n");
         }
     }
     builtin_helpers_len = 0;
@@ -1161,6 +1268,55 @@ static size_t intern_qbe_sv(SVList* restrict string_const_data, const SV sv) {
 
 static size_t intern_qbe_str(SVList* restrict string_const_data, const char* s) {
     return intern_qbe_sv(string_const_data, SV_from_str(s));
+}
+
+static void mir_instr_make_enum_from_value_to_qbe(
+    const MIR_instr* restrict instr,
+    FILE* restrict qbe_out,
+    const TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info,
+    SVList* restrict string_const_data
+) {
+    const TC_enumdef* edef = &nct->enums.array[instr->info.make_enum_from_value.enum_type_id];
+    const TC_typeid bt = {
+        .ty = TC_TY_Primitive,
+        .info.primitive = edef->backing_type
+    };
+    const char val_ty = qbe_val_type(&bt, nct, target_info);
+    const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+    const uint64_t bid = builtin_qbe_counter++;
+
+    for (size_t v = 0; v < edef->variants.len; v++) {
+        const TC_enumdef_variant* var = &edef->variants.array[v];
+        if (edef->backing_type == TC_Primitive__Float32 || edef->backing_type == TC_Primitive__Float64) {
+            fprintf(qbe_out, "  %%mefv_%lu_cmp_%zu =w ceq%c %%v%lu, %c_%.17g\n",
+                    bid, v, val_ty, instr->info.make_enum_from_value.src, val_ty, var->backing_val.float_val);
+        } else if (edef->backing_type >= TC_Primitive__Int8 && edef->backing_type <= TC_Primitive__Int64) {
+            fprintf(qbe_out, "  %%mefv_%lu_cmp_%zu =w ceq%c %%v%lu, %li\n",
+                    bid, v, val_ty, instr->info.make_enum_from_value.src, var->backing_val.signed_val);
+        } else {
+            fprintf(qbe_out, "  %%mefv_%lu_cmp_%zu =w ceq%c %%v%lu, %lu\n",
+                    bid, v, val_ty, instr->info.make_enum_from_value.src, var->backing_val.unsigned_val);
+        }
+        fprintf(qbe_out, "  jnz %%mefv_%lu_cmp_%zu, @mefv_%lu_ok, @mefv_%lu_next_%zu\n",
+                bid, v, bid, bid, v);
+        fprintf(qbe_out, "@mefv_%lu_next_%zu\n", bid, v);
+    }
+
+    record_builtin_helper((BuiltinHelperKey){
+        .kind = BI_HELPER_INVALID_ENUM_PANIC,
+        .is_agg = false,
+        .val_ty = 'w',
+        .st_ty = 'w',
+        .elem_size = 0,
+    });
+    const size_t name_idx = intern_qbe_sv(string_const_data, edef->name.span.sv);
+    fprintf(qbe_out, "  call $__klep_invalid_enum_panic("SV_format" $str%zu)\n",
+            SV_v_args(ptr_reg), name_idx);
+
+    fprintf(qbe_out, "@mefv_%lu_ok\n", bid);
+    fprintf(qbe_out, "  %%v%lu =%c copy %%v%lu\n",
+            instr->info.make_enum_from_value.dest, val_ty, instr->info.make_enum_from_value.src);
 }
 
 static void mir_instr_bounds_check_to_qbe(
@@ -1212,7 +1368,7 @@ static void mir_instr_builtin_call_to_qbe(
             const MIR_temporal_id val_temp = instr->info.builtin_call.args.array[1];
             const TC_typeid* elem_t = builtin_list_elem_type(instr);
             const SizeAlign elem_sa = calc_size_of(elem_t, nct, target_info);
-            const bool elem_is_agg = is_aggregate(elem_sa.size, elem_t->ty);
+            const bool elem_is_agg = is_aggregate(elem_t, elem_sa.size, nct);
 
             if (elem_is_agg) {
                 record_builtin_helper((BuiltinHelperKey){
@@ -1225,8 +1381,8 @@ static void mir_instr_builtin_call_to_qbe(
                 fprintf(qbe_out, "  call $__klep_list_push_agg_%zu("SV_format" %%v%lu, "SV_format" %%v%lu)\n",
                         elem_sa.size, SV_v_args(ptr_reg), list_ptr, SV_v_args(ptr_reg), val_temp);
             } else {
-                const char val_ty = qbe_val_type(elem_t, target_info);
-                const char st_ty = qbe_store_type(elem_t, target_info);
+                const char val_ty = qbe_val_type(elem_t, nct, target_info);
+                const char st_ty = qbe_store_type(elem_t, nct, target_info);
                 record_builtin_helper((BuiltinHelperKey){
                     .kind = BI_HELPER_LIST_PUSH,
                     .is_agg = false,
@@ -1243,7 +1399,7 @@ static void mir_instr_builtin_call_to_qbe(
             const MIR_temporal_id list_ptr = instr->info.builtin_call.args.array[0];
             const TC_typeid* elem_t = builtin_list_elem_type(instr);
             const SizeAlign elem_sa = calc_size_of(elem_t, nct, target_info);
-            const bool elem_is_agg = is_aggregate(elem_sa.size, elem_t->ty);
+            const bool elem_is_agg = is_aggregate(elem_t, elem_sa.size, nct);
 
             fprintf(qbe_out, "  %%bi_%lu_ptr ="SV_format" load"SV_format" %%v%lu\n",
                     bid, SV_v_args(ptr_reg), SV_v_args(ptr_reg), list_ptr);
@@ -1265,14 +1421,14 @@ static void mir_instr_builtin_call_to_qbe(
                     fprintf(qbe_out, "  blit %%bi_%lu_el, %%v%lu, %zu\n", bid, dest, elem_sa.size);
                 } else {
                     char ck[2];
-                    qbe_fn_call_type(elem_t, target_info, ck);
+                    qbe_fn_call_type(elem_t, nct, target_info, ck);
                     SV rs;
                     if (ck[0] == ' ') {
                         rs = (SV){ .start = &ck[1], .len = 1 };
                     } else {
                         rs = (SV){ .start = ck, .len = 2 };
                     }
-                    const char val_ty = qbe_val_type(elem_t, target_info);
+                    const char val_ty = qbe_val_type(elem_t, nct, target_info);
                     fprintf(qbe_out, "  %%v%lu =%c load"SV_format" %%bi_%lu_el\n",
                             dest, val_ty, SV_v_args(rs), bid);
                 }
@@ -1446,7 +1602,7 @@ void mir_emit_type_def(const TC_typeid* t, const TC_TypeTable* nct, const Target
     switch (t->ty) {
         case TC_TY_Void: INTERNAL_ERROR()
         case TC_TY_Primitive: {
-            write_type(t, NULL, qbe_type_out, target_info);
+            write_type(t, nct, NULL, qbe_type_out, target_info);
             break;
         }
         case TC_TY_Struct:

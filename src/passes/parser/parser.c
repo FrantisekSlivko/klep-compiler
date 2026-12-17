@@ -1161,6 +1161,12 @@ void P_get_while_stmt(Parser* p) {
                                     }
                                     break;
                                 }
+                                case IR_INST_TY__MAKE_ENUM_FROM_VALUE: {
+                                    if (instr->info.make_enum_from_value.src.val == what_to_replace.val) {
+                                        instr->info.make_enum_from_value.src.val = replace_with.val;
+                                    }
+                                    break;
+                                }
                                 case IR_INST_TY__OP_ADD:
                                 case IR_INST_TY__OP_SUB:
                                 case IR_INST_TY__OP_DIV:
@@ -3273,7 +3279,7 @@ void P_get_top_fn(Parser* p) {
 }
 
 void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restrict variants,
-                              const SV* restrict raw_enum_name) {
+                              const SV* restrict raw_enum_name, const bool is_primitive_enum) {
     while (1) {
         P_require_having_next_token(p, TT_EndCurlyBracket);
 
@@ -3292,12 +3298,96 @@ void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restr
                                              .name = {variant_name, P_span(p, raw_variant_name)},
                                              .values_len = 0,
                                              .values = NULL,
+                                             .has_explicit_value = false,
                                          });
         }
         if (Token_cmp(comma_or_vals, "}")) break;
         if (Token_cmp(comma_or_vals, ",")) continue;
 
-        if (Token_cmp(comma_or_vals, "(")) {
+        if (Token_cmp(comma_or_vals, "=")) {
+            if (!is_primitive_enum) {
+                P_syntax_error(p, comma_or_vals, SV_from_str("cannot assign value to variant of enum without backing type"));
+                exit(1);
+            }
+            P_require_having_next_token(p, TT_Identifier);
+            const Token lit_tok = P_next_token(p);
+            IR_enumdef_variant v = {
+                .name = {variant_name, P_span(p, raw_variant_name)},
+                .values_len = 0,
+                .values = NULL,
+                .has_explicit_value = true,
+            };
+
+            if (Token_cmp(lit_tok, "true") || Token_cmp(lit_tok, "True") ||
+                Token_cmp(lit_tok, "false") || Token_cmp(lit_tok, "False")) {
+                v.literal_kind = IR_ENUM_LIT_BOOL;
+                v.int_val = (Token_cmp(lit_tok, "true") || Token_cmp(lit_tok, "True")) ? 1 : 0;
+                v.value_span = P_span(p, lit_tok);
+            } else if (lit_tok->start[0] == '\'') {
+                int64_t ch_val = 0;
+                P_parse_char_literal(p, lit_tok, &ch_val);
+                v.literal_kind = IR_ENUM_LIT_CHAR;
+                v.int_val = ch_val;
+                v.value_span = P_span(p, lit_tok);
+            } else {
+                const bool is_negative = Token_cmp(lit_tok, "-");
+                Token num_tok = lit_tok;
+                TokenSpan val_span = P_span(p, lit_tok);
+                if (is_negative) {
+                    P_require_having_next_token(p, TT_Identifier);
+                    num_tok = P_next_token(p);
+                    val_span = TS_merge(&val_span, &(TokenSpan){.sv = *num_tok, .file_id = p->module_path_id});
+                }
+
+                if (num_tok->len == 0 || num_tok->start[0] < '0' || num_tok->start[0] > '9') {
+                    P_syntax_error(p, num_tok, SV_from_str("expected literal value"));
+                    exit(1);
+                }
+
+                bool is_float = false;
+                for (size_t n = 0; n < num_tok->len; n++) {
+                    if (num_tok->start[n] == '.') {
+                        if (is_float) {
+                            P_syntax_error(p, num_tok, SV_from_str("malformed float"));
+                            exit(1);
+                        }
+                        is_float = true;
+                    }
+                }
+
+                if (is_float) {
+                    float64_t fval = EX_token_to_float(p, num_tok);
+                    if (is_negative) {
+                        fval = -fval;
+                    }
+                    v.literal_kind = IR_ENUM_LIT_FLOAT;
+                    v.float_val = fval;
+                    v.value_span = val_span;
+                } else {
+                    int64_t ival = EX_token_to_int(p, num_tok);
+                    if (is_negative) {
+                        ival = -ival;
+                    }
+                    v.literal_kind = IR_ENUM_LIT_INT;
+                    v.int_val = ival;
+                    v.value_span = val_span;
+                }
+            }
+
+            IR_enumdef_variant_LIST_push(variants, v);
+
+            P_require_having_next_token(p, TT_EndCurlyBracket);
+            const Token end = P_next_token(p);
+            if (Token_cmp(end, ",")) continue;
+            if (Token_cmp(end, "}")) break;
+
+            P_syntax_error(p, end, SV_from_str("expected either ',' or '}'"));
+            exit(1);
+        } else if (Token_cmp(comma_or_vals, "(")) {
+            if (is_primitive_enum) {
+                P_syntax_error(p, comma_or_vals, SV_from_str("primitive enum variants cannot carry payloads"));
+                exit(1);
+            }
             IR_typeuse_LIST irts = IR_typeuse_LIST_new();
 
             while (1) {
@@ -3318,7 +3408,8 @@ void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restr
             IR_enumdef_variant_LIST_push(variants, (IR_enumdef_variant){
                                              .name = {variant_name, P_span(p, raw_variant_name)},
                                              .values = irts.array, // res,
-                                             .values_len = irts.len
+                                             .values_len = irts.len,
+                                             .has_explicit_value = false,
                                          });
 
             P_require_having_next_token(p, TT_EndCurlyBracket);
@@ -3330,7 +3421,7 @@ void P_get_enum_variants_defs(Parser* restrict p, IR_enumdef_variant_LIST* restr
             P_syntax_error(p, end, SV_from_str("expected either ',' or '}'"));
             exit(1);
         } else {
-            P_syntax_error(p, comma_or_vals, SV_from_str("expected either ',', '(' or '}'"));
+            P_syntax_error(p, comma_or_vals, SV_from_str("expected either ',', '=', '(' or '}'"));
             exit(1);
         }
     }
@@ -3353,16 +3444,27 @@ void P_get_top_enum(Parser* p, const IR_attribute_LIST attrs) {
 
     P_assert_valid_custom_type_name(p, enum_name, raw_enum_name);
 
+    bool has_backing_type = false;
+    IR_typeuse backing_type_use = {0};
+    P_require_having_next_token(p, TT_StartCurlyBracket);
+    if (Token_cmp(P_peek_token(p), ":")) {
+        P_next_token(p); // ':'
+        has_backing_type = true;
+        backing_type_use = P_get_typeuse(p, false);
+    }
+
     P_require_next_be(p, TT_StartCurlyBracket, SV_from_str_len("{", 1));
 
     IR_enumdef_variant_LIST variants = IR_enumdef_variant_LIST_new();
 
-    P_get_enum_variants_defs(p, &variants, raw_enum_name);
+    P_get_enum_variants_defs(p, &variants, raw_enum_name, has_backing_type);
 
     IR_enumdef_LIST_push(&p->type_table.enums, (IR_enumdef){
                              .name = {enum_name, P_span(p, raw_enum_name)},
                              .variants = variants,
                              .attrs = attrs,
+                             .has_backing_type = has_backing_type,
+                             .backing_type_use = backing_type_use,
                          });
 }
 
@@ -3453,7 +3555,7 @@ void P_get_top_generic_enum(Parser* p, const IR_attribute_LIST attrs) {
 
     IR_enumdef_variant_LIST variants = IR_enumdef_variant_LIST_new();
 
-    P_get_enum_variants_defs(p, &variants, raw_generic_name);
+    P_get_enum_variants_defs(p, &variants, raw_generic_name, false);
 
     IR_generic_enumdef_LIST_push(&p->type_table.generic_enums, (IR_generic_enumdef){
                                      .name = {generic_name, P_span(p, raw_generic_name), 0},

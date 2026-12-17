@@ -111,6 +111,11 @@ typedef struct {
     TC_typeid* values;
     /// =0 if without values
     size_t values_len;
+    union {
+        int64_t signed_val;
+        uint64_t unsigned_val;
+        double float_val;
+    } backing_val;
 } TC_enumdef_variant;
 init_prefixed_full_list_type(TC_enumdef_variant)
 
@@ -124,6 +129,8 @@ typedef struct {
     /// index into TC_TypeTable. TC_materialized_generic_index_record_LIST materialized_generics
     size_t generic_cache_index;
     TC_type_attrs attrs;
+    bool has_backing_type;
+    TC_Primitive_TY backing_type;
 } TC_enumdef;
 
 init_prefixed_full_list_type(TC_enumdef)

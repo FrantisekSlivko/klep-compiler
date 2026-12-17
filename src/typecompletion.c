@@ -779,6 +779,14 @@ SizeAlign calc_type_size(
                 return (SizeAlign){ item->size, item->align };
             }
 
+            if (item->has_backing_type) {
+                const uint32_t sz = TC_Primitive_TY_size(item->backing_type);
+                item->size = sz;
+                item->align = sz;
+                item->discriminant_size = sz;
+                return (SizeAlign){ sz, sz };
+            }
+
             for (size_t n = 0; n < in_progress->len; n++) {
                 if (in_progress->array[n].origin_type->ty == TC_TY_Enum && in_progress->array[n].origin_type->info.type_id == type->info.type_id) {
                     // INTERNAL_ERROR("cycle_enum | todo: error here");
@@ -966,6 +974,8 @@ TC_TypeTable close_type_table(
                 .from_generic = false,
                 .generic_cache_index = 0,
                 .attrs = lower_type_attributes(&ed.attrs, mod_source_info),
+                .has_backing_type = ed.has_backing_type,
+                .backing_type = 0,
             });
         }
 
@@ -1062,6 +1072,46 @@ TC_TypeTable close_type_table(
 
         for (size_t n = 0; n < table->enums.len; n++) {
             const IR_enumdef ed = table->enums.array[n];
+            TC_enumdef* out_ed = &nct.enums.array[enum_offset + n];
+
+            if (ed.has_backing_type) {
+                const TC_typeid resolved_backing = resolve_tc_type_no_layout(
+                    &ed.backing_type_use,
+                    &nct,
+                    target_info,
+                    mod_source_info,
+                    identifier_map,
+                    mod->id,
+                    modules
+                );
+                if (resolved_backing.ty != TC_TY_Primitive) {
+                    const SV msg = SV_from_str("enum backing type must be a primitive type");
+                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &msg);
+                    exit(1);
+                }
+                out_ed->backing_type = resolved_backing.info.primitive;
+
+                const TC_Primitive_TY bt = out_ed->backing_type;
+                if (bt == TC_Primitive__Bool && ed.variants.len > 2) {
+                    const SV msg = SV_from_str("Bool primitive enum cannot have more than 2 variants");
+                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &msg);
+                    exit(1);
+                }
+                if ((bt == TC_Primitive__Int8 || bt == TC_Primitive__Uint8 || bt == TC_Primitive__Char) && ed.variants.len > 256) {
+                    const SV msg = SV_from_str("8-bit primitive enum cannot have more than 256 variants");
+                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &msg);
+                    exit(1);
+                }
+                if ((bt == TC_Primitive__Int16 || bt == TC_Primitive__Uint16) && ed.variants.len > 65536) {
+                    const SV msg = SV_from_str("16-bit primitive enum cannot have more than 65536 variants");
+                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &msg);
+                    exit(1);
+                }
+            }
+
+            int64_t prev_signed = 0;
+            uint64_t prev_unsigned = 0;
+            double prev_float = 0.0;
 
             for (size_t k = 0; k < ed.variants.len; k++) {
                 const IR_enumdef_variant variant = ed.variants.array[k];
@@ -1090,12 +1140,157 @@ TC_TypeTable close_type_table(
                     }
                 }
 
-                TC_enumdef* out_ed = &nct.enums.array[enum_offset + n];
-                TC_enumdef_variant_LIST_push(&out_ed->variants, (TC_enumdef_variant){
-                    variant.name,
-                    new_values,
-                    variant.values_len
-                });
+                TC_enumdef_variant tc_var = {
+                    .name = variant.name,
+                    .values = new_values,
+                    .values_len = variant.values_len,
+                };
+
+                if (ed.has_backing_type) {
+                    const TC_Primitive_TY bt = out_ed->backing_type;
+                    const SV* err_sv = variant.has_explicit_value ? &variant.value_span.sv : &variant.name.span.sv;
+
+                    if (bt == TC_Primitive__Bool) {
+                        int64_t val = 0;
+                        if (variant.has_explicit_value) {
+                            if (variant.literal_kind != IR_ENUM_LIT_BOOL && variant.literal_kind != IR_ENUM_LIT_INT) {
+                                const SV msg = SV_from_str("invalid literal type for Bool primitive enum");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                            if (variant.int_val != 0 && variant.int_val != 1) {
+                                const SV msg = SV_from_str("enum variant value out of range for Bool");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                            val = variant.int_val;
+                        } else {
+                            val = (k == 0) ? 0 : (prev_signed + 1);
+                            if (val > 1) {
+                                const SV msg = SV_from_str("enum variant value overflows Bool backing type");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                        }
+                        tc_var.backing_val.unsigned_val = (uint64_t)val;
+                        prev_signed = val;
+                    } else if (bt == TC_Primitive__Float32 || bt == TC_Primitive__Float64) {
+                        double fval = 0.0;
+                        if (variant.has_explicit_value) {
+                            if (variant.literal_kind == IR_ENUM_LIT_FLOAT) {
+                                fval = variant.float_val;
+                            } else if (variant.literal_kind == IR_ENUM_LIT_INT) {
+                                fval = (double)variant.int_val;
+                            } else {
+                                const SV msg = SV_from_str("invalid literal type for float primitive enum");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                        } else {
+                            fval = (k == 0) ? 0.0 : (prev_float + 1.0);
+                        }
+                        if (bt == TC_Primitive__Float32) {
+                            fval = (double)(float)fval;
+                        }
+                        tc_var.backing_val.float_val = fval;
+                        prev_float = fval;
+                    } else if (bt == TC_Primitive__Int8 || bt == TC_Primitive__Int16 ||
+                               bt == TC_Primitive__Int32 || bt == TC_Primitive__Int64) {
+                        int64_t min_v = INT64_MIN, max_v = INT64_MAX;
+                        if (bt == TC_Primitive__Int8) { min_v = INT8_MIN; max_v = INT8_MAX; }
+                        else if (bt == TC_Primitive__Int16) { min_v = INT16_MIN; max_v = INT16_MAX; }
+                        else if (bt == TC_Primitive__Int32) { min_v = INT32_MIN; max_v = INT32_MAX; }
+
+                        int64_t ival = 0;
+                        if (variant.has_explicit_value) {
+                            if (variant.literal_kind != IR_ENUM_LIT_INT && variant.literal_kind != IR_ENUM_LIT_CHAR) {
+                                const SV msg = SV_from_str("invalid literal type for integer primitive enum");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                            ival = variant.int_val;
+                            if (ival < min_v || ival > max_v) {
+                                const SV msg = SV_from_str("enum variant value out of range for backing type");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                        } else {
+                            if (k == 0) {
+                                ival = 0;
+                            } else {
+                                if (prev_signed == max_v) {
+                                    const SV msg = SV_from_str("enum variant value overflows backing type");
+                                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                    exit(1);
+                                }
+                                ival = prev_signed + 1;
+                            }
+                        }
+                        tc_var.backing_val.signed_val = ival;
+                        prev_signed = ival;
+                    } else {
+                        // Uint8, Uint16, Uint32, Uint64, Char
+                        uint64_t max_u = UINT64_MAX;
+                        if (bt == TC_Primitive__Uint8 || bt == TC_Primitive__Char) max_u = UINT8_MAX;
+                        else if (bt == TC_Primitive__Uint16) max_u = UINT16_MAX;
+                        else if (bt == TC_Primitive__Uint32) max_u = UINT32_MAX;
+
+                        uint64_t uval = 0;
+                        if (variant.has_explicit_value) {
+                            if (variant.literal_kind != IR_ENUM_LIT_INT && variant.literal_kind != IR_ENUM_LIT_CHAR) {
+                                const SV msg = SV_from_str("invalid literal type for unsigned/Char primitive enum");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                            if (variant.int_val < 0) {
+                                const SV msg = SV_from_str("negative value cannot be assigned to unsigned/Char primitive enum");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                            uval = (uint64_t)variant.int_val;
+                            if (uval > max_u) {
+                                const SV msg = SV_from_str("enum variant value out of range for backing type");
+                                syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                exit(1);
+                            }
+                        } else {
+                            if (k == 0) {
+                                uval = 0;
+                            } else {
+                                if (prev_unsigned == max_u) {
+                                    const SV msg = SV_from_str("enum variant value overflows backing type");
+                                    syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                                    exit(1);
+                                }
+                                uval = prev_unsigned + 1;
+                            }
+                        }
+                        tc_var.backing_val.unsigned_val = uval;
+                        prev_unsigned = uval;
+                    }
+
+                    for (size_t j = 0; j < k; j++) {
+                        const TC_enumdef_variant* prev_var = &out_ed->variants.array[j];
+                        bool dup = false;
+                        if (bt == TC_Primitive__Float32 || bt == TC_Primitive__Float64) {
+                            dup = (prev_var->backing_val.float_val == tc_var.backing_val.float_val);
+                        } else if (bt == TC_Primitive__Int8 || bt == TC_Primitive__Int16 ||
+                                   bt == TC_Primitive__Int32 || bt == TC_Primitive__Int64) {
+                            dup = (prev_var->backing_val.signed_val == tc_var.backing_val.signed_val);
+                        } else {
+                            dup = (prev_var->backing_val.unsigned_val == tc_var.backing_val.unsigned_val);
+                        }
+                        if (dup) {
+                            const SV msg = SV_from_str("duplicate variant value in primitive enum");
+                            syntax_error(&mod_source_info->source, &mod_source_info->source_filename, err_sv, &msg);
+                            const SV hint_msg = SV_from_str("enum defined here");
+                            hint_on_code(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &hint_msg);
+                            exit(1);
+                        }
+                    }
+                }
+
+                TC_enumdef_variant_LIST_push(&out_ed->variants, tc_var);
             }
         }
         enum_offset += table->enums.len;

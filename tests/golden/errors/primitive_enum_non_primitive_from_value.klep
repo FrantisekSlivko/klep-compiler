@@ -1,0 +1,11 @@
+// TEST: error
+
+enum E {
+    A,
+    B
+}
+
+Int main() {
+    E e = new E(0);
+    return 0;
+}

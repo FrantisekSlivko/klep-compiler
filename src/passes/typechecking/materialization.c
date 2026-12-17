@@ -570,6 +570,12 @@ size_t materialize_function(
                     *instr.info.make_enum.type = out;
                     break;
                 }
+                case IR_INST_TY__MAKE_ENUM_FROM_VALUE: {
+                    const IR_typeuse out = materialization_fn_type_patch(instr.info.make_enum_from_value.type, &map, nct);
+                    instr.info.make_enum_from_value.type = malloc(sizeof(IR_typeuse));
+                    *instr.info.make_enum_from_value.type = out;
+                    break;
+                }
                 default: {
                     break;
                 }

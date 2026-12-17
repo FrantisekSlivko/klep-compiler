@@ -13,6 +13,10 @@
 #include "overloading/resolve.h"
 
 bool is_type_on_stack(const TC_typeid* t, const TC_TypeTable* nct, const TargetInfo* target_info) {
+    if (t->ty == TC_TY_Enum && nct != NULL && t->info.type_id < nct->enums.len &&
+        nct->enums.array[t->info.type_id].has_backing_type) {
+        return false;
+    }
     const SizeAlign sa = calc_size_of(t, nct, target_info);
     return sa.size > target_info->reg_size ||
         t->ty == TC_TY_Array ||
@@ -257,6 +261,11 @@ IR_instr instr_rewrite_process(const IR_instr instr, const IR_rewrite_LIST* rest
             }
             break;
         }
+        case IR_INST_TY__MAKE_ENUM_FROM_VALUE: {
+            out.info.make_enum_from_value.dest = resolve(out.info.make_enum_from_value.dest, rewrite_map);
+            out.info.make_enum_from_value.src = resolve(out.info.make_enum_from_value.src, rewrite_map);
+            break;
+        }
         case IR_INST_TY__MATCH_META__TARGET: {
             out.info.match_meta__target.target = resolve(out.info.match_meta__target.target, rewrite_map);
             break;
@@ -405,6 +414,7 @@ static TokenSpan ir_error_info_to_span(const IR_func* fn, const IR_instr* instr)
         case IR_IEI_explicit_cast: return iei->info.explicit_cast.whole;
         case IR_IEI_make_array: return iei->info.make_array.whole;
         case IR_IEI_make_enum: return iei->info.make_enum.whole;
+        case IR_IEI_make_enum_from_value: return iei->info.make_enum_from_value.whole;
         case IR_IEI_function_call: return iei->info.function_call.whole;
         case IR_IEI_struct_constructor: return iei->info.make_struct.whole;
         case IR_IEI_get_struct_field: return iei->info.get_struct_field.whole;
@@ -1222,7 +1232,7 @@ MIR_func lowering_and_emission_pass_over_fn(
 
                     const SV cast_t_sv = format_TC_typeid(&cast_t, identifier_map, nct);
 
-                    if (!can_be_explicit_casted(&src, &cast_t)) {
+                    if (!can_be_explicit_casted(&src, &cast_t, nct)) {
                         const SV whole = fn.error_info_list.array[instr.error_info_index].info.explicit_cast.whole.sv;
                         const SV expr = fn.error_info_list.array[instr.error_info_index].info.explicit_cast.expr.sv;
                         // const SV type = fn.error_info_list.array[instr.error_info_index].info.explicit_cast.type.sv;
@@ -1244,7 +1254,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     if (!is_type_eq(&dest_t, &cast_t)) {
                         out_temporal = highest_temporal++;
                         ensure_temporal_entry(temporals_map, out_temporal, &cast_t, false);
-                        if (!can_be_implicit_casted(&cast_t, &dest_t)) {
+                        if (!can_be_implicit_casted(&cast_t, &dest_t, nct)) {
                             const SV whole = fn.error_info_list.array[instr.error_info_index].info.explicit_cast.whole.
                                     sv;
                             // const SV expr = fn.error_info_list.array[instr.error_info_index].info.explicit_cast.expr.sv;
@@ -1816,7 +1826,7 @@ MIR_func lowering_and_emission_pass_over_fn(
 
 
                         if (!can_be_implicit_casted(
-                            &res.t, &dest_t)) {
+                            &res.t, &dest_t, nct)) {
                             const SV whole = fn.error_info_list.array[instr.error_info_index].info.math_operation.whole.
                                     sv;
 
@@ -2028,12 +2038,73 @@ MIR_func lowering_and_emission_pass_over_fn(
                 case IR_INST_TY__OP_CMP_LESS_EQ:
                 case IR_INST_TY__OP_CMP_GREATER:
                 case IR_INST_TY__OP_CMP_GREATER_EQ: {
+                    const TC_typeid src1_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.src1.val].type);
+                    const TC_typeid src2_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.src2.val].type);
+
+                    if (instr.ty == IR_INST_TY__OP_CMP_EQ || instr.ty == IR_INST_TY__OP_CMP_NOT_EQ) {
+                        TC_typeid u1 = src1_t;
+                        while (u1.ty == TC_TY_Ref || u1.ty == TC_TY_MutRef || u1.ty == TC_TY_Box) u1 = *u1.info.contained;
+                        TC_typeid u2 = src2_t;
+                        while (u2.ty == TC_TY_Ref || u2.ty == TC_TY_MutRef || u2.ty == TC_TY_Box) u2 = *u2.info.contained;
+
+                        if (u1.ty == TC_TY_Enum && u2.ty == TC_TY_Enum && u1.info.type_id == u2.info.type_id &&
+                            nct->enums.array[u1.info.type_id].has_backing_type) {
+                            const IR_temporal_and_TC_type da = perf_auto_deref(
+                                &src1_t, &instr.info.math_cmp_boolean_op.src1,
+                                &highest_temporal, temporals_map, &promoted_temps, nct, target_info, &mir_instrs
+                            );
+                            const IR_temporal_and_TC_type db = perf_auto_deref(
+                                &src2_t, &instr.info.math_cmp_boolean_op.src2,
+                                &highest_temporal, temporals_map, &promoted_temps, nct, target_info, &mir_instrs
+                            );
+                            const TC_typeid backing_t = {
+                                .ty = TC_TY_Primitive,
+                                .info.primitive = nct->enums.array[u1.info.type_id].backing_type
+                            };
+                            const TC_typeid res_t = {.ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Bool};
+                            const TC_typeid dest_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.dest.val].type);
+                            uint64_t out_temporal = instr.info.math_cmp_boolean_op.dest.val;
+                            if (dest_t.ty != TC_TY_Primitive || dest_t.info.primitive != TC_Primitive__Bool) {
+                                out_temporal = highest_temporal++;
+                                if (!can_be_implicit_casted(&res_t, &dest_t, nct)) {
+                                    const SV whole = fn.error_info_list.array[instr.error_info_index].info.math_operation.whole.sv;
+                                    const SV msg = SV_from_str("incompatible types for comparison result");
+                                    type_error(&source_info->source, &source_info->source_filename, &whole, &msg);
+                                    exit(1);
+                                }
+                                ensure_temporal_entry(temporals_map, out_temporal, &dest_t, false);
+                            }
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__OP_CMP,
+                                .info.cmp = {
+                                    .dest = out_temporal,
+                                    .a = da.temporal.val,
+                                    .b = db.temporal.val,
+                                    .type = backing_t,
+                                    .cmp_kind = (instr.ty == IR_INST_TY__OP_CMP_EQ) ? MIR_CMP_EQ : MIR_CMP_NOT_EQ,
+                                }
+                            });
+                            if (out_temporal != instr.info.math_cmp_boolean_op.dest.val) {
+                                mir_emit(&mir_instrs, (MIR_instr){
+                                    .type = MIR_TY__CAST,
+                                    .info.cast = {
+                                        .dest = instr.info.math_cmp_boolean_op.dest.val,
+                                        .src = out_temporal,
+                                        .from_type = res_t,
+                                        .to_type = dest_t,
+                                        .cast_kind = MIR_CAST_IMPLICIT,
+                                        .is_borrow_cast = false,
+                                        .is_mut_borrow = false
+                                    }
+                                });
+                            }
+                            break;
+                        }
+                    }
+
                     // convert to numerical
                     bool is_error_out;
                     bool is_out_error_incompatible_number_relation;
-
-                    const TC_typeid src1_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.src1.val].type);
-                    const TC_typeid src2_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.src2.val].type);
 
                     const DoubleIR_temporal_and_TC_typeid res = perf_numeric_promotion(
                         &instr.info.math_cmp_boolean_op.src1,
@@ -2149,7 +2220,7 @@ MIR_func lowering_and_emission_pass_over_fn(
 
 
                         if (!can_be_implicit_casted(
-                            &res_t, &dest_t)) {
+                            &res_t, &dest_t, nct)) {
                             const SV whole = fn.error_info_list.array[instr.error_info_index].info.math_operation.whole.
                                     sv;
 
@@ -2818,6 +2889,52 @@ MIR_func lowering_and_emission_pass_over_fn(
                         }
                     });
 
+                    break;
+                }
+                case IR_INST_TY__MAKE_ENUM_FROM_VALUE: {
+                    const TC_typeid enum_type = resolve_tc_type(
+                        instr.info.make_enum_from_value.type, nct, target_info, source_info,
+                        identifier_map, current_module_id, modules
+                    );
+                    const TokenSpan whole_span = fn.error_info_list.array[instr.error_info_index].info.make_enum_from_value.whole;
+                    const TokenSpan expr_span = fn.error_info_list.array[instr.error_info_index].info.make_enum_from_value.expr;
+
+                    if (enum_type.ty != TC_TY_Enum || !nct->enums.array[enum_type.info.type_id].has_backing_type) {
+                        const SV msg = SV_from_str("new Type(expr) is only supported for primitive enums");
+                        type_error(&source_info->source, &source_info->source_filename, &whole_span.sv, &msg);
+                        exit(1);
+                    }
+
+                    const TC_enumdef edef = nct->enums.array[enum_type.info.type_id];
+                    const TC_typeid backing_t = {
+                        .ty = TC_TY_Primitive,
+                        .info.primitive = edef.backing_type
+                    };
+                    const TC_typeid src_t = temporals_map->array[instr.info.make_enum_from_value.src.val].type;
+                    const IR_temporal coerced_src = perf_autos(
+                        &instr.info.make_enum_from_value.src,
+                        &src_t,
+                        &backing_t,
+                        &highest_temporal,
+                        identifier_map,
+                        nct,
+                        temporals_map,
+                        source_info,
+                        &expr_span.sv,
+                        &temporals_map_values,
+                        &promoted_temps,
+                        target_info,
+                        &mir_instrs
+                    );
+
+                    mir_emit(&mir_instrs, (MIR_instr){
+                        .type = MIR_TY__MAKE_ENUM_FROM_VALUE,
+                        .info.make_enum_from_value = {
+                            .dest = instr.info.make_enum_from_value.dest.val,
+                            .src = coerced_src.val,
+                            .enum_type_id = enum_type.info.type_id,
+                        }
+                    });
                     break;
                 }
                 case IR_INST_TY__MAKE_ARRAY: {
@@ -4044,6 +4161,42 @@ MIR_func lowering_and_emission_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__ENUM_VARIANT_NUMBER_EXTRACT: {
+                    const TC_typeid raw_src_t = temporals_map->array[instr.info.enum_variant_number_extract.enum_src.val].type;
+                    TC_typeid unwrapped_check = raw_src_t;
+                    while (unwrapped_check.ty == TC_TY_Ref || unwrapped_check.ty == TC_TY_MutRef || unwrapped_check.ty == TC_TY_Box) {
+                        unwrapped_check = *unwrapped_check.info.contained;
+                    }
+                    if (unwrapped_check.ty == TC_TY_Enum && nct->enums.array[unwrapped_check.info.type_id].has_backing_type) {
+                        const IR_temporal_and_TC_type derefed = perf_auto_deref(
+                            &raw_src_t,
+                            &instr.info.enum_variant_number_extract.enum_src,
+                            &highest_temporal,
+                            temporals_map,
+                            &promoted_temps,
+                            nct,
+                            target_info,
+                            &mir_instrs
+                        );
+                        const TC_enumdef edef = nct->enums.array[derefed.type.info.type_id];
+                        const TC_typeid backing_t = {
+                            .ty = TC_TY_Primitive,
+                            .info.primitive = edef.backing_type
+                        };
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__CAST,
+                            .info.cast = {
+                                .dest = instr.info.enum_variant_number_extract.dest.val,
+                                .src = derefed.temporal.val,
+                                .from_type = derefed.type,
+                                .to_type = backing_t,
+                                .cast_kind = MIR_CAST_IMPLICIT,
+                                .is_borrow_cast = false,
+                                .is_mut_borrow = false
+                            }
+                        });
+                        break;
+                    }
+
                     const UnwrappedEnumPtr unwrapped = unwrap_enum_ptr(
                         instr.info.enum_variant_number_extract.enum_src,
                         &highest_temporal,

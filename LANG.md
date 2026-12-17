@@ -75,6 +75,8 @@ Int/*inline*/x = 1;
 | `Slice<T>`          | fat ptr (ptr + len) | non-owning    | n/a               |
 | `MutSlice<T>`       | fat ptr (ptr + len) | non-owning    | n/a               |
 
+> Primitive enums (as well as payload-free enums and structs/enums whose fields or payloads are all `copy`) have `copy` ownership rather than `move`.
+
 ## general Ref/Slice rule
 A `Ref`, `MutRef`, `Slice`, or `MutSlice` (as well as any `struct` or `enum` containing one) is non-owning and is valid only within the scope of the referenced value — it must not outlive that value.
 When a function returns a `Ref`, `MutRef`, `Slice`, `MutSlice`, or a `struct`/`enum` containing one, a `bound` function parameter must be specified to tie the returned reference's lifetime to that argument's scope.
@@ -316,6 +318,11 @@ Implicit casts are applied automatically wherever a value's type differs from th
    - `Ref<List<T>>` -> `Slice<T>` (`Ref<List<T>>` does not implicitly cast to `MutSlice<T>`)
    - `Array<T, const N>` -> `Slice<T>` (creates a non-owning slice `{ ptr, len }` with `len == N`; `Array<T, const N>` does not implicitly cast to `MutSlice<T>`)
 
+5. **Primitive enum conversions**
+   - A primitive enum implicitly converts to its backing primitive type, as well as any primitive type that the backing type widens to (per **Primitive widening** above).
+   - Primitives do **not** implicitly convert to a primitive enum; use `new <Enum>(<expr>)` instead (see [enum construction](#enum-construction)).
+   - For explicit casts, `cast<T>(<expr>)` can convert a primitive enum to any primitive type `T`.
+
 ### interaction with auto-deref, lifetimes, and overloads
 - **Auto-deref**: `Ref<T>`, `MutRef<T>`, and `Box<T>` auto-deref before implicit cast rules are checked (for example, `Ref<Array<T, const N>>` auto-derefs to `Array<T, const N>` and then implicitly casts to `Slice<T>`). For `List<T>` references, `MutRef<List<T>> -> MutSlice<T> | Slice<T>` and `Ref<List<T>> -> Slice<T>` convert directly without moving/copying `List<T>`, and `Ref<List<T>>` cannot convert to `MutSlice<T>`.
 - **Lifetimes**: Any `Slice<T>` or `MutSlice<T>` obtained via implicit conversion from `List<T>` or `Array<T, const N>` is non-owning and must not outlive the underlying `List` or `Array` (see [general Ref/Slice rule](#general-refslice-rule)).
@@ -348,6 +355,50 @@ enum Color {
     Green,
     Blue,
     Any(Uint8, Uint8, Uint8)
+}
+```
+
+#### primitive enums
+
+Primitive enums are enums whose variants are represented by values of a primitive type. An enum can specify a primitive backing type using `enum <name>: <T> { ... }`:
+
+- **Backing types**: `<T>` must resolve to a primitive type (`Int8`..`Int64`, `Uint8`..`Uint64`, `Float32`, `Float64`, `Char`, `Bool`, or primitive aliases `Int`, `Uint`, `Float`). Non-primitive backing types are rejected at compile time. `generic enum` declarations do not support backing types.
+- **No payloads**: Variants in a primitive enum cannot carry payloads (e.g., `Variant(Int)` is a syntax error).
+- **Variant values**: Variants may optionally specify `= <literal>` (integer, negative integer, float, negative float, `Char`, or `Bool` literal matching the backing type).
+- **Auto-incrementing**: If a variant omits `= <literal>`, the first variant defaults to `0` (`0.0` for floats, `false` for `Bool`), and subsequent variants take the previous variant's value `+ 1` (`+ 1.0` for floats).
+- **Compile-time validation**: Variant values must fit within the backing type's range (negative values are disallowed for unsigned types, `Char`, and `Bool`; auto-incrementing past the maximum value is an overflow error), and all variant values in the enum must be unique. Variant counts cannot exceed the backing type's capacity (`Bool` ≤ 2, `Int8`/`Uint8`/`Char` ≤ 256, `Int16`/`Uint16` ≤ 65536).
+- **Ownership**: Primitive enums have `copy` semantics (they are never moved and require no drop).
+- **Equality & `match`**: Two values of the same primitive enum type can be compared with `==` and `!=` (by comparing their backing values), and matched in `match` expressions (`<Enum>::<Variant> => { ... }`).
+- **Conversions**: Primitive enums implicitly convert to their backing primitive type (and wider primitives), support explicit `cast<T>(...)` to any primitive type, and can be constructed from a backing-type value with `new <Enum>(<expr>)` (see [enum construction](#enum-construction) and [implicit casts](#implicit-casts)).
+- **Attributes**: Primitive `enum` declarations support `@discard` and `@must_use` type attributes.
+
+```text
+enum Flag: Uint8 {
+    Allow = 1,
+    Deny = 2,
+    Both         // 3
+}
+
+enum SignedNeg: Int8 {
+    Neg = -5,
+    Zero = 0,
+    One          // 1
+}
+
+enum SpecialChar: Char {
+    NL = '\n',
+    Null = '\0',
+    A = 'A'
+}
+
+enum FlagBool: Bool {
+    Off = false,
+    On = true
+}
+
+enum FloatEnum: Float64 {
+    Half = 0.5,
+    OneAndHalf = 1.5
 }
 ```
 
@@ -768,13 +819,18 @@ TripleInt ti = new TripleInt { a=10, b=20, c=30 };
 
 ### enum construction
 
-general syntax is `new <enum name>::<variant> [ ( [<value>, ] ) ]`
+general syntax is `new <enum name>::<variant> [ ( [<value>, ] ) ]`, or `new <enum name>(<expr>)` to construct a primitive enum from a value of its backing type.
 
 examples:
 ```text
 Color c1 = new Color::Red;
 Color c2 = new Color::Any(255, 255, 0);
+
+Flag f1 = new Flag::Allow;
+Flag f2 = new Flag(2);
 ```
+
+For primitive enums, `new <enum name>(<expr>)` validates at runtime that `<expr>` matches one of the declared variant values; if it does not match any variant, the program prints `runtime error: invalid enum value for <enum name>` and exits with code `1`.
 
 ### if/else if/else
 

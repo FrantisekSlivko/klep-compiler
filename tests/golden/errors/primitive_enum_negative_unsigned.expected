@@ -1,0 +1,4 @@
+
+errors/primitive_enum_negative_unsigned.klep:4:9: error: negative value cannot be assigned to unsigned/Char primitive enum
+      A = -1
+          ^^

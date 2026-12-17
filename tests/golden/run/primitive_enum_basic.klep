@@ -1,0 +1,117 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+extern void printf(char* s, float64_t v)
+    into
+    Void printf_f64(Ref<Char> s, Float64 v);
+
+extern void putchar(char c)
+    into
+    Void putc(Char c);
+
+Void print_int(Int64 v) {
+    Array<Char, 5> fmt = "%li\n\0";
+    printf_int(fmt[0], v);
+}
+
+Void print_f64(Float64 v) {
+    Array<Char, 4> fmt = "%f\n\0";
+    printf_f64(fmt[0], v);
+}
+
+Void print_str(Slice<Char> s) {
+    mut Uint i = 0;
+    while i < s.len {
+        putc(s[i]);
+        i += 1;
+    }
+}
+
+enum C_flag: Uint8 {
+    Allow = 1,
+    Deny = 2,
+    Both
+}
+
+enum SpecialChar: Char {
+    NL = '\n',
+    NULL = '\0',
+    A = 'A'
+}
+
+enum SignedNeg: Int8 {
+    Neg = -5,
+    Zero = 0,
+    One
+}
+
+enum FlagBool: Bool {
+    Off = false,
+    On = true
+}
+
+enum FloatEnum: Float64 {
+    Half = 0.5,
+    OneAndHalf = 1.5
+}
+
+Void take_u8(Uint8 x) {
+    print_int(x);
+}
+
+Void take_i32(Int32 x) {
+    print_int(x);
+}
+
+Int main() {
+    C_flag f1 = new C_flag::Allow;
+    C_flag f2 = new C_flag::Both;
+    take_u8(f1);
+    take_i32(f2);
+
+    Uint16 w = f1;
+    print_int(w);
+
+    C_flag f3 = new C_flag(2);
+    if f3 == (new C_flag::Deny) {
+        print_str("eq\n");
+    }
+    if f3 != f1 {
+        print_str("neq\n");
+    }
+
+    match f3 {
+        C_flag::Allow => { print_str("allow\n"); }
+        C_flag::Deny => { print_str("deny\n"); }
+        C_flag::Both => { print_str("both\n"); }
+    }
+
+    SpecialChar sc = new SpecialChar::A;
+    Char ch = sc;
+    putc(ch);
+    putc('\n');
+
+    SignedNeg sn = new SignedNeg(-5);
+    Int32 sni = sn;
+    print_int(sni);
+    match sn {
+        SignedNeg::Neg => { print_str("neg\n"); }
+        SignedNeg::Zero => { print_str("zero\n"); }
+        SignedNeg::One => { print_str("one\n"); }
+    }
+
+    FlagBool fb = new FlagBool(true);
+    if fb == (new FlagBool::On) {
+        print_str("bool_on\n");
+    }
+
+    FloatEnum fe = new FloatEnum(1.5);
+    Float64 fd = fe;
+    print_f64(fd);
+
+    return 0;
+}

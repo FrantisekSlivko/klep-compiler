@@ -1390,6 +1390,32 @@ void type_inference_pass_over_fn(
                     }
                     break;
                 }
+                case IR_INST_TY__MAKE_ENUM_FROM_VALUE: {
+                    const TC_typeid type = resolve_tc_type(instr.info.make_enum_from_value.type, nct, target_info, source_info, identifier_map, current_module_id, modules);
+                    if (type.ty != TC_TY_Enum) break;
+                    const TC_enumdef* en = &nct->enums.array[type.info.type_id];
+                    if (!en->has_backing_type) break;
+
+                    temporals_map->array[instr.info.make_enum_from_value.dest.val] = (TC_Entry){
+                        .known_temporal = true,
+                        .type = type,
+                        .is_value_known = false,
+                        .is_addressable = false
+                    };
+
+                    if (!temporals_map->array[instr.info.make_enum_from_value.src.val].known_temporal) {
+                        temporals_map->array[instr.info.make_enum_from_value.src.val] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = (TC_typeid){
+                                .ty = TC_TY_Primitive,
+                                .info.primitive = en->backing_type,
+                            },
+                            .is_value_known = false,
+                            .is_addressable = false
+                        };
+                    }
+                    break;
+                }
                 case IR_INST_TY__MATCH_META__TARGET: {
                     // nothing
                     break;
@@ -1470,29 +1496,33 @@ void type_inference_pass_over_fn(
                     }
 
                     TC_Primitive_TY prim;
-                    // SV prim_sv;
-                    switch (nct->enums.array[enum_t.info.type_id].discriminant_size) {
-                        case 1: {
-                            prim = TC_Primitive__Uint8;
-                            // prim_sv = SV_from_str_len("Uint8", 5);
-                            break;
+                    if (nct->enums.array[enum_t.info.type_id].has_backing_type) {
+                        prim = nct->enums.array[enum_t.info.type_id].backing_type;
+                    } else {
+                        // SV prim_sv;
+                        switch (nct->enums.array[enum_t.info.type_id].discriminant_size) {
+                            case 1: {
+                                prim = TC_Primitive__Uint8;
+                                // prim_sv = SV_from_str_len("Uint8", 5);
+                                break;
+                            }
+                            case 2: {
+                                prim = TC_Primitive__Uint16;
+                                // prim_sv = SV_from_str_len("Uint16", 6);
+                                break;
+                            }
+                            case 4: {
+                                prim = TC_Primitive__Uint32;
+                                // prim_sv = SV_from_str_len("Uint32", 6);
+                                break;
+                            }
+                            case 8: {
+                                prim = TC_Primitive__Uint64;
+                                // prim_sv = SV_from_str_len("Uint64", 6);
+                                break;
+                            }
+                            default: INTERNAL_ERROR()
                         }
-                        case 2: {
-                            prim = TC_Primitive__Uint16;
-                            // prim_sv = SV_from_str_len("Uint16", 6);
-                            break;
-                        }
-                        case 4: {
-                            prim = TC_Primitive__Uint32;
-                            // prim_sv = SV_from_str_len("Uint32", 6);
-                            break;
-                        }
-                        case 8: {
-                            prim = TC_Primitive__Uint64;
-                            // prim_sv = SV_from_str_len("Uint64", 6);
-                            break;
-                        }
-                        default: INTERNAL_ERROR()
                     }
 
                     temporals_map->array[instr.info.enum_variant_number_extract.dest.val] = (TC_Entry){
@@ -1557,14 +1587,58 @@ void type_inference_pass_over_fn(
                         exit(1);
                     }
 
-                    block.instructions.array[instr_nth] = (IR_instr){
-                        .ty = IR_INST_TY__CONST_INT,
-                        .info.const_int = {
-                            .dest = instr.info.enum_variant_number_from_type.dest,
-                            .val = variant_n,
-                            .default_to_type = TC_Primitive__Int32
+                    if (edef.has_backing_type) {
+                        const TC_Primitive_TY bt = edef.backing_type;
+                        const TC_enumdef_variant* var = &edef.variants.array[variant_n];
+                        if (bt == TC_Primitive__Float32 || bt == TC_Primitive__Float64) {
+                            block.instructions.array[instr_nth] = (IR_instr){
+                                .ty = IR_INST_TY__CONST_FLOAT,
+                                .info.const_float = {
+                                    .dest = instr.info.enum_variant_number_from_type.dest,
+                                    .val = var->backing_val.float_val,
+                                }
+                            };
+                            temporals_map->array[instr.info.enum_variant_number_from_type.dest.val] = (TC_Entry){
+                                .known_temporal = true,
+                                .type = (TC_typeid){
+                                    .ty = TC_TY_Primitive,
+                                    .info.primitive = bt,
+                                },
+                                .is_value_known = false,
+                                .is_addressable = false,
+                            };
+                        } else {
+                            const int64_t ival = (bt >= TC_Primitive__Int8 && bt <= TC_Primitive__Int64)
+                                ? var->backing_val.signed_val
+                                : (int64_t)var->backing_val.unsigned_val;
+                            block.instructions.array[instr_nth] = (IR_instr){
+                                .ty = IR_INST_TY__CONST_INT,
+                                .info.const_int = {
+                                    .dest = instr.info.enum_variant_number_from_type.dest,
+                                    .val = ival,
+                                    .default_to_type = bt,
+                                }
+                            };
+                            temporals_map->array[instr.info.enum_variant_number_from_type.dest.val] = (TC_Entry){
+                                .known_temporal = true,
+                                .type = (TC_typeid){
+                                    .ty = TC_TY_Primitive,
+                                    .info.primitive = bt,
+                                },
+                                .is_value_known = false,
+                                .is_addressable = false,
+                            };
                         }
-                    };
+                    } else {
+                        block.instructions.array[instr_nth] = (IR_instr){
+                            .ty = IR_INST_TY__CONST_INT,
+                            .info.const_int = {
+                                .dest = instr.info.enum_variant_number_from_type.dest,
+                                .val = variant_n,
+                                .default_to_type = TC_Primitive__Int32
+                            }
+                        };
+                    }
                     instr_nth = instr_nth + 1;
                     // printf("todo: IR_INST_TY__ENUM_VARIANT_NUMBER_FROM_TYPE | type inference pass\n");
                     break;

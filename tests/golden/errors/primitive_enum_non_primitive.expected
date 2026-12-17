@@ -1,0 +1,4 @@
+
+errors/primitive_enum_non_primitive.klep:7:6: error: enum backing type must be a primitive type
+  enum E: S {
+       ^

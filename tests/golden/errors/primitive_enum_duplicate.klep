@@ -1,0 +1,11 @@
+// TEST: error
+
+enum E: Uint8 {
+    A = 1,
+    B = 0,
+    C
+}
+
+Int main() {
+    return 0;
+}

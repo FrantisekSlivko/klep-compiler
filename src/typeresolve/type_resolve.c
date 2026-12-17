@@ -423,14 +423,16 @@ static TC_typeid resolve_tc_type2_inner_env(
                         const SourceInfo* def_source_info = def_mod != NULL ? &def_mod->source_info : source_info;
 
                         const TC_enumdef new_enumdef = (TC_enumdef){
-                            ged.name,
-                            new_variants,
-                            0,
-                            0,
-                            0,
-                            true,
-                            nct->materialized_generics.len,
-                            lower_type_attributes(&ged.attrs, def_source_info)
+                            .name = ged.name,
+                            .variants = new_variants,
+                            .size = 0,
+                            .discriminant_size = 0,
+                            .align = 0,
+                            .from_generic = true,
+                            .generic_cache_index = nct->materialized_generics.len,
+                            .attrs = lower_type_attributes(&ged.attrs, def_source_info),
+                            .has_backing_type = false,
+                            .backing_type = 0,
                         };
 
                         const size_t nth = nct->enums.len;
@@ -462,9 +464,10 @@ static TC_typeid resolve_tc_type2_inner_env(
                             }
 
                             new_variants.array[j] = (TC_enumdef_variant){
-                                variant.name,
-                                new_values,
-                                variant.values_len
+                                .name = variant.name,
+                                .values = new_values,
+                                .values_len = variant.values_len,
+                                .backing_val = {0},
                             };
                         }
 

@@ -1,0 +1,4 @@
+
+errors/primitive_enum_payload.klep:4:6: error: primitive enum variants cannot carry payloads
+      A(Int)
+       ^

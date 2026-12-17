@@ -332,6 +332,14 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             printf(" )");
             break;
         }
+        case IR_INST_TY__MAKE_ENUM_FROM_VALUE: {
+            const SV e_t_sv = format_IR_typeuse(instr->info.make_enum_from_value.type, identifier_map);
+            printf("%%%lu = MAKE_ENUM_FROM_VALUE '"SV_format"' ( %%%lu )",
+                   instr->info.make_enum_from_value.dest.val,
+                   SV_v_args(e_t_sv),
+                   instr->info.make_enum_from_value.src.val);
+            break;
+        }
 
 
         case IR_INST_TY__OP_ADD: {

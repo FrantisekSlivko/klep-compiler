@@ -1,0 +1,11 @@
+// TEST: error
+
+enum B: Bool {
+    A,
+    B,
+    C
+}
+
+Int main() {
+    return 0;
+}

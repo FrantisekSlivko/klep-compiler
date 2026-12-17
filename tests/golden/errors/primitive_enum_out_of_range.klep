@@ -1,0 +1,9 @@
+// TEST: error
+
+enum U: Uint8 {
+    A = 256
+}
+
+Int main() {
+    return 0;
+}

@@ -4,7 +4,7 @@
 
 // TC_primitive_classification tc_primitive_classification(const TC_Primitive_TY t);
 
-void qbe_fn_call_type(const TC_typeid* restrict t, const TargetInfo* restrict target_info, char* out) {
+void qbe_fn_call_type(const TC_typeid* restrict t, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, char* out) {
     switch (t->ty) {
         case TC_TY_Void: {
             INTERNAL_ERROR("void")
@@ -28,8 +28,20 @@ void qbe_fn_call_type(const TC_typeid* restrict t, const TargetInfo* restrict ta
             out[1] = rt;
             return;
         }
+        case TC_TY_Enum: {
+            if (nct != NULL && t->info.type_id < nct->enums.len &&
+                nct->enums.array[t->info.type_id].has_backing_type) {
+                const TC_typeid bt = {
+                    .ty = TC_TY_Primitive,
+                    .info.primitive = nct->enums.array[t->info.type_id].backing_type,
+                };
+                qbe_fn_call_type(&bt, nct, target_info, out);
+                return;
+            }
+            [[fallthrough]];
+        }
+        // fallthrough for non-primitive enum
         case TC_TY_Struct:
-        case TC_TY_Enum:
         case TC_TY_Ref:
         case TC_TY_MutRef:
         case TC_TY_Array:
@@ -54,7 +66,7 @@ void qbe_fn_call_type(const TC_typeid* restrict t, const TargetInfo* restrict ta
 }
 
 /// returns QBE SSA temporary base type (w for 1/2/4-byte integers/bool/char, l for 64-bit ints, pointers, and  aggregate stack-slot pointers, s for Float32, d for Float64).
-char qbe_val_type(const TC_typeid* t, const TargetInfo* restrict target_info) {
+char qbe_val_type(const TC_typeid* t, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info) {
     switch (t->ty) {
         case TC_TY_Void: INTERNAL_ERROR("void")
         case TC_TY_Primitive: {
@@ -81,8 +93,19 @@ char qbe_val_type(const TC_typeid* t, const TargetInfo* restrict target_info) {
             }
             UNREACHABLE()
         }
+        case TC_TY_Enum: {
+            if (nct != NULL && t->info.type_id < nct->enums.len &&
+                nct->enums.array[t->info.type_id].has_backing_type) {
+                const TC_typeid bt = {
+                    .ty = TC_TY_Primitive,
+                    .info.primitive = nct->enums.array[t->info.type_id].backing_type,
+                };
+                return qbe_val_type(&bt, nct, target_info);
+            }
+            [[fallthrough]];
+        }
+        // fallthrough for non-primitive enum
         case TC_TY_Struct:
-        case TC_TY_Enum:
         case TC_TY_Ref:
         case TC_TY_MutRef:
         case TC_TY_Array:
@@ -101,12 +124,22 @@ char qbe_val_type(const TC_typeid* t, const TargetInfo* restrict target_info) {
     UNREACHABLE()
 }
 
-char qbe_store_type(const TC_typeid* restrict t, const TargetInfo* restrict target_info) {
+char qbe_store_type(const TC_typeid* restrict t, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info) {
     switch (t->ty) {
         case TC_TY_Void:
         case TC_TY_Struct:
-        case TC_TY_Enum:
             INTERNAL_ERROR("non-scalar type in qbe_store_type");
+        case TC_TY_Enum: {
+            if (nct != NULL && t->info.type_id < nct->enums.len &&
+                nct->enums.array[t->info.type_id].has_backing_type) {
+                const TC_typeid bt = {
+                    .ty = TC_TY_Primitive,
+                    .info.primitive = nct->enums.array[t->info.type_id].backing_type,
+                };
+                return qbe_store_type(&bt, nct, target_info);
+            }
+            INTERNAL_ERROR("non-scalar type in qbe_store_type");
+        }
         case TC_TY_Primitive: {
             switch (t->info.primitive) {
                 case TC_Primitive__Int8:

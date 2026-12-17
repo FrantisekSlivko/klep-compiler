@@ -148,11 +148,25 @@ typedef struct {
 init_prefixed_full_list_type(IR_structdef)
 
 
+typedef enum {
+    IR_ENUM_LIT_NONE = 0,
+    IR_ENUM_LIT_INT,
+    IR_ENUM_LIT_FLOAT,
+    IR_ENUM_LIT_CHAR,
+    IR_ENUM_LIT_BOOL,
+} IR_enum_literal_kind;
+
 typedef struct {
     SpannedIdentifier name;
     IR_typeuse* values;
     /// =0 if without values
     size_t values_len;
+
+    bool has_explicit_value;
+    IR_enum_literal_kind literal_kind;
+    int64_t int_val;
+    float64_t float_val;
+    TokenSpan value_span;
 } IR_enumdef_variant;
 
 init_prefixed_full_list_type(IR_enumdef_variant)
@@ -161,6 +175,8 @@ typedef struct {
     SpannedIdentifier name;
     IR_enumdef_variant_LIST variants;
     IR_attribute_LIST attrs;
+    bool has_backing_type;
+    IR_typeuse backing_type_use;
 } IR_enumdef;
 
 init_prefixed_full_list_type(IR_enumdef)
