@@ -8,8 +8,8 @@ struct Point {
 }
 
 Int main() {
-    List<Point> pts = [];
-    Int32 i = 0;
+    mut List<Point> pts = [];
+    mut Int32 i = 0;
     while i < 6 {
         pts.push(new Point { x = i, y = i * 2, z = i * 3 });
         i += 1;

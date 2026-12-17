@@ -15,11 +15,11 @@ Void clear(MutRef<List<Int32>> xs) {
 }
 
 Int main() {
-    Counter c = new Counter { val = 10 };
+    mut Counter c = new Counter { val = 10 };
     c.push(5);
     if c.val != 15 { return 1; }
 
-    List<Int32> xs = [];
+    mut List<Int32> xs = [];
     xs.push(1);
     xs.push(2);
     if xs.len != 2 { return 2; }

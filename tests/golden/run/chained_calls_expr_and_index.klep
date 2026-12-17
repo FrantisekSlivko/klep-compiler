@@ -75,7 +75,7 @@ Int main() {
     print("\n");
 
     // Chained MutRef method call on local variable
-    Counter c = make_counter(5);
+    mut Counter c = make_counter(5);
     c.add_mut(7);
     c.inc().print_val();
 

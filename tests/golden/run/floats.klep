@@ -52,8 +52,8 @@ Int main() {
     print_f64(cast<Float64>(from_s8));
     print_f64(from_u64);
 
-    Float32 f1 = cast<Float32>(1);
-    Float64 f2 = cast<Float64>(2);
+    mut Float32 f1 = cast<Float32>(1);
+    mut Float64 f2 = cast<Float64>(2);
     set_f32(f1);
     set_f64(f2);
     Ref<Float32> rf1 = f1;

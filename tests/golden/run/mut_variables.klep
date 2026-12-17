@@ -1,0 +1,64 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Point {
+    Int x;
+    Int y;
+}
+
+Int main() {
+    mut Int a = 5;
+    a = 10;
+    a += 2;
+    print!(a, "\n");
+
+    mut Int x = 5;
+    MutRef<Int> b = x;
+    b = 10;
+    print!(x, "\n");
+
+    mut List<Int> xs = [];
+    MutRef<List<Int>> r = xs;
+    r.push(1);
+    r.push(2);
+    print!(xs[0], " ", xs[1], "\n");
+
+    mut List<Int> arr = [1, 2];
+    MutSlice<Int> s = arr;
+    s[0] = 9;
+    print!(arr[0], " ", arr[1], "\n");
+
+    mut Array<Int, 2> arr2 = [3, 4];
+    arr2[0] = 8;
+    print!(arr2[0], " ", arr2[1], "\n");
+
+    mut Point p = new Point { x = 1, y = 2 };
+    p.x = 7;
+    print!(p.x, " ", p.y, "\n");
+
+    mut Option<Int> opt = new Option::Some(3);
+    match mut opt {
+        Option::Some(v) => {
+            v = 7;
+        }
+        Option::None => {}
+    }
+    match opt {
+        Option::Some(v) => {
+            print!(v, "\n");
+        }
+        Option::None => {}
+    }
+
+    List<Int> imm = [42];
+    Ref<List<Int>> rr = imm;
+    print!(rr[0], "\n");
+    List<Int> moved = imm;
+    print!(moved[0], "\n");
+
+    Box<Int> imm_box = box(8);
+    Int unboxed = imm_box;
+    print!(unboxed, "\n");
+
+    return 0;
+}

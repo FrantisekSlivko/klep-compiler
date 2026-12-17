@@ -4,7 +4,7 @@ Void consume(List<Int32> xs) {
 }
 
 Int32 reinit_and_overwrite() {
-    List<Int32> a = [1, 2];
+    mut List<Int32> a = [1, 2];
     consume(a);
     a = [3, 4];
     a = [5, 6];
@@ -13,7 +13,7 @@ Int32 reinit_and_overwrite() {
 }
 
 Int32 loop_with_early_return(Int32 limit) {
-    Int32 i = 0;
+    mut Int32 i = 0;
     while i < limit {
         List<Int32> tmp = [i, i + 1];
         if i == 2 {

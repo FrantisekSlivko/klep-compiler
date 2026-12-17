@@ -35,7 +35,7 @@ Int main() {
     Int32 from_ch = ch;
     Uint32 from_flag = flag;
 
-    Int32 x = 10;
+    mut Int32 x = 10;
     MutRef<Int32> mr = x;
     Ref<Int32> rr = mr;
     Int32 rval = take_ref(x);
@@ -46,7 +46,7 @@ Int main() {
     Array<Int32, 2> arr = [1, 2];
     Int32 s1 = take_slice(arr);
 
-    List<Int32> xs = [3, 4];
+    mut List<Int32> xs = [3, 4];
     mut_slice_set(xs, 9);
     Int32 s2 = take_slice(xs);
 

@@ -3,7 +3,7 @@
 
 Int main() {
     // 1. Branch-local borrows in if/else
-    List<Int> nums = [1, 2, 3, 4];
+    mut List<Int> nums = [1, 2, 3, 4];
     Bool take_first = true;
     if take_first {
         MutRef<Int> m = nums[0];
@@ -16,7 +16,7 @@ Int main() {
     print!(nums[0], " ", nums.len, "\n");
 
     // 2. While loop creating and consuming MutRef per iteration
-    Uint32 i = 0;
+    mut Uint32 i = 0;
     while i < nums.len {
         MutRef<Int> elem = nums[i];
         elem *= 2;
@@ -26,7 +26,7 @@ Int main() {
     print!(s[0], " ", s[1], " ", s[4], "\n");
 
     // 3. match & match mut followed by subsequent borrows
-    Option<Int> opt = new Option::Some(7);
+    mut Option<Int> opt = new Option::Some(7);
     match mut opt {
         Option::Some(v) => {
             v += 3;

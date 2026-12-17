@@ -661,7 +661,12 @@ void P_discard_temp_drop_scope(Parser* p) {
 
 void P_get_var_dec_stmt(Parser* p) {
     // IR_typeuse* ty = malloc(sizeof(IR_typeuse));
-    const SV* ty_sv = P_peek_token(p);
+    const SV* decl_start_sv = P_peek_token(p);
+    bool is_mut = false;
+    if (P_has_next(p) && Token_cmp(decl_start_sv, "mut")) {
+        P_next_token(p);
+        is_mut = true;
+    }
     IR_typeuse ty = P_get_typeuse(p, false);
 
     P_require_having_next_token(p, TT_Identifier);
@@ -689,7 +694,8 @@ void P_get_var_dec_stmt(Parser* p) {
     P_variable_record_LIST_push(&P_compilation_scope_LIST_peek_last(&p->compilation_scope)->variables,
                                 (P_variable_record){
                                     .name = {name, P_span(p, raw_name)},
-                                    .type = ty
+                                    .type = ty,
+                                    .is_mut = is_mut
                                 });
 
     P_require_next_be(p, TT_Equal, SV_from_str_len("=", 1));
@@ -721,13 +727,14 @@ void P_get_var_dec_stmt(Parser* p) {
     IR_typeuse* ttype = malloc(sizeof(IR_typeuse));
     *ttype = ty;
 
-    const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *ty_sv, .file_id = p->module_path_id}, &rs.span);
+    const TokenSpan whole = TS_merge(&(TokenSpan){.sv = *decl_start_sv, .file_id = p->module_path_id}, &rs.span);
     P_emit(p, (IR_instr){
                .ty = IR_INST_TY__VAR_DECL,
                .info.var_decl = {
                    .var_name = {name, P_span(p, raw_name)},
                    .dest = rs.temp,
-                   .type = ttype
+                   .type = ttype,
+                   .is_mut = is_mut
                }
            }, (IR_instr_error_info){
                .kind = IR_IEI_variable_declaration,
@@ -2845,6 +2852,11 @@ void P_get_stmt(Parser* p) {
         return;
     }
 
+    if (Token_cmp(pt, "mut")) {
+        P_get_var_dec_stmt(p);
+        return;
+    }
+
     // do a two token lookahead
     const size_t p_pos = p->positioner.pos;
 
@@ -3157,7 +3169,8 @@ void P_get_top_fn(Parser* p) {
                    .info.var_decl = {
                        .var_name = args.array[n].name,
                        .dest = t,
-                       .type = ttype
+                       .type = ttype,
+                       .is_mut = true
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_variable_declaration,
@@ -3179,7 +3192,8 @@ void P_get_top_fn(Parser* p) {
         P_variable_record_LIST_push(&P_compilation_scope_LIST_peek_last(&p->compilation_scope)->variables,
                                     (P_variable_record){
                                         .name = args.array[n].name,
-                                        .type = args.array[n].type
+                                        .type = args.array[n].type,
+                                        .is_mut = true
                                     }
         );
     }
@@ -4031,7 +4045,8 @@ void P_get_top_generic_function(Parser* restrict p) {
                    .info.var_decl = {
                        .var_name = args.array[n].name,
                        .dest = t,
-                       .type = ttype
+                       .type = ttype,
+                       .is_mut = true
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_variable_declaration,
@@ -4053,7 +4068,8 @@ void P_get_top_generic_function(Parser* restrict p) {
         P_variable_record_LIST_push(&P_compilation_scope_LIST_peek_last(&p->compilation_scope)->variables,
                                     (P_variable_record){
                                         .name = args.array[n].name,
-                                        .type = args.array[n].type
+                                        .type = args.array[n].type,
+                                        .is_mut = true
                                     }
         );
     }

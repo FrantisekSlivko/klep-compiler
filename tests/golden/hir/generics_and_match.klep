@@ -16,7 +16,7 @@ generic T identity<T>(T x) {
 Int32 id32(Int32 v) { return v; }
 
 Int32 unwrap_or_int(Ref<Maybe<Int32>> m, Int32 fallback) {
-    Int32 out = fallback;
+    mut Int32 out = fallback;
     match m {
         Maybe::Nothing => { }
         Maybe::Just(v) => {

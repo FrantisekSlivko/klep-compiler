@@ -15,7 +15,7 @@ Void print_int(Int64 v) {
 }
 
 Void print_str(Slice<Char> s) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < s.len {
         putc(s[i]);
         i += 1;
@@ -49,7 +49,7 @@ Int64 id64(Int64 v) { return v; }
 Int32 id32(Int32 v) { return v; }
 
 Void reset_vm(MutRef<VM> vm) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < 4 {
         vm.regs[i] = 0;
         i += 1;
@@ -67,7 +67,7 @@ Void run_vm(MutRef<VM> vm, Slice<Op> prog, Ref<Mode> mode, Int64 max_steps) {
         } else {
             Int64 cur_pc = vm.pc;
             Op op = prog[cast<Uint>(cur_pc)];
-            Int64 next_pc = cur_pc + 1;
+            mut Int64 next_pc = cur_pc + 1;
             match op {
                 Op::Load(reg, val) => {
                     Int32 r = id32(reg);
@@ -154,10 +154,10 @@ Void run_vm(MutRef<VM> vm, Slice<Op> prog, Ref<Mode> mode, Int64 max_steps) {
 }
 
 Int64 nested_state_machine(Int32 rows, Int32 cols) {
-    Int64 acc = 0;
-    Int32 r = 0;
+    mut Int64 acc = 0;
+    mut Int32 r = 0;
     while r < rows {
-        Int32 c = 0;
+        mut Int32 c = 0;
         while c < cols {
             Int32 raw = r * 3 + c;
             Int32 tag = raw - (raw / 4) * 4;
@@ -171,7 +171,7 @@ Int64 nested_state_machine(Int32 rows, Int32 cols) {
                     }
                 }
             } else if r < c {
-                Int32 k = 0;
+                mut Int32 k = 0;
                 while k < 2 {
                     match tag {
                         0 => { acc += 1; }
@@ -202,7 +202,7 @@ Int64 nested_state_machine(Int32 rows, Int32 cols) {
 }
 
 Int main() {
-    VM vm = new VM {
+    mut VM vm = new VM {
         regs = [0, 0, 0, 0],
         pc = 0,
         halted = 0,

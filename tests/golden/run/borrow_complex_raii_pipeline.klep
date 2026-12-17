@@ -16,7 +16,7 @@ Ref<Int> peek_id(bound Ref<Packet> p) {
 }
 
 Void append_scaled(MutSlice<Int> dst, Slice<Int> src, Int factor) {
-    Uint32 i = 0;
+    mut Uint32 i = 0;
     while i < dst.len && i < src.len {
         dst[i] = dst[i] + src[i] * factor;
         i += 1;
@@ -29,7 +29,7 @@ Void consume_packet(Packet p) {
 
 Int main() {
     Array<Int, 3> weights = [2, 3, 4];
-    Packet pkt = new Packet { id = 42, payload = [10, 20, 30] };
+    mut Packet pkt = new Packet { id = 42, payload = [10, 20, 30] };
 
     // Borrow id via bound call, then let borrow end before mutating payload
     Ref<Int> pid = pkt.peek_id();
@@ -46,7 +46,7 @@ Int main() {
     }
 
     // Box + enum + match mut
-    ResultBox<Int> rb = new ResultBox::Ok(box(99));
+    mut ResultBox<Int> rb = new ResultBox::Ok(box(99));
     match mut rb {
         ResultBox::Ok(b) => {
             MutRef<Int> inner = b;

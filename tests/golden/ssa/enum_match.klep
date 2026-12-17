@@ -6,7 +6,7 @@ enum Color {
 }
 
 Int32 eval_color(Ref<Color> c) {
-    Int32 res = 0;
+    mut Int32 res = 0;
     match c {
         Color::Red => {
             res = 1;
@@ -25,7 +25,7 @@ Int32 eval_color(Ref<Color> c) {
 }
 
 Int main() {
-    Color c = new Color::Any(10, 20, 30);
+    mut Color c = new Color::Any(10, 20, 30);
     match mut c {
         Color::Red => {}
         Color::Any(r, g, b) => {

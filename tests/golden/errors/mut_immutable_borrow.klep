@@ -1,0 +1,16 @@
+// TEST: error
+
+Int main() {
+    Int b = 9;
+    MutRef<Int> r = b;
+    List<Int> xs = [];
+    xs.push(1);
+    Option<Int> opt = new Option::Some(1);
+    match mut opt {
+        Option::Some(v) => {
+            v = 2;
+        }
+        Option::None => {}
+    }
+    return r;
+}

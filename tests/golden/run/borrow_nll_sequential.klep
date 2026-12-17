@@ -11,7 +11,7 @@ Void take_list(List<Int> xs) {
 
 Int main() {
     // 1. Int: MutRef -> Ref -> MutRef -> direct assign
-    Int x = 10;
+    mut Int x = 10;
     MutRef<Int> mx = x;
     mx += 5;
     // mx dead here
@@ -33,20 +33,20 @@ Int main() {
     print!(bx2, "\n");
 
     // 3. Array: MutRef -> Ref -> MutRef
-    Array<Int, 3> arr = [1, 2, 3];
+    mut Array<Int, 3> arr = [1, 2, 3];
     MutRef<Int> ma = arr[1];
     ma = 20;
     Slice<Int> sa = arr;
     print!(sa[0], " ", sa[1], " ", sa[2], "\n");
 
     // 4. Struct & List: MutRef -> Ref -> move
-    Counter c = new Counter { val = 7 };
+    mut Counter c = new Counter { val = 7 };
     MutRef<Int> mc = c.val;
     mc += 3;
     Ref<Counter> rc = c;
     print!(rc.val, "\n");
 
-    List<Int> nums = [40, 50];
+    mut List<Int> nums = [40, 50];
     MutRef<Int> mn = nums[0];
     mn += 2;
     Ref<Int> rn = nums[1];

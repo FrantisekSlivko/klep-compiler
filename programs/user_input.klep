@@ -1,6 +1,6 @@
 
 generic Void extend<T>(MutRef<List<T>> extended, Slice<T> data) {
-	Uint i = 0;
+	mut Uint i = 0;
 	while i < data.len {
 		extended.push(data[i]);
 		i += 1;
@@ -12,7 +12,7 @@ Void ask() {
 	
 	stdout().flush();
 		
-	Option<List<Char>> res = read_line();
+	mut Option<List<Char>> res = read_line();
 	
 	match mut res {
 		Option::None => {
@@ -23,7 +23,7 @@ Void ask() {
 			if list.len == 0 {
 				ask();				
 			} else {
-				List<Char> out = [];
+				mut List<Char> out = [];
 				out.extend("<name={");
 				out.extend(list);
 				out.extend("}>");

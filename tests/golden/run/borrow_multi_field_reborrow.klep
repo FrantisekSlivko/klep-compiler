@@ -7,7 +7,7 @@ struct Pair {
 }
 
 Int main() {
-    Pair p = new Pair { a = 10, b = 20 };
+    mut Pair p = new Pair { a = 10, b = 20 };
     MutRef<Int> ra = p.a;
     MutRef<Int> rb = p.b;
     ra += 1;

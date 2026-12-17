@@ -1,5 +1,5 @@
 Int main() {
-	List<List<Int>> lst = [[1], [2]];
+	mut List<List<Int>> lst = [[1], [2]];
 	lst[0].push(5);
 	lst[1][0] = 9;
 	print!(lst[0].len, " ", lst[0][1], " ", lst[1][0], "\n");

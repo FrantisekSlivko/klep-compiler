@@ -15,7 +15,7 @@ Void print_int(Int64 v) {
 }
 
 Void print_str(Slice<Char> s) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < s.len {
         putc(s[i]);
         i += 1;
@@ -39,7 +39,7 @@ enum Expr {
 Int id64(Int v) { return v; }
 
 Int perimeter(Ref<Shape> s) {
-    Int res = 0;
+    mut Int res = 0;
     match s {
         Shape::Empty => { res = 0; }
         Shape::Circle(r) => {
@@ -56,7 +56,7 @@ Int perimeter(Ref<Shape> s) {
 }
 
 Int eval(Ref<Expr> e) {
-    Int res = 0;
+    mut Int res = 0;
     match e {
         Expr::Lit(v) => {
             res = id64(v);

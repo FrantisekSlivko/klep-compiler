@@ -2,7 +2,7 @@ extern char* strchr(char* s, int c)
   into Ref<Char> c_strchr(bound Ref<Char> s, Int32 c);
 
 Int32 main() {
-    Char z = 0;
+    mut Char z = 0;
     Ref<Char> r = c_strchr(z, 0);
     z = 1;
     Int32 v = r;

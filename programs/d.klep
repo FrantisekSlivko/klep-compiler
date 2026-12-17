@@ -1,5 +1,5 @@
 Int32 both_reach(Int32 x) {
-    Int32 result = 0;
+    mut Int32 result = 0;
     if x < 5 {
         result += 1;
     } else {
@@ -9,7 +9,7 @@ Int32 both_reach(Int32 x) {
 }
 
 Int32 if_returns(Int32 x) {
-    Int32 result = 0;
+    mut Int32 result = 0;
     if x < 5 {
         return 99;
     } else {
@@ -19,7 +19,7 @@ Int32 if_returns(Int32 x) {
 }
 
 Int32 else_returns(Int32 x) {
-    Int32 result = 0;
+    mut Int32 result = 0;
     if x < 5 {
         result += 1;
     } else {
@@ -37,7 +37,7 @@ Int32 both_return(Int32 x) {
 }
 
 Int32 while_else_returns(Int32 x) {
-    Int32 result = 0;
+    mut Int32 result = 0;
     while x < 10 {
         if x < 5 {
             result += 1;

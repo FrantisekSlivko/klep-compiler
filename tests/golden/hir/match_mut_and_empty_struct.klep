@@ -14,8 +14,8 @@ Empty pass_empty(Empty e) {
 Int main() {
     Empty e = pass_empty(new Empty {});
 
-    Bag b = new Bag::One(5);
-    Int32 out = 0;
+    mut Bag b = new Bag::One(5);
+    mut Int32 out = 0;
     match mut b {
         Bag::One(v) => {
             out = v;

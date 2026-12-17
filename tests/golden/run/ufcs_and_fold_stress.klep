@@ -64,7 +64,7 @@ Int32 trace_arg(Int32 tag, Int32 val) {
 
 Int main() {
     // 1. Chained generic UFCS + auto-ref extract_val
-    Accum<Int64> ac = make_accum(cast<Int64>(5)).step_add(10);
+    mut Accum<Int64> ac = make_accum(cast<Int64>(5)).step_add(10);
     ac = ac.step_mul(3);
     ac = ac.step_add(7);
     print_int(ac.extract_val()); // ((5 + 10) * 3) + 7 = 52
@@ -75,7 +75,7 @@ Int main() {
     Int32 r_bx = bx.bump(22);
     print_int(r_bx); // 42
 
-    Int32 mut_v = 100;
+    mut Int32 mut_v = 100;
     MutRef<Int32> mut_ref = mut_v;
     Int32 mv_res = mut_ref.bump_mut(25);
     print_int(mv_res); // 125

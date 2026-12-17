@@ -1,0 +1,13 @@
+// TEST: error
+
+struct Point {
+    Int x;
+}
+
+Int main() {
+    Point p = new Point { x = 1 };
+    p.x = 2;
+    Array<Int, 2> arr = [1, 2];
+    arr[0] = 3;
+    return 0;
+}

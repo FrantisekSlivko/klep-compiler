@@ -15,7 +15,7 @@ Void print_int(Int64 v) {
 }
 
 Void print_str(Slice<Char> s) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < s.len {
         putc(s[i]);
         i += 1;
@@ -54,10 +54,10 @@ Int main() {
     print_int(factorial(6));
 
     // Nested while loops
-    Int sum = 0;
-    Int i = 1;
+    mut Int sum = 0;
+    mut Int i = 1;
     while i <= 4 {
-        Int j = 1;
+        mut Int j = 1;
         while j <= i {
             sum += j;
             j += 1;

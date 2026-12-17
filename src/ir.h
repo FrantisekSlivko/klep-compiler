@@ -361,6 +361,7 @@ typedef struct {
             SpannedIdentifier var_name;
             IR_temporal dest;
             IR_typeuse* type;
+            bool is_mut;
         } var_decl;
         struct {
             IR_temporal ptr;

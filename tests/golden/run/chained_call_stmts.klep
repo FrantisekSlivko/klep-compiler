@@ -43,11 +43,11 @@ Int main() {
     sum_counters!(make_counter(1), make_counter(2), make_counter(3)).print_val();
 
     // Multi-step field chain ending in method call in statement position
-    Holder h = new Holder { inner = new Counter { val = 42 } };
+    mut Holder h = new Holder { inner = new Counter { val = 42 } };
     h.inner.print_val();
 
     // Index chain ending in method call in statement position
-    List<Counter> list = [new Counter { val = 7 }, new Counter { val = 9 }];
+    mut List<Counter> list = [new Counter { val = 7 }, new Counter { val = 9 }];
     list[1].print_val();
 
     // Expression-level chained method calls

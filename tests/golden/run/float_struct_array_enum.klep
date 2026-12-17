@@ -47,11 +47,11 @@ Void print_enum(FloatVal v) {
 
 Int main() {
     // 1. Struct with Float32 and Float64 fields + binops + loop reassignment
-    Vec2f v = new Vec2f { x = -100.0, y = 25.5 };
+    mut Vec2f v = new Vec2f { x = -100.0, y = 25.5 };
     print_f32(v.x);
     print_f32(v.y);
 
-    Int i = 0;
+    mut Int i = 0;
     while i < 2 {
         Float32 nx = v.x + 50.0;
         Float32 ny = v.y * 2.0;

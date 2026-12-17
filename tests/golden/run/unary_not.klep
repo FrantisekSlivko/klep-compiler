@@ -57,7 +57,7 @@ Int main() {
     print_bool(!f64_z);
     print_bool(!f64_nz);
 
-    Int count = 0;
+    mut Int count = 0;
     while !is_done(count) {
         count += 1;
     }

@@ -27,7 +27,7 @@ Void print_int(Int64 v) {
 }
 
 Void print_str(Slice<Char> s) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < s.len {
         putc(s[i]);
         i += 1;
@@ -35,7 +35,7 @@ Void print_str(Slice<Char> s) {
 }
 
 Void shout_list(MutSlice<Char> s) {
-    Uint i = 0;
+    mut Uint i = 0;
     Int32 lo = 'a';
     Int32 hi = 'z';
     while i < s.len {
@@ -51,8 +51,8 @@ Void shout_list(MutSlice<Char> s) {
 Int main() {
     // 1. String literals to Slice<Char>, Array<Char, N>, and List<Char>
     Slice<Char> sl = "hello";
-    Array<Char, 5> arr = "world";
-    List<Char> lst = "klep!";
+    mut Array<Char, 5> arr = "world";
+    mut List<Char> lst = "klep!";
 
     print_str(sl);
     putc(' ');

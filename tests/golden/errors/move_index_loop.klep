@@ -4,7 +4,7 @@
 
 Void consume(List<Int> l) {
 	print("list:[");
-	Uint n = 0;
+	mut Uint n = 0;
 	while n < l.len {
 		print(l[n]);
 		if n + 1 != l.len {
@@ -18,7 +18,7 @@ Void consume(List<Int> l) {
 
 Int main() {
 	List<List<Int>> lst = [[1,2,3], [1,2,3], [4,5,6]];
-	Uint i = 0;
+	mut Uint i = 0;
 	while i < lst.len {
 		consume(lst[i]);
 		i += 1;

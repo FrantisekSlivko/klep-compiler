@@ -16,7 +16,7 @@ Int main() {
     print!("small: ", i8, " ", i16, " ", u8, " ", u16, " ", bf, " ", ch, nl);
     print!(99);
     print(nl);
-    __Builtin_T__PrintToken t = print!("a", "b");
+    mut __Builtin_T__PrintToken t = print!("a", "b");
     t = print(t, i8);
     t = print(t, u16);
     print(t, "c\n");

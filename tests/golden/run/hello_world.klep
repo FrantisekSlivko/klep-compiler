@@ -2,7 +2,7 @@
 
 Int main() {
     Slice<Char> str = "Hello World!\n";
-    Uint c_index = 0;
+    mut Uint c_index = 0;
     while c_index < str.len {
         putc(str[c_index]);
         c_index += 1;

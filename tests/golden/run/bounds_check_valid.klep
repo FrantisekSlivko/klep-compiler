@@ -19,7 +19,7 @@ Int main() {
     Uint idx = 2;
     print(read_array(arr, idx));
 
-    List<Int> xs = [100, 200];
+    mut List<Int> xs = [100, 200];
     print(read_slice(xs, 0));
     write_mut_slice(xs, 1, 250);
     print(xs[1]);

@@ -12,11 +12,11 @@ Int main() {
     Array<Int32, 3> arr = [1, 2, 3];
     Int32 a = sum_slice(arr);
 
-    List<Int32> xs = [4, 5];
+    mut List<Int32> xs = [4, 5];
     inc_first(xs);
     Int32 b = sum_slice(xs);
 
-    Box<Int32> bx = box(20);
+    mut Box<Int32> bx = box(20);
     Int32 c = bx;
     bx = box(30);
     Int32 d = bx;

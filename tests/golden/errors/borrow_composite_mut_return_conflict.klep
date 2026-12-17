@@ -9,7 +9,7 @@ MutWrap make_mut(bound MutRef<Int> x) {
 }
 
 Int main() {
-    Int x = 1;
+    mut Int x = 1;
     MutWrap w = make_mut(x);
     Ref<Int> r = x;
     MutRef<Int> m2 = w.m;

@@ -23,7 +23,7 @@ Int read_at(Slice<Int> s, Uint idx) {
 }
 
 Int main() {
-    Int val = 41;
+    mut Int val = 41;
     Ref<Int> r = val;
     Int copy = r;
     print_int(copy);
@@ -31,7 +31,7 @@ Int main() {
     increment(val);
     print_int(val);
 
-    List<Int> nums = [10, 20, 30];
+    mut List<Int> nums = [10, 20, 30];
     Int second = read_at(nums, 1);
     print_int(second);
 

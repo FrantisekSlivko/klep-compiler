@@ -4,7 +4,7 @@
 import deps::builtins_helper::{append_and_print, pop_last};
 
 Int main() {
-    List<Int32> xs = [];
+    mut List<Int32> xs = [];
     append_and_print(xs, 10);
     append_and_print(xs, 20);
     if xs.len != 2 { return 1; }

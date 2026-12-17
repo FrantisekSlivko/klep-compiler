@@ -41,7 +41,7 @@ Int deref(Ref<Int> a, Ref<Ref<Ref<Int>>> b) {
 }
 
 Void if_plus_while(Int n) {
-    Int i = 0;
+    mut Int i = 0;
     if (n < 0) {
         n = -1 * n;
     }
@@ -52,7 +52,7 @@ Void if_plus_while(Int n) {
 }
 
 Int kv(Uint8 a, Int8 b) {
-    Int c = 0;
+    mut Int c = 0;
     if (cast<Int16>(a) > b) {
         c = cast<Int32>(a) + 1;
     } else {
@@ -93,14 +93,14 @@ Void struct_and_enum_constructors() {
 
 
 Void index_field_test() {
-    List<Int> l = [1+2, 2, 3];
+    mut List<Int> l = [1+2, 2, 3];
     Uint len = l.len;
     Int second = l[1];
     List<List<Int>> l2 = [l];
     Uint double_len = l2[0].len;
     l[2] = 5;
     l[0] += 1;
-    Int i = 0;
+    mut Int i = 0;
     while i < 10 {
         i += 1;
     }
@@ -108,15 +108,15 @@ Void index_field_test() {
 }
 
 Int stress_test() {
-    Int a = 2;
-    Int b = 0;
-    Int result = 0;
+    mut Int a = 2;
+    mut Int b = 0;
+    mut Int result = 0;
     // Testing list literal with mixed constants, variables, and expressions
     List<Int> k = [1, a, 10 + 5, a * 3];
     // Outer loop
     while a < 50 {
         // 'step' is local to the outer loop. It needs a new temp every outer iteration.
-        Int step = 0;
+        mut Int step = 0;
         // Inner loop
         while b < 10 {
             // 3-way branch inside a nested loop

@@ -30,13 +30,13 @@ Void via_ref(Ref<List<Int32>> r) {
 }
 
 Int main() {
-    List<Int32> nums = [10, 20, 30];
+    mut List<Int32> nums = [10, 20, 30];
     via_mutref(nums);
     print!(nums[0], "\n");
     print!(nums[2], "\n");
     via_ref(nums);
 
-    Option<List<Int32>> opt = new Option::Some(nums);
+    mut Option<List<Int32>> opt = new Option::Some(nums);
     match mut opt {
         Option::Some(l) => {
             set_first(l, 77);

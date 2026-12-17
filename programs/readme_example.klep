@@ -21,14 +21,14 @@ Int32 dot(Ref<Vec2> v) {
 
 Int main() {
     Vec2 origin = new Vec2 { x = 3, y = 4 };
-    List<Option<Vec2>> items = [
+    mut List<Option<Vec2>> items = [
         new Option::Some(origin),
         new Option::None,
         new Option::Some(new Vec2 { x = 1, y = 2 })
     ];
     items.push(new Option::Some(new Vec2 { x = 5, y = 0 }));
 
-    Uint i = 0;
+    mut Uint i = 0;
     while i < items.len {
         match items[i] {
             Option::Some(v) => {

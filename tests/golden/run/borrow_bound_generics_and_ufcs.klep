@@ -36,7 +36,7 @@ generic MaybeRef<T> first_maybe<T>(bound SpanView<T> v) {
 }
 
 Int main() {
-    List<Int> xs = [5, 10, 15, 20];
+    mut List<Int> xs = [5, 10, 15, 20];
 
     // UFCS + chained bound calls
     Ref<Int> r = xs.tail_slice().pick(2);

@@ -27,7 +27,7 @@ Int all_return(Int kind) {
 }
 
 Int partial_return(Int kind) {
-    Int res = 0;
+    mut Int res = 0;
     match make_list(kind)[0] {
         Boxed::A(v) => {
             return cast<Int>(id32(v.len)) + 100;

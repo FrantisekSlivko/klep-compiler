@@ -7,7 +7,7 @@ Int main() {
 	Box<List<Int>> b2 = box([1,2,3]);
 	List<Int> val2 = b2;
 	List<Int> val3 = b2;
-	Uint i = 0;
+	mut Uint i = 0;
 	while i < val2.len {
 		print!("v", i+1, " = ", val2[i], "\n");
 		i += 1;

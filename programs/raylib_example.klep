@@ -16,7 +16,7 @@ Int main() {
 
 	Slice<Char> msg = "Hello World!";
 
-	Vector2 mouse_pos = new Vector2 { x=-100.0, y=-100.0 };
+	mut Vector2 mouse_pos = new Vector2 { x=-100.0, y=-100.0 };
 
 	while !WindowShouldClose() {
 		BeginDrawing();

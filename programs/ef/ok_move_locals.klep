@@ -3,7 +3,7 @@ Void take(List<Int> l) {
 }
 
 Int main() {
-	List<List<Int>> outer = [];
+	mut List<List<Int>> outer = [];
 	List<Int> a = [1, 2];
 	outer.push(a);
 	List<Int> b = outer.pop();

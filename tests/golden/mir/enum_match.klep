@@ -9,7 +9,7 @@ enum Op {
 Int32 id32(Int32 v) { return v; }
 
 Int32 eval_op(Ref<Op> op) {
-    Int32 res = 0;
+    mut Int32 res = 0;
     match op {
         Op::Zero => { res = 0; }
         Op::Inc(x) => {

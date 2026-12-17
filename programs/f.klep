@@ -8,7 +8,7 @@ struct A {
 }
 
 Int32 main() {
-    Int32 a = 10 + 3;
+    mut Int32 a = 10 + 3;
     a += 2;
     a = 5;
     a = 6;
@@ -22,7 +22,7 @@ Int32 two() {
 }
 
 Void loop() {
-    Int n = 0;
+    mut Int n = 0;
     while (n < 10) {
         print(n);
         n += 1;
@@ -71,13 +71,13 @@ Void refs() {
     Bool b_cond = 1 != 0 || 0 != 0;
     Uint32 b = b_cond;
 
-    List<Char> s = "Hello World!\ta";
+    mut List<Char> s = "Hello World!\ta";
     s[2] = 'H';
 }
 
 // tests correct PHI casts with different types
 Int32 control_flow() {
-    Int32 x = 0;
+    mut Int32 x = 0;
     if (1 < 10) {
         Int8 v = 5;
         x = cast<Int32>(v) + 3;
@@ -85,7 +85,7 @@ Int32 control_flow() {
         x = 20;
     }
 
-    Int32 i = 0;
+    mut Int32 i = 0;
     while (1 < 10) {
         if(i == 3) {
             Int16 five = 5;
@@ -99,7 +99,7 @@ Int32 control_flow() {
 }
 
 Void uint_loop() {
-    Uint32 i = 0;
+    mut Uint32 i = 0;
     while (i < 10) {
         i += 1;
     }

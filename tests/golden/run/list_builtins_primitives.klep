@@ -2,11 +2,11 @@
 // EXPECT_EXIT: 0
 
 Int main() {
-    List<Int32> xs = [];
+    mut List<Int32> xs = [];
     if xs.len != 0 { return 1; }
 
     // Push 10 elements from empty (0 -> 4 -> 8 -> 16)
-    Int32 i = 0;
+    mut Int32 i = 0;
     while i < 10 {
         xs.push(i * 10);
         i += 1;

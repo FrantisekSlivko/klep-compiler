@@ -1,0 +1,9 @@
+// TEST: error
+
+Int main() {
+    Int b = 0;
+    while b < 3 {
+        b += 1;
+    }
+    return b;
+}

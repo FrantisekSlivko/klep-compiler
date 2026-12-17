@@ -1,0 +1,32 @@
+
+errors/mut_immutable_borrow.klep:5:21: borrow error: cannot borrow immutable variable 'b' as mutable
+      MutRef<Int> r = b;
+                      ^
+
+errors/mut_immutable_borrow.klep:4:9: hint: variable declared here
+      Int b = 9;
+          ^
+
+errors/mut_immutable_borrow.klep:7:5: borrow error: cannot borrow immutable variable 'xs' as mutable
+      xs.push(1);
+      ^^^^^^^^^^
+
+errors/mut_immutable_borrow.klep:6:15: hint: variable declared here
+      List<Int> xs = [];
+                ^^
+
+errors/mut_immutable_borrow.klep:9:15: borrow error: cannot borrow immutable variable 'opt' as mutable
+      match mut opt {
+                ^^^
+
+errors/mut_immutable_borrow.klep:8:17: hint: variable declared here
+      Option<Int> opt = new Option::Some(1);
+                  ^^^
+
+errors/mut_immutable_borrow.klep:11:13: borrow error: cannot assign to immutable variable 'opt'
+              v = 2;
+              ^
+
+errors/mut_immutable_borrow.klep:8:17: hint: variable declared here
+      Option<Int> opt = new Option::Some(1);
+                  ^^^

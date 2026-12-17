@@ -1,8 +1,8 @@
 // TEST: mir
 
 Int clamp_sum(Int n) {
-    Int acc = 0;
-    Int i = 0;
+    mut Int acc = 0;
+    mut Int i = 0;
     while i < n {
         if i < 3 {
             acc += 1;

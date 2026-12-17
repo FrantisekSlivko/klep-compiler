@@ -68,7 +68,7 @@ Int main() {
     print_val(r_manual);
 
     // 2. Shared mutable counter proves interleaved argument & call evaluation
-    Int64 counter = 0;
+    mut Int64 counter = 0;
     MutRef<Int64> counter_ref = counter;
     Int64 r_counter = step!(next_arg(counter_ref, 1), next_arg(counter_ref, 2), next_arg(counter_ref, 3));
     print_val(r_counter);

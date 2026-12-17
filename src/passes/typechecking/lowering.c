@@ -632,7 +632,9 @@ MIR_func lowering_and_emission_pass_over_fn(
                             .info.move = {
                                 .dest = instr.info.assign.dest.val,
                                 .src = coerced_val.val,
-                                .type = TC_typeid_deep_copy(&expected_ty)
+                                .type = TC_typeid_deep_copy(&expected_ty),
+                                .is_reassign = true,
+                                .reassign_target = instr.info.assign.old.val
                             }
                         });
                         mir_emit(&mir_instrs, (MIR_instr) {
@@ -1041,7 +1043,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         const bool is_arg_temp = (decl_temp >= 1 && decl_temp <= fn.args.len);
                         temporal_meta[decl_temp] = (MIR_temporal_meta){
                             .is_user_var = true,
-                            .is_mut = true,
+                            .is_mut = is_arg_temp ? true : instr.info.var_decl.is_mut,
                             .is_arg = is_arg_temp,
                             .arg_index = is_arg_temp ? (uint32_t)(decl_temp - 1) : 0,
                             .is_pattern_binding = false,

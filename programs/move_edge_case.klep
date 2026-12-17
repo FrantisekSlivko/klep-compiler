@@ -4,7 +4,7 @@ Int main() {
     List<Int> xs = [1, 2, 3];
     Box<List<Int>> b = box(xs);
 
-    Int i = 0;
+    mut Int i = 0;
     while i < 2 {
         consume(b);
         i += 1;

@@ -3,14 +3,14 @@ errors/borrow_composite_mut_across_branch.klep:12:17: borrow error: cannot borro
           h = new MutHolder { m = y };
                   ^^^^^^^^^^^^^^^^^^^
 
-errors/borrow_composite_mut_across_branch.klep:10:23: hint: previous borrow occurs here
-      MutHolder h = new MutHolder { m = x };
-                        ^^^^^^^^^^^^^^^^^^^
+errors/borrow_composite_mut_across_branch.klep:10:27: hint: previous borrow occurs here
+      mut MutHolder h = new MutHolder { m = x };
+                            ^^^^^^^^^^^^^^^^^^^
 
 errors/borrow_composite_mut_across_branch.klep:14:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
       Ref<Int> r = x;
                    ^
 
-errors/borrow_composite_mut_across_branch.klep:10:23: hint: previous borrow occurs here
-      MutHolder h = new MutHolder { m = x };
-                        ^^^^^^^^^^^^^^^^^^^
+errors/borrow_composite_mut_across_branch.klep:10:27: hint: previous borrow occurs here
+      mut MutHolder h = new MutHolder { m = x };
+                            ^^^^^^^^^^^^^^^^^^^

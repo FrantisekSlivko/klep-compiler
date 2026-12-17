@@ -15,7 +15,7 @@ Void print_int(Int64 v) {
 }
 
 Void print_str(Slice<Char> s) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < s.len {
         putc(s[i]);
         i += 1;
@@ -68,7 +68,7 @@ Int main() {
         new Option::Some(250)
     ];
 
-    Uint i = 0;
+    mut Uint i = 0;
     while i < items.len {
         match items[i] {
             Option::None => { print_str("None\n"); }

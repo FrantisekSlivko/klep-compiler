@@ -43,7 +43,7 @@ generic Ref<T> viewer_current<T>(bound Ref<ListViewer<T>> v) {
 }
 
 Int main() {
-    List<Int32> nums = [10, 20, 30, 40, 50];
+    mut List<Int32> nums = [10, 20, 30, 40, 50];
 
     // 1. bound Ref<Int32> and MutRef<Int32>
     Ref<Int32> r2 = at_ref(nums, 2);

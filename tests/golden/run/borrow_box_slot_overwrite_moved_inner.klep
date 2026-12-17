@@ -6,7 +6,7 @@ Void take_list(List<Int> xs) {
 }
 
 Int main() {
-    Box<List<Int>> b1 = box([1, 2, 3]);
+    mut Box<List<Int>> b1 = box([1, 2, 3]);
     if true {
         List<Int> x1 = b1;
         take_list(x1);
@@ -15,7 +15,7 @@ Int main() {
     List<Int> out1 = b1;
     print!(out1[0], "\n");
 
-    Box<List<Int>> b2 = box([10, 20]);
+    mut Box<List<Int>> b2 = box([10, 20]);
     if false {
         List<Int> x2 = b2;
         take_list(x2);

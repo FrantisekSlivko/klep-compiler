@@ -1,7 +1,105 @@
 #include "passes/raii_borrow_check/rb_internal.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static void rb_emit_immutable_error(
+    const MIR_func* fn,
+    const TokenSpan* span,
+    const MIR_temporal* mt,
+    const bool is_borrow
+) {
+    char* dyn_msg = NULL;
+    const char* msg = is_borrow
+        ? "cannot borrow immutable value as mutable"
+        : "cannot assign to immutable value";
+    if (mt != NULL && mt->is_user_var && mt->var_name.len > 0) {
+        const char* fmt = is_borrow
+            ? "cannot borrow immutable variable '" SV_format "' as mutable"
+            : "cannot assign to immutable variable '" SV_format "'";
+        const int needed = snprintf(NULL, 0, fmt, SV_v_args(mt->var_name));
+        if (needed >= 0) {
+            dyn_msg = malloc((size_t)needed + 1);
+            if (dyn_msg) {
+                snprintf(dyn_msg, (size_t)needed + 1, fmt, SV_v_args(mt->var_name));
+                msg = dyn_msg;
+            }
+        }
+    }
+    rb_emit_error(fn, span, msg,
+                  (mt != NULL && mt->is_user_var) ? &mt->decl_span : NULL,
+                  (mt != NULL && mt->is_user_var) ? "variable declared here" : NULL,
+                  true);
+    free(dyn_msg);
+}
+
+static MIR_temporal_id resolve_reassign_var(
+    const MIR_func* fn,
+    const RB_temp_prov* provs,
+    const size_t orig_num_temps,
+    const MIR_temporal_id target
+) {
+    if (target == 0 || target >= orig_num_temps) return target;
+    const MIR_temporal_id direct = rb_resolve_root_temp(provs, orig_num_temps, target);
+    if (direct > 0 && direct < orig_num_temps && fn->temporals.array[direct].is_user_var) {
+        return direct;
+    }
+
+    MIR_temporal_id stack_buf[64];
+    bool visited_buf[64] = {0};
+    MIR_temporal_id* stack = stack_buf;
+    bool* visited = visited_buf;
+    size_t cap = 64;
+    if (orig_num_temps > 64) {
+        cap = orig_num_temps;
+        stack = malloc(sizeof(MIR_temporal_id) * cap);
+        visited = calloc(cap, sizeof(bool));
+        if (!stack || !visited) abort();
+    }
+
+    size_t sp = 0;
+    stack[sp++] = target;
+    visited[target] = true;
+    MIR_temporal_id found = direct;
+
+    while (sp > 0) {
+        const MIR_temporal_id cur = rb_resolve_root_temp(provs, orig_num_temps, stack[--sp]);
+        if (cur > 0 && cur < orig_num_temps && fn->temporals.array[cur].is_user_var) {
+            found = cur;
+            break;
+        }
+        for (size_t b = 0; b < fn->blocks.len; b++) {
+            const MIR_block* blk = &fn->blocks.array[b];
+            for (size_t i = 0; i < blk->instructions.len; i++) {
+                const MIR_instr* ins = &blk->instructions.array[i];
+                if (ins->type == MIR_TY__PHI && ins->info.phi.dest == cur) {
+                    for (size_t a = 0; a < ins->info.phi.args.len; a++) {
+                        const MIR_temporal_id arg_t = ins->info.phi.args.array[a].temp;
+                        if (arg_t > 0 && arg_t < orig_num_temps && !visited[arg_t]) {
+                            visited[arg_t] = true;
+                            if (sp < cap) stack[sp++] = arg_t;
+                        }
+                    }
+                } else if ((ins->type == MIR_TY__COPY || ins->type == MIR_TY__MOVE) &&
+                           ins->info.move.dest == cur &&
+                           ins->info.move.is_reassign) {
+                    const MIR_temporal_id prev_t = ins->info.move.reassign_target;
+                    if (prev_t > 0 && prev_t < orig_num_temps && !visited[prev_t]) {
+                        visited[prev_t] = true;
+                        if (sp < cap) stack[sp++] = prev_t;
+                    }
+                }
+            }
+        }
+    }
+
+    if (orig_num_temps > 64) {
+        free(stack);
+        free(visited);
+    }
+    return found;
+}
 
 static bool is_loan_ancestor(
     const RB_loan_LIST* active_loans,
@@ -314,6 +412,20 @@ bool rb_verify_fn_borrows_and_drops(RB_fn_ctx* ctx) {
                     parent_ref = src_ref;
                 }
 
+                if (is_mut && dest > 0 && dest < orig_num_temps) {
+                    for (size_t pi = 0; pi < provs[dest].places_len; pi++) {
+                        const MIR_temporal_id base = provs[dest].places[pi].base;
+                        if (base > 0 && base < orig_num_temps) {
+                            const MIR_temporal* mt = &fn->temporals.array[base];
+                            if (mt->is_user_var && !mt->is_mut) {
+                                rb_emit_immutable_error(fn, &instr->span, mt, true);
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 if (dest > 0 && dest < orig_num_temps && rb_bitset_test(la, dest, orig_num_temps)) {
                     for (size_t pi = 0; pi < provs[dest].places_len; pi++) {
                         const RB_place* bp = &provs[dest].places[pi];
@@ -429,6 +541,20 @@ bool rb_verify_fn_borrows_and_drops(RB_fn_ctx* ctx) {
                 }
             }
 
+            // Check scalar reassignment to immutable variable
+            if ((instr->type == MIR_TY__COPY || instr->type == MIR_TY__MOVE) &&
+                instr->info.move.is_reassign) {
+                const MIR_temporal_id root = resolve_reassign_var(
+                    fn, provs, orig_num_temps, instr->info.move.reassign_target);
+                if (root > 0 && root < orig_num_temps) {
+                    const MIR_temporal* mt = &fn->temporals.array[root];
+                    if (mt->is_user_var && !mt->is_mut) {
+                        rb_emit_immutable_error(fn, &instr->span, mt, false);
+                        ok = false;
+                    }
+                }
+            }
+
             // Check MOVE / STORE_INIT / STORE_ASSIGN / composite moves against active loans
             if (instr->type == MIR_TY__MOVE ||
                 instr->type == MIR_TY__STORE_INIT ||
@@ -444,6 +570,13 @@ bool rb_verify_fn_borrows_and_drops(RB_fn_ctx* ctx) {
                 if (ptr < orig_num_temps) {
                     if (fn->temporals.array[ptr].type.ty != TC_TY_MutRef) {
                         const MIR_temporal_id assigned_root = rb_resolve_root_temp(provs, orig_num_temps, ptr);
+                        if (assigned_root > 0 && assigned_root < orig_num_temps) {
+                            const MIR_temporal* mt = &fn->temporals.array[assigned_root];
+                            if (mt->is_user_var && !mt->is_mut) {
+                                rb_emit_immutable_error(fn, &instr->span, mt, false);
+                                ok = false;
+                            }
+                        }
                         RB_place assigned_place = { .base = assigned_root, .projections = RB_proj_LIST_new() };
                         for (size_t li = 0; li < active_loans.len; li++) {
                             if (rb_places_overlap(&assigned_place, &active_loans.array[li].borrowed_place)) {
@@ -456,38 +589,51 @@ bool rb_verify_fn_borrows_and_drops(RB_fn_ctx* ctx) {
                             }
                         }
                         rb_place_free(&assigned_place);
-                    } else if (!temp_escapes_mut[ptr]) {
-                        // Two-phase lvalue assignment: check exclusivity at the write point
-                        MIR_temporal_id ptr_parent = 0;
-                        for (size_t li = 0; li < active_loans.len; li++) {
-                            if (active_loans.array[li].ref_temp == ptr) {
-                                ptr_parent = active_loans.array[li].parent_ref;
-                                break;
+                    } else {
+                        for (size_t pi = 0; pi < provs[ptr].places_len; pi++) {
+                            const MIR_temporal_id base = provs[ptr].places[pi].base;
+                            if (base > 0 && base < orig_num_temps) {
+                                const MIR_temporal* mt = &fn->temporals.array[base];
+                                if (mt->is_user_var && !mt->is_mut) {
+                                    rb_emit_immutable_error(fn, &instr->span, mt, false);
+                                    ok = false;
+                                    break;
+                                }
                             }
                         }
-                        for (size_t pi = 0; pi < provs[ptr].places_len; pi++) {
-                            const RB_place* wp = &provs[ptr].places[pi];
+                        if (!temp_escapes_mut[ptr]) {
+                            // Two-phase lvalue assignment: check exclusivity at the write point
+                            MIR_temporal_id ptr_parent = 0;
                             for (size_t li = 0; li < active_loans.len; li++) {
-                                const RB_loan* existing = &active_loans.array[li];
-                                if (existing->ref_temp == ptr) continue;
-                                if (ptr_parent != 0 && is_loan_ancestor(&active_loans, ptr_parent, existing->ref_temp)) {
-                                    continue;
+                                if (active_loans.array[li].ref_temp == ptr) {
+                                    ptr_parent = active_loans.array[li].parent_ref;
+                                    break;
                                 }
-                                // Exclude the lvalue's own non-escaping parent CALC_PTR chain
-                                if (existing->ref_temp < orig_num_temps &&
-                                    provs[existing->ref_temp].is_calc_ptr &&
-                                    !temp_escapes_mut[existing->ref_temp] &&
-                                    !existing->is_mut) {
-                                    // If existing is a non-escaping CALC_PTR that is dead right after this store, it's our own chain/rhs
-                                    if (!rb_bitset_test(la, existing->ref_temp, orig_num_temps)) continue;
-                                }
-                                if (rb_places_overlap(wp, &existing->borrowed_place)) {
-                                    rb_emit_error(fn, &instr->span,
-                                                  "cannot mutate value because it is borrowed",
-                                                  &existing->origin_span,
-                                                  "borrow of value occurs here",
-                                                  true);
-                                    ok = false;
+                            }
+                            for (size_t pi = 0; pi < provs[ptr].places_len; pi++) {
+                                const RB_place* wp = &provs[ptr].places[pi];
+                                for (size_t li = 0; li < active_loans.len; li++) {
+                                    const RB_loan* existing = &active_loans.array[li];
+                                    if (existing->ref_temp == ptr) continue;
+                                    if (ptr_parent != 0 && is_loan_ancestor(&active_loans, ptr_parent, existing->ref_temp)) {
+                                        continue;
+                                    }
+                                    // Exclude the lvalue's own non-escaping parent CALC_PTR chain
+                                    if (existing->ref_temp < orig_num_temps &&
+                                        provs[existing->ref_temp].is_calc_ptr &&
+                                        !temp_escapes_mut[existing->ref_temp] &&
+                                        !existing->is_mut) {
+                                        // If existing is a non-escaping CALC_PTR that is dead right after this store, it's our own chain/rhs
+                                        if (!rb_bitset_test(la, existing->ref_temp, orig_num_temps)) continue;
+                                    }
+                                    if (rb_places_overlap(wp, &existing->borrowed_place)) {
+                                        rb_emit_error(fn, &instr->span,
+                                                      "cannot mutate value because it is borrowed",
+                                                      &existing->origin_span,
+                                                      "borrow of value occurs here",
+                                                      true);
+                                        ok = false;
+                                    }
                                 }
                             }
                         }

@@ -11,7 +11,7 @@ generic T get_second<T>(Slice<T> s) {
 
 Int main() {
     List<Int32> nums = [1, 2, 3];
-    Option<List<Int32>> opt = new Option::Some(nums);
+    mut Option<List<Int32>> opt = new Option::Some(nums);
 
     match mut opt {
         Option::Some(l) => {

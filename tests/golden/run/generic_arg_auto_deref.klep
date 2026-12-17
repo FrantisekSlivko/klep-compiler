@@ -2,7 +2,7 @@
 // EXPECT_EXIT: 0
 
 generic Void extend<T>(MutRef<List<T>> extended, Slice<T> data) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < data.len {
         extended.push(data[i]);
         i += 1;
@@ -19,7 +19,7 @@ generic Void push_two<T>(MutRef<List<T>> list, T a, T b) {
 }
 
 Int main() {
-    List<Char> chars = ['a'];
+    mut List<Char> chars = ['a'];
     chars.extend("bc");
     print!(chars, "\n");
 
@@ -28,8 +28,8 @@ Int main() {
     push_reversed(extra[1], chars);
     print!(chars, "\n");
 
-    List<Int32> nums = [];
-    Int32 a = 10;
+    mut List<Int32> nums = [];
+    mut Int32 a = 10;
     MutRef<Int32> mr = a;
     Box<Int32> bx = box(20);
     Array<Box<Int32>, 1> arr = [box(20)];

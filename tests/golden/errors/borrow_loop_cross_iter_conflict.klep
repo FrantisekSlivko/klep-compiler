@@ -1,8 +1,8 @@
 // TEST: error
 
 Int main() {
-    Int x = 0;
-    Uint32 i = 0;
+    mut Int x = 0;
+    mut Uint32 i = 0;
     MutRef<Int> m1 = x;
     while i < 3 {
         MutRef<Int> m2 = x;

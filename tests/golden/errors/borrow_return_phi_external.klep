@@ -7,7 +7,7 @@ struct Wrap {
 extern int* ext_ref() into Ref<Int> ext_ref();
 
 Wrap pick(bound Ref<Int> p, Bool cond) {
-    Wrap w = new Wrap { r = p };
+    mut Wrap w = new Wrap { r = p };
     if cond {
         w = new Wrap { r = ext_ref() };
     }

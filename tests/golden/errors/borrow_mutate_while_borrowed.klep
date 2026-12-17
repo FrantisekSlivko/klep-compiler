@@ -1,7 +1,7 @@
 // TEST: error
 
 Int main() {
-    Int x = 5;
+    mut Int x = 5;
     Ref<Int> r = x;
     x = 12;
     return r;

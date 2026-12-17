@@ -9,7 +9,7 @@ Int add(Int a, Int b) {
 }
 
 Void index_field_test() {
-    List<Int> l = [1+2, 2, 3];
+    mut List<Int> l = [1+2, 2, 3];
     Uint len = l.len;
     Int second = l[1];
 
@@ -19,7 +19,7 @@ Void index_field_test() {
     l[2] = 5;
     l[0] += 1;
 
-    Int i = 0;
+    mut Int i = 0;
     while i < 10 {
         i += 1;
     }
@@ -29,7 +29,7 @@ Void index_field_test() {
 Void calls() {
 
     print(10);
-    Int i = 0;
+    mut Int i = 0;
     while i < 10 {
         i += 1;
         println(i);

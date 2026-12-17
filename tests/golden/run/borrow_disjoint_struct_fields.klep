@@ -13,7 +13,7 @@ struct Outer {
 }
 
 Int main() {
-    Outer o = new Outer {
+    mut Outer o = new Outer {
         left = new Inner { a = 1, b = 2 },
         right = new Inner { a = 10, b = 20 },
         tag = 100

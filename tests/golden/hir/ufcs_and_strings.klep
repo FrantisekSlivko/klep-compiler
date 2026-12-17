@@ -21,7 +21,7 @@ Int main() {
     Int32 n = 10;
     Int32 r = n.add_offset(5).id_ufcs();
 
-    Counter c = new Counter { val = 1 };
+    mut Counter c = new Counter { val = 1 };
     Int32 cval = c.bump(3);
 
     Slice<Char> s = "hello";

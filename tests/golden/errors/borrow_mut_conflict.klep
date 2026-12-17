@@ -1,7 +1,7 @@
 // TEST: error
 
 Int main() {
-    List<Int> nums = [1, 2, 3];
+    mut List<Int> nums = [1, 2, 3];
     MutRef<Int> m = nums[0];
     Ref<Int> r = nums[1];
     m = 10;

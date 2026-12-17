@@ -23,7 +23,7 @@ Void overload_test(Int32 a) {
 }
 
 Int32 sum_nodes(Ref<Node<Int32>> node) {
-    Int32 total = node.value;
+    mut Int32 total = node.value;
     match node.next {
         Option::None => {}
         Option::Some(next_box) => {

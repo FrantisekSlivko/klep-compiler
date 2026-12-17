@@ -1,0 +1,8 @@
+
+errors/mut_immutable_loop_reassign.klep:6:9: borrow error: cannot assign to immutable variable 'b'
+          b += 1;
+          ^
+
+errors/mut_immutable_loop_reassign.klep:4:9: hint: variable declared here
+      Int b = 0;
+          ^

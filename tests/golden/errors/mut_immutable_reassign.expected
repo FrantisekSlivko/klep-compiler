@@ -1,0 +1,8 @@
+
+errors/mut_immutable_reassign.klep:5:5: borrow error: cannot assign to immutable variable 'b'
+      b = 10;
+      ^
+
+errors/mut_immutable_reassign.klep:4:9: hint: variable declared here
+      Int b = 9;
+          ^

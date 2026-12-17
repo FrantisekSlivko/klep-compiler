@@ -78,7 +78,7 @@ Void float_test() {
 
 Int SSA_test() {
     Int a = 10;
-    Int x = 20;
+    mut Int x = 20;
     if x < 15 {
         x += 10;
     }
@@ -87,7 +87,7 @@ Int SSA_test() {
 
 Int SSA_test2() {
     Int a = 10;
-    Int x = 20;
+    mut Int x = 20;
     if x < 15 {
         x += 10;
     }  else {
@@ -97,7 +97,7 @@ Int SSA_test2() {
 }
 
 Int SSA_test3() {
-    Int a = 10;
+    mut Int a = 10;
     if a < 5 {
         a += 5;
     } else if a < 2 {
@@ -112,7 +112,7 @@ Int SSA_test3() {
 
 
 Int while4() {
-    Int a = 0;
+    mut Int a = 0;
     Int x = 10;
     while a < 10 {
         a += 1;
@@ -121,8 +121,8 @@ Int while4() {
 }
 
 Int while5() {
-    Int a = 0;
-    Int x = 10;
+    mut Int a = 0;
+    mut Int x = 10;
     Int c = 1234;
     while a < 10 {
         a += 1;
@@ -134,9 +134,9 @@ Int while5() {
 
 
 Int stress_test() {
-    Int a = 2;
-    Int b = 0;
-    Int result = 0;
+    mut Int a = 2;
+    mut Int b = 0;
+    mut Int result = 0;
 
     // Testing list literal with mixed constants, variables, and expressions
     List<Int> k = [1, a, 10 + 5, a * 3];
@@ -144,7 +144,7 @@ Int stress_test() {
     // Outer loop
     while a < 50 {
         // 'step' is local to the outer loop. It needs a new temp every outer iteration.
-        Int step = 0;
+        mut Int step = 0;
 
         // Inner loop
         while b < 10 {

@@ -11,8 +11,8 @@ Void print_int(Int64 v) {
 }
 
 Int32 sum(Slice<Int32> s) {
-    Int32 total = 0;
-    Uint i = 0;
+    mut Int32 total = 0;
+    mut Uint i = 0;
     while i < s.len {
         total += s[i];
         i += 1;

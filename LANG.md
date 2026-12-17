@@ -229,6 +229,14 @@ A reference obtained from a projection (e.g. `a.b[i]`) counts as mutable only if
 
 Borrowing through an existing reference (a reborrow or sub-borrow of `r`) does not conflict with the borrow `r` itself or with its own ancestors, as long as `r` is live.
 
+### mutability
+
+Local variables are immutable by default; only variables declared with `mut` can be reassigned, mutated through projections (`x.f = ...`, `xs[i] = ...`), or mutably borrowed (`MutRef<T>`, `MutSlice<T>`, `match mut`). Attempting to mutate or mutably borrow an immutable variable is a borrow error:
+- `cannot assign to immutable variable '<name>'`
+- `cannot borrow immutable variable '<name>' as mutable`
+
+Both diagnostics carry a hint `variable declared here`. Note that writing *through* an immutable `MutRef<T>` or `MutSlice<T>` binding (such as `MutRef<Int> r = a; r = 10;`) is allowed when `a` is `mut`, because it mutates `a` rather than rebinding `r`.
+
 ### assignment while borrowed
 
 While a borrow of a variable is live:
@@ -683,13 +691,18 @@ The leading newline ensures the runtime error is separated from any partial outp
 
 ### variable declaration
 
-general syntax is `<type> <name> = <expr>;`
+general syntax is `[mut] <type> <name> = <expr>;`
+
+Variables are immutable by default. Without `mut`, a variable cannot be reassigned, mutated through fields/elements, or mutably borrowed (`MutRef<T>`, `MutSlice<T>`, `match mut`), though it can still be moved from or borrowed immutably (`Ref<T>`, `Slice<T>`).
+
+Declaring a `MutRef<T>` or `MutSlice<T>` binding does not require `mut` in order to mutate the referenced value (e.g. `mut Int a = 5; MutRef<Int> b = a; b = 10;`), because `b = 10;` writes through the reference to `a` rather than rebinding `b`.
 
 examples:
 ```text
 Int a = 1;
-Uint16 b = (100 + 3) * 5;
-List<Int> l = [1,2,3]; 
+mut Uint16 b = (100 + 3) * 5;
+mut List<Int> l = [1, 2, 3];
+MutRef<List<Int>> r = l;
 ```
 
 ### variable value change
@@ -697,6 +710,7 @@ List<Int> l = [1,2,3];
 general syntax is `<variable name>[<accessor>] <op> <expr>;`
 where `<accessor>` is either index access `[<expr>]` or field access `.<field name>`,
 and `<op>` is `=`, `+=`, `-=`, `*=`, or `/=`.
+Reassigning a variable or mutating its fields/elements requires the variable to be declared with `mut` (or to be a `MutRef<T>`/`MutSlice<T>` pointing to mutable data).
 
 examples:
 ```text

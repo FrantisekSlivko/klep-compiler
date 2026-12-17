@@ -6,7 +6,7 @@ struct Holder {
 
 Int main() {
     Int dummy = 0;
-    Holder h = new Holder { r = dummy };
+    mut Holder h = new Holder { r = dummy };
     if true {
         List<Int> nums = [10, 20, 30];
         h = new Holder { r = nums[0] };

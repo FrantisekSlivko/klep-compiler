@@ -1,0 +1,16 @@
+
+errors/mut_immutable_field_and_index.klep:9:5: borrow error: cannot assign to immutable variable 'p'
+      p.x = 2;
+      ^^^
+
+errors/mut_immutable_field_and_index.klep:8:11: hint: variable declared here
+      Point p = new Point { x = 1 };
+            ^
+
+errors/mut_immutable_field_and_index.klep:11:5: borrow error: cannot assign to immutable variable 'arr'
+      arr[0] = 3;
+      ^^^^^^
+
+errors/mut_immutable_field_and_index.klep:10:19: hint: variable declared here
+      Array<Int, 2> arr = [1, 2];
+                    ^^^

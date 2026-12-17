@@ -15,7 +15,7 @@ Void print_int(Int64 v) {
 }
 
 Void print_str(Slice<Char> s) {
-    Uint i = 0;
+    mut Uint i = 0;
     while i < s.len {
         putc(s[i]);
         i += 1;
@@ -38,7 +38,7 @@ generic T id_val<T>(T x) {
 Int id64(Int v) { return v; }
 
 Int unwrap_or_int(Ref<Result<Int, Int>> r, Int fallback) {
-    Int out = fallback;
+    mut Int out = fallback;
     match r {
         Result::Ok(v) => {
             out = id64(v);

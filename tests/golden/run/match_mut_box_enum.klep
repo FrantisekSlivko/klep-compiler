@@ -20,7 +20,7 @@ Void print_boxed(Ref<Box<Option<Int>>> b) {
 }
 
 Int main() {
-    Box<Option<Int>> b = box(new Option::Some(5));
+    mut Box<Option<Int>> b = box(new Option::Some(5));
     match b {
         Option::Some(v) => {
             print!(v, "\n");
@@ -41,7 +41,7 @@ Int main() {
         Option::None => {}
     }
 
-    Array<Box<Option<Int>>, 1> arr = [box(new Option::Some(10))];
+    mut Array<Box<Option<Int>>, 1> arr = [box(new Option::Some(10))];
     inc_boxed(arr[0]);
     Slice<Box<Option<Int>>> s = arr;
     print_boxed(s[0]);

@@ -6,8 +6,8 @@ struct SliceWrap {
 
 Int main() {
     List<Int> a = [1, 2];
-    List<Int> b = [3, 4];
-    SliceWrap w = new SliceWrap { s = a };
+    mut List<Int> b = [3, 4];
+    mut SliceWrap w = new SliceWrap { s = a };
     w = new SliceWrap { s = b };
     b.push(10);
     print!(w.s[0], "\n");

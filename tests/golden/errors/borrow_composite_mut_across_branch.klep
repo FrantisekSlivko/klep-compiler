@@ -5,9 +5,9 @@ struct MutHolder {
 }
 
 Int main() {
-    Int x = 1;
-    Int y = 2;
-    MutHolder h = new MutHolder { m = x };
+    mut Int x = 1;
+    mut Int y = 2;
+    mut MutHolder h = new MutHolder { m = x };
     if false {
         h = new MutHolder { m = y };
     }

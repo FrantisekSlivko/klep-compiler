@@ -14,7 +14,7 @@ Void print_digit(Int64 x) {
 }
 
 Void print_i32_slice(Slice<Int32> s) {
-    Uint32 i = 0;
+    mut Uint32 i = 0;
     while (i < s.len) {
         print_digit(s[i]);
         i = i + 1;
@@ -23,7 +23,7 @@ Void print_i32_slice(Slice<Int32> s) {
 }
 
 Void print_char_slice(Slice<Char> s) {
-    Uint32 i = 0;
+    mut Uint32 i = 0;
     while (i < s.len) {
         putc(s[i]);
         i = i + 1;

@@ -5,7 +5,7 @@ Ref<Int> first_elem(bound Slice<Int> s) {
 }
 
 Int main() {
-    List<Int> nums = [10, 20, 30];
+    mut List<Int> nums = [10, 20, 30];
     Ref<Int> r = first_elem(nums);
     nums.push(40);
     return r;

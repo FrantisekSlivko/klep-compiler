@@ -6,9 +6,9 @@ struct SliceWrap {
 
 Int main() {
     List<Int> a = [1, 2];
-    List<Int> b = [3, 4];
+    mut List<Int> b = [3, 4];
     Bool cond = true;
-    SliceWrap w = new SliceWrap { s = a };
+    mut SliceWrap w = new SliceWrap { s = a };
     if cond {
         w = new SliceWrap { s = b };
     }

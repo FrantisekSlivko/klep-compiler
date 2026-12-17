@@ -37,7 +37,7 @@ Int read_enum(MutRef<BoxedInt> e) {
 }
 
 Int main() {
-    BoxedInt x = new BoxedInt::Val(10);
+    mut BoxedInt x = new BoxedInt::Val(10);
     print_int(read_enum(x));
     mutate_enum(x);
     print_int(read_enum(x));

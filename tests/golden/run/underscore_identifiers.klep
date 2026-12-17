@@ -38,7 +38,7 @@ Int main() {
     Int64 ___C = _add(_a, __b);
     print_int(___C);
 
-    _Box _box = new _Box { __val = 5 };
+    mut _Box _box = new _Box { __val = 5 };
     _box._bump(7);
     print_int(_box.__get());
 

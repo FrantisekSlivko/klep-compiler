@@ -40,8 +40,8 @@ extern char* __klep_read_line(uint32_t* out_len, bool* failed)
 MutRef<Char> __klep_read_line(MutRef<Uint32> out_len, MutRef<Bool> failed);
 
 Option<List<Char>> read_line() {
-    Uint32 len = 0;
-    Bool failed = false;
+    mut Uint32 len = 0;
+    mut Bool failed = false;
     MutRef<Char> ptr = __klep_read_line(len, failed);
     if failed {
         return new Option::None;

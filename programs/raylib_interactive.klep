@@ -83,7 +83,7 @@ Void update_player(MutRef<Player> player, Float dt, Uint32 palette_len, Float wi
 
 Void update_balls(MutRef<List<Ball>> balls, Float dt, Bool gravity_on, Float win_w, Float win_h) {
 	Float gravity = 520.0;
-	Uint32 i = 0;
+	mut Uint32 i = 0;
 	while i < balls.len {
 		if gravity_on {
 			balls[i].vel.y += gravity * dt;
@@ -115,7 +115,7 @@ Void update_balls(MutRef<List<Ball>> balls, Float dt, Bool gravity_on, Float win
 }
 
 Void draw_balls(Ref<List<Ball>> balls) {
-	Uint32 i = 0;
+	mut Uint32 i = 0;
 	while i < balls.len {
 		DrawCircleV(balls[i].pos, balls[i].radius, balls[i].color);
 		i += 1;
@@ -156,7 +156,7 @@ Int main() {
 	});
 
 	// Dynamic list of bouncing balls
-	List<Ball> balls = [];
+	mut List<Ball> balls = [];
 
 	Slice<Char> help_move = "WASD / Arrows: Move player | R: Next color | G: Toggle gravity";
 	Slice<Char> help_spawn = "Left Click / Space: Spawn ball | Right Click / Backspace: Pop | C: Clear";

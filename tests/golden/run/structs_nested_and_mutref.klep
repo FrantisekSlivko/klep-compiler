@@ -55,12 +55,12 @@ Int32 sum_chain(Ref<ChainNode> node) {
 }
 
 Int main() {
-    Point pt = new Point { x = 10, y = 20 };
+    mut Point pt = new Point { x = 10, y = 20 };
     move_point(pt, 5, -3);
     print_int(pt.x);
     print_int(pt.y);
 
-    Segment s = new Segment {
+    mut Segment s = new Segment {
         start = new Point { x = 1, y = 2 },
         end = new Point { x = 5, y = 8 }
     };
@@ -71,7 +71,7 @@ Int main() {
     print_int(s.end.y);
     print_int(sum_segment(s));
 
-    Stats st = new Stats {
+    mut Stats st = new Stats {
         values = [4, 5, 6],
         count = 3
     };

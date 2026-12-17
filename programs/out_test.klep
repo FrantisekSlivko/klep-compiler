@@ -10,7 +10,7 @@ Int main() {
     Slice<Char> str = "Hello World!\n";
     print(str);
 
-    List<Char> str2 = "abc\n";
+    mut List<Char> str2 = "abc\n";
     str2[2] = 'd';
     print(str2);
 
@@ -41,7 +41,7 @@ Int main() {
 
     println("-------");
 
-    List<Option<Int>> lst = [
+    mut List<Option<Int>> lst = [
         new Option::Some(10),
         new Option::None,
         new Option::Some(32000),
@@ -49,7 +49,7 @@ Int main() {
         new Option::Some(12)
     ];
 
-    Uint i = 0;
+    mut Uint i = 0;
     while i < lst.len {
         match lst[i] {
             Option::None => {
@@ -64,8 +64,8 @@ Int main() {
 
     println("-------");
 
-    Uint v1 = 0;
-    Uint v2 = 0;
+    mut Uint v1 = 0;
+    mut Uint v2 = 0;
     while v1 < 10 {
         v2 = 0;
         while v2 < 10 {
@@ -84,7 +84,7 @@ Int main() {
 
     print_nodes(n3);
 
-    Int n = 1;
+    mut Int n = 1;
     increment(n);
     print("n = ");
     println(n);
@@ -92,14 +92,14 @@ Int main() {
     Ref<Int> n_ref = n;
     MutRef<Int> n_mut_ref = n;
 
-    List<Int> l = [1,2,3];
+    mut List<Int> l = [1,2,3];
 
     Slice<Int> l_slice = l;
     MutSlice<Int> l_mut_slice = l;
 
     println("-------");
 
-    List<Int> int_list = [];
+    mut List<Int> int_list = [];
     i = 0;
     while i < 100 {
         int_list.push(cast<Int>(i));

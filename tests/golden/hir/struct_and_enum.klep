@@ -21,7 +21,7 @@ Int32 sum_vec(Vec2 v) {
 Int main() {
     Shape s1 = new Shape::Circle(5);
     Shape s2 = new Shape::Rect(new Vec2 { x = 3, y = 4 });
-    Int32 out = 0;
+    mut Int32 out = 0;
     match s1 {
         Shape::Circle(r) => { out += double_val(r); }
         Shape::Rect(v) => { out += sum_vec(v); }

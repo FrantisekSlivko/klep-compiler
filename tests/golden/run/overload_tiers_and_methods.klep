@@ -67,7 +67,7 @@ generic Int64 deep_slice<T>(Slice<T> s) { return 912; }
 generic Int64 deep_slice<T>(T x) { return 911; }
 
 Int main() {
-    Int32 i32 = 12;
+    mut Int32 i32 = 12;
     MutRef<Int32> mr = i32;
     Box<Int32> bx = box(9);
 

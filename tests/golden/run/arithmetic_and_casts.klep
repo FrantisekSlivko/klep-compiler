@@ -16,7 +16,7 @@ Int main() {
     Int c = 0 - a;
     Int d = 23 / 5;
 
-    Int acc = 10;
+    mut Int acc = 10;
     acc += 5;
     acc -= 3;
     acc *= 2;

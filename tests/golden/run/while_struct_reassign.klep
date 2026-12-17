@@ -35,8 +35,8 @@ Void print_vec(Vec2 v) {
 }
 
 Int main() {
-    Vec2 pos = new Vec2 { x = -1, y = -1 };
-    Int i = 0;
+    mut Vec2 pos = new Vec2 { x = -1, y = -1 };
+    mut Int i = 0;
 
     while i < 3 {
         pos = make_vec(i, i * 10);
@@ -50,8 +50,8 @@ Int main() {
 
     print_vec(pos);
 
-    Vec2 cond_pos = new Vec2 { x = 0, y = 0 };
-    Int j = 0;
+    mut Vec2 cond_pos = new Vec2 { x = 0, y = 0 };
+    mut Int j = 0;
     while j < 4 {
         if j == 1 || j == 3 {
             cond_pos = make_vec(j, j + 100);

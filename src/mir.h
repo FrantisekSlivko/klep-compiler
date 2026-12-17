@@ -150,6 +150,8 @@ typedef struct {
             MIR_temporal_id dest;
             MIR_temporal_id src;
             TC_typeid type;
+            bool is_reassign;
+            MIR_temporal_id reassign_target;
         } move;
         struct {
             MIR_temporal_id dest;

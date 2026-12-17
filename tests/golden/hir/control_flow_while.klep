@@ -1,8 +1,8 @@
 // TEST: hir
 
 Int sum_up_to(Int n) {
-    Int i = 0;
-    Int sum = 0;
+    mut Int i = 0;
+    mut Int sum = 0;
     while i < n {
         if i < 5 {
             sum += i;

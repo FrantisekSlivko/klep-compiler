@@ -75,6 +75,7 @@ typedef struct {
     SpannedIdentifier name;
     IR_typeuse type;
     bool is_pattern_binding;
+    bool is_mut;
 } P_variable_record;
 
 init_full_list_type(P_variable_record, P_variable_record_LIST)
