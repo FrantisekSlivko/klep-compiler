@@ -64,8 +64,18 @@ def normalize_output(text: str, golden_dir: Path) -> str:
     text = ANSI_ESCAPE_RE.sub("", text)
     golden_resolved = str(golden_dir.resolve())
     golden_real = os.path.realpath(golden_resolved)
-    for prefix in dict.fromkeys([golden_resolved, golden_real, str(golden_dir)]):
+    prefixes = [
+        golden_resolved,
+        golden_real,
+        str(golden_dir),
+        Path(golden_resolved).as_posix(),
+        Path(golden_real).as_posix(),
+        golden_dir.as_posix(),
+    ]
+    for prefix in dict.fromkeys(prefixes):
         text = text.replace(prefix, "<GOLDEN_DIR>")
+    if sys.platform == "win32" or os.name == "nt":
+        text = text.replace("\\", "/")
     return text
 
 
@@ -111,7 +121,7 @@ def run_test(
     resolved_input = input_path.resolve()
     resolved_golden = golden_dir.resolve()
     try:
-        compile_input = str(resolved_input.relative_to(resolved_golden))
+        compile_input = resolved_input.relative_to(resolved_golden).as_posix()
         compile_cwd = str(resolved_golden)
     except ValueError:
         compile_input = str(resolved_input)
@@ -120,7 +130,8 @@ def run_test(
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
-        bin_path = tmp / "test_bin"
+        bin_name = "test_bin.exe" if (sys.platform == "win32" or os.name == "nt") else "test_bin"
+        bin_path = tmp / bin_name
         if compile_cwd is None:
             compile_cwd = tmpdir
 

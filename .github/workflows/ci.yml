@@ -8,24 +8,86 @@ on:
 
 jobs:
   test:
-    name: Build & Test (${{ matrix.build_type }})
-    runs-on: ubuntu-latest
+    name: Build & Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell || 'bash' }}
     strategy:
       fail-fast: false
       matrix:
-        build_type: [Debug, Release]
+        include:
+          - name: Linux x64 (Debug)
+            os: ubuntu-latest
+            build_type: Debug
+          - name: Linux x64 (Release)
+            os: ubuntu-latest
+            build_type: Release
+          - name: Linux ARM64 (Debug)
+            os: ubuntu-24.04-arm
+            build_type: Debug
+          - name: macOS ARM64 (Release)
+            os: macos-latest
+            build_type: Release
+          - name: macOS x64 (Release)
+            os: macos-15-intel
+            build_type: Release
+          - name: Windows x64 (Release)
+            os: windows-latest
+            build_type: Release
+            shell: msys2 {0}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake gcc python3 qbe
 
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install qbe
+          command -v cmake >/dev/null 2>&1 || brew install cmake
+          command -v python3 >/dev/null 2>&1 || brew install python3
+
+      - name: Setup MSYS2 (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
+            curl
+            make
+            tar
+            xz
+
+      - name: Build QBE 1.3 (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          curl -fsSL https://c9x.me/compile/release/qbe-1.3.tar.xz -o "${RUNNER_TEMP}/qbe-1.3.tar.xz"
+          mkdir -p "${RUNNER_TEMP}/qbe-src" "${RUNNER_TEMP}/qbe-bin"
+          tar -xJf "${RUNNER_TEMP}/qbe-1.3.tar.xz" -C "${RUNNER_TEMP}/qbe-src" --strip-components=1
+          make -C "${RUNNER_TEMP}/qbe-src" CC=clang -j"$(nproc)"
+          if [ -f "${RUNNER_TEMP}/qbe-src/qbe.exe" ]; then
+            cp "${RUNNER_TEMP}/qbe-src/qbe.exe" "${RUNNER_TEMP}/qbe-bin/qbe.exe"
+          else
+            cp "${RUNNER_TEMP}/qbe-src/qbe" "${RUNNER_TEMP}/qbe-bin/qbe.exe"
+          fi
+          cygpath -w "${RUNNER_TEMP}/qbe-bin" >> "$GITHUB_PATH"
+          echo "CC=clang" >> "$GITHUB_ENV"
+
       - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_C_COMPILER=clang
+        run: cmake ${{ runner.os == 'Windows' && '-G Ninja' || '' }} -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_C_COMPILER=clang
 
       - name: Build
         run: cmake --build build --parallel
