@@ -535,6 +535,12 @@ bool can_const_narrow(const uint64_t temporal, const TC_typeid* to, const TC_Ent
 
     const int64_t val = temporals_map_values->array[temporal].Int;
 
+    if (entry->type.ty == TC_TY_Primitive &&
+        entry->type.info.primitive == TC_Primitive__Uint64 &&
+        (uint64_t)val > (uint64_t)INT64_MAX) {
+        return to->info.primitive == TC_Primitive__Uint64;
+    }
+
     switch (to->info.primitive) {
         case TC_Primitive__Int8: return val >= -128 && val <= 127;
         case TC_Primitive__Uint8: return val >= 0 && val <= 255;
@@ -542,8 +548,9 @@ bool can_const_narrow(const uint64_t temporal, const TC_typeid* to, const TC_Ent
         case TC_Primitive__Uint16: return val >= 0 && val <= 65535;
         case TC_Primitive__Int32: return val >= -2147483648LL && val <= 2147483647LL;
         case TC_Primitive__Uint32: return val >= 0 && val <= 4294967295LL;
+        case TC_Primitive__Int64: return true;
+        case TC_Primitive__Uint64: return val >= 0;
         case TC_Primitive__Char: return val >= 0 && val <= 255; // Or 1114111 for Unicode
-        // Int64/Uint64 are already caught by implicit cast or are the max size anyway
         default: return false;
     }
     INTERNAL_ERROR("control flow error")

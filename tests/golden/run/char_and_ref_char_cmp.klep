@@ -1,0 +1,52 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int main() {
+    Char a = 'a';
+    Char a2 = 'a';
+    Char b = 'b';
+
+    print(a == a2); print('\n');
+    print(a == b);  print('\n');
+    print(a != b);  print('\n');
+    print(a != a2); print('\n');
+    print(a < b);   print('\n');
+    print(b < a);   print('\n');
+    print(a <= a2); print('\n');
+    print(b > a);   print('\n');
+    print(a >= a2); print('\n');
+
+    Ref<Char> ra = a;
+    Ref<Char> ra2 = a2;
+    Ref<Char> rb = b;
+
+    print(ra == ra2); print('\n');
+    print(ra == rb);  print('\n');
+    print(ra != rb);  print('\n');
+    print(ra < rb);   print('\n');
+    print(ra == a);   print('\n');
+    print(a == rb);   print('\n');
+
+    mut Char mc = 'a';
+    MutRef<Char> mrc = mc;
+    print(mrc == a);  print('\n');
+    print(mrc != b);  print('\n');
+
+    Box<Char> bc = box('a');
+    print(bc == ra);  print('\n');
+    print(bc != rb);  print('\n');
+
+    Bool bt = true;
+    Bool bf = false;
+    Ref<Bool> rbt = bt;
+    Ref<Bool> rbf = bf;
+
+    print(bt == true); print('\n');
+    print(bt == bf);   print('\n');
+    print(bt != bf);   print('\n');
+    print(rbt == rbf); print('\n');
+    print(rbt != rbf); print('\n');
+    print(rbt == bt);  print('\n');
+
+    return 0;
+}

@@ -33,19 +33,20 @@ MIR_func TC_process_fn(
     type_inference_pass_over_fn(fn, identifier_map, functions, nct, target_info, source_info,
                                 &temporals, &call_cache, current_module_id, modules);
 
-    // for (size_t t = 1; t < temporals.len; t++) {
-    //     const TC_Entry e = temporals.array[t];
-    //     if (!e.known_temporal) {
-    //         printf("  %%%lu UNKNOWN\n", t);
-    //         continue;
-    //     }
-    //     if (e.type.ty == TC_TY_Void) {
-    //         printf("ERROR: VOID TYPE %%%lu\n", t);
-    //         continue;
-    //     }
-    //     const SV e_t_sv = format_TC_typeid(&e.type, identifier_map, nct);
-    //     printf("   %%%lu = {"SV_format"}\n", t, SV_v_args(e_t_sv));
-    // }
+    /*printf("INFERENCE OVER FN '"SV_format"'\n", SV_v_args(fn.fn_name.span.sv));
+    for (size_t t = 1; t < temporals.len; t++) {
+        const TC_Entry e = temporals.array[t];
+        if (!e.known_temporal) {
+            printf("  %%%lu UNKNOWN\n", t);
+            continue;
+        }
+        if (e.type.ty == TC_TY_Void) {
+            printf("ERROR: VOID TYPE %%%lu\n", t);
+            continue;
+        }
+        const SV e_t_sv = format_TC_typeid(&e.type, identifier_map, nct);
+        printf("   %%%lu = {"SV_format"}\n", t, SV_v_args(e_t_sv));
+    }*/
 
     /// determine if variable is no longer a pure temporal, but ALLOC->PTR
     IR_temporal_LIST promote_to_stack_temps = IR_temporal_LIST_new();

@@ -306,7 +306,7 @@ Implicit casts are applied automatically wherever a value's type differs from th
    - **`Char` and `Bool`**: `Char` or `Bool` -> any signed or unsigned integer (`Int8`..`Int64`, `Uint8`..`Uint64`)
 
 2. **Integer constant narrowing**
-   - A compile-time known integer value (such as an integer literal) can implicitly convert to `Int8`, `Uint8`, `Int16`, `Uint16`, `Int32`, `Uint32`, or `Char` (`0..255`) if its value is within the target type's range.
+   - A compile-time known integer value (such as an integer literal) can implicitly convert to `Int8`, `Uint8`, `Int16`, `Uint16`, `Int32`, `Uint32`, `Int64`, `Uint64` (for non-negative values), or `Char` (`0..255`) if its value is within the target type's range.
 
 3. **Mutability and reference conversions**
    - `MutRef<T>` -> `Ref<T>`
@@ -646,8 +646,8 @@ print!("sum = ", sum, "\n");  // equivalent to print(print(print("sum = "), sum)
 ## built-in functions
 
 Built-in functions are available in all modules without explicit imports and participate in overload resolution and UFCS alongside user-defined functions. They come from two sources:
-- **Compiler built-ins**: `List<T>` operations (`push`, `pop`, `clear`, `reserve`) and `print` overloads.
-- **Standard base (`std/base.klep`)**: automatically wildcard-imported into every module (`FILE`, `stdin`, `stdout`, `stderr`, `flush`).
+- **Compiler built-ins**: `List<T>` operations (`push`, `pop`, `clear`, `reserve`).
+- **Standard base (`std/base.klep`)**: automatically wildcard-imported into every module (`FILE`, `stdin`, `stdout`, `stderr`, `flush`, `write`, `print`, `println`, `PrintToken`, `read_line`, `exit`, `Option`, `Result`).
 
 ### `List<T>` operations
 
@@ -665,21 +665,27 @@ Int32 last = xs.pop();
 xs.clear();
 ```
 
-### `print`
+### `write` and `print` (`std/base.klep`)
 
-Built-in `print` overloads are provided for `Slice<Char>`, `Int8`, `Int16`, `Int32`, `Int64`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Float32`, `Float64`, `Bool`, and `Char`:
+`write` and `print` overloads are provided in `std/base.klep` for `Slice<Char>`, `Int8`, `Int16`, `Int32`, `Int64`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Float32`, `Float64`, `Bool`, and `Char`:
 
-- **1-argument**: `__Builtin_T__PrintToken print(<T> val)` — prints `val` to stdout and returns a `__Builtin_T__PrintToken`.
-- **2-argument**: `__Builtin_T__PrintToken print(__Builtin_T__PrintToken token, <T> val)` — prints `val` to stdout and returns a `__Builtin_T__PrintToken`.
+- **Stream writing (`write`)**:
+  - `MutRef<FILE> write(MutRef<FILE> file)` — returns `file` (enables fold-call chaining).
+  - `MutRef<FILE> write(MutRef<FILE> file, <T> val)` — formats and writes `val` to `file`, returning `file`.
+- **Stdout printing (`print`)**:
+  - **1-argument**: `PrintToken print(<T> val)` — delegates to `write(stdout(), val)` and returns a `PrintToken`.
+  - **2-argument**: `PrintToken print(PrintToken token, <T> val)` — delegates to `write(stdout(), val)` and returns `token`.
 
-Because the 1-argument `print` overloads return `__Builtin_T__PrintToken` and the 2-argument overloads accept `__Builtin_T__PrintToken` as their first parameter, multi-argument printing works via fold-call syntax `print!(...)`:
+Because `write` returns `MutRef<FILE>` and `print` returns `PrintToken` (with 1-argument and 2-argument overloads), multi-argument writing and printing work via fold-call syntax `write!(file, ...)` and `print!(...)`:
 
 ```text
+write!(stdout(), "x = ", 42, '\n');
+write!(stderr(), "err: ", true, '\n');
 print(42);
 print!("x = ", 42, ", ok = ", true, '\n');
 ```
 
-User-defined `print` overloads (such as `Void print(MyStruct s)`) coexist with the built-in `print` overloads.
+User-defined `print` and `write` overloads (such as `Void print(MyStruct s)`) coexist with the `@std/base.klep` overloads.
 
 ### standard I/O streams (`std/base.klep`)
 
@@ -736,6 +742,20 @@ If an index is out of bounds (`index >= len`), the program prints an error messa
 ```
 
 The leading newline ensures the runtime error is separated from any partial output that may have been printed before the failed index access.
+
+### comparisons
+
+Built-in comparison operators (`==`, `!=`, `<`, `<=`, `>`, `>=`) evaluate to `Bool` and are supported for the following types:
+
+- **Numeric primitives** (`Int8`–`Int64`, `Uint8`–`Uint64`, `Float32`, `Float64`, and aliases `Int`, `Uint`, `Float`): support all six operators (`==`, `!=`, `<`, `<=`, `>`, `>=`) with standard numeric promotion (widening and constant narrowing).
+- **`Char`**: supports all six operators (`==`, `!=`, `<`, `<=`, `>`, `>=`) comparing two `Char` values by their byte/character value.
+- **`Bool`**: supports equality operators (`==`, `!=`) only (`Bool` vs `Bool`); ordering operators (`<`, `<=`, `>`, `>=`) are not supported.
+- **Primitive (backed) `enum`s** (e.g., `enum Flag: Uint8`): support `==` and `!=` on matching enum types (comparing their backing values), as well as numeric promotion to their backing primitive type.
+- **Non-comparable types**: `struct`s, unbacked or payload `enum`s, `Array`, `List`, `Slice`, `MutSlice`, and `extern type`s do not have built-in comparison operators.
+
+#### comparing references (`Ref<T>`, `MutRef<T>`, `Box<T>`)
+
+Comparing `Ref<T>`, `MutRef<T>`, or `Box<T>` automatically dereferences both operands (including nested reference chains such as `Ref<Box<T>>` and mixed reference/value operands such as `Ref<Char> == Char` or `Box<Char> == Ref<Char>`) and compares their **underlying values**, not pointer or memory addresses. Because references are compared by value, comparing references to non-comparable types (for example, `Ref<MyStruct> == Ref<MyStruct>` or `Ref<FILE> == Ref<FILE>`) is rejected as a type error.
 
 
 ## statements

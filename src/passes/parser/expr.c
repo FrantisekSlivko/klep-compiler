@@ -220,6 +220,11 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
 
     if (nx->len == 1 && nx->start[0] == '[') {
         P_next_token(p); // [
+        bool is_reverse = false;
+        if (P_has_next(p) && Token_cmp(P_peek_token(p), "^")) {
+            P_next_token(p); // ^
+            is_reverse = true;
+        }
         const IR_temporal_with_span index = P_get_expr(p);
         const Token end = P_require_next_be(p, TT_EndSquareBracket, SV_from_str("]"));
         const TokenSpan end_span = P_span(p, end);
@@ -232,7 +237,8 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
                    .info.index_ptr = {
                        .dest = result,
                        .array_ptr = origin.temp,
-                       .index_val = index.temp
+                       .index_val = index.temp,
+                       .is_reverse = is_reverse
                    }
                }, (IR_instr_error_info){
                    .kind = IR_IEI_index_array,

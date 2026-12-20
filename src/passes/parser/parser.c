@@ -234,7 +234,7 @@ float64_t EX_token_to_float(const Parser* p, const Token t) {
 bool P_is_forbidden_type_name(Parser* restrict p, const Identifier name) {
 
     static bool UNINICIALIZED = true;
-    static Identifier FORBIDDEN[24];
+    static Identifier FORBIDDEN[23];
 
     if (UNINICIALIZED) {
         FORBIDDEN[0] = P_to_identifier(p, &MAKE_SV_LIT("Box"));
@@ -265,12 +265,11 @@ bool P_is_forbidden_type_name(Parser* restrict p, const Identifier name) {
 
         FORBIDDEN[21] = P_to_identifier(p, &MAKE_SV_LIT("MutRef"));
         FORBIDDEN[22] = P_to_identifier(p, &MAKE_SV_LIT("MutSlice"));
-        FORBIDDEN[23] = P_to_identifier(p, &MAKE_SV_LIT("__Builtin_T__PrintToken"));
 
         UNINICIALIZED = false;
     }
 
-    for (size_t n = 0; n < 24; n++) {
+    for (size_t n = 0; n < 23; n++) {
         if (name == FORBIDDEN[n]) {
             return true;
         }

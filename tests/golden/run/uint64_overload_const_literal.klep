@@ -1,0 +1,38 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Void abc(Uint64 x) {
+    print(x);
+    print('\n');
+}
+
+Uint64 ret_u64(Uint64 x) {
+    return x + 10;
+}
+
+Int32 pick_wider(Int64 x) {
+    print(x);
+    print(" i64\n");
+    return 1;
+}
+
+Int32 pick_wider(Uint64 x) {
+    print(x);
+    print(" u64\n");
+    return 2;
+}
+
+Int main() {
+    abc(1);
+    abc(0);
+
+    Uint64 r = ret_u64(1);
+    print(r);
+    print('\n');
+
+    Int32 w = pick_wider(1);
+    print(w);
+    print('\n');
+
+    return 0;
+}

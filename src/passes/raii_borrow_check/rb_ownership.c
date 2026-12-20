@@ -598,6 +598,8 @@ void rb_instr_def_use(
             rb_bitset_set(def_bs, instr->info.phi.dest, num_temps);
             break;
         case MIR_TY__BOUNDS_CHECK:
+            if (instr->info.bounds_check.is_reverse)
+                rb_bitset_set(def_bs, instr->info.bounds_check.dest, num_temps);
             rb_bitset_set(use_bs, instr->info.bounds_check.len, num_temps);
             rb_bitset_set(use_bs, instr->info.bounds_check.index, num_temps);
             break;

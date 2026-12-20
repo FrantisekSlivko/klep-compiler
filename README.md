@@ -173,11 +173,6 @@ struct Vec2 {
     Int32 y;
 }
 
-generic enum Option<T> {
-    None,
-    Some(T)
-}
-
 Int32 dot(Ref<Vec2> a, Ref<Vec2> b) {
     return a.x * b.x + a.y * b.y;
 }
@@ -213,7 +208,8 @@ Int main() {
 ```
 
 
-## AI Usage
+## Use of AI Tools
 
-AI tools were used as a development aid for design discussions, documentation review, and generation of some test cases. 
-All language design decisions, compiler architecture, implementation, and final validation were performed by the author.
+AI tools were used as a development aid for design discussions, documentation review, and generation of test cases and source code.
+All AI-generated output was reviewed, modified where necessary, and validated by the author.
+All language design decisions and compiler architecture were made by the author.

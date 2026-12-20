@@ -318,7 +318,11 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__BOUNDS_CHECK: {
-            printf("BOUNDS_CHECK len=%%%lu, index=%%%lu, loc=\"" SV_format "\"",
+            if (instr->info.bounds_check.is_reverse) {
+                printf("%%%lu = ", instr->info.bounds_check.dest);
+            }
+            printf("BOUNDS_CHECK%s len=%%%lu, index=%%%lu, loc=\"" SV_format "\"",
+                instr->info.bounds_check.is_reverse ? " (reverse)" : "",
                 instr->info.bounds_check.len,
                 instr->info.bounds_check.index,
                 SV_v_args(instr->info.bounds_check.loc));

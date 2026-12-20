@@ -1,0 +1,418 @@
+
+/*
+ * HTTP server in Klep
+ *
+ * Linux x86-64
+ *
+ */
+
+// ==================================================
+// POSIX constants
+// ==================================================
+
+enum AddressFamily: Int32 {
+    INET = 2
+}
+
+enum SocketType: Int32 {
+    STREAM = 1
+}
+
+enum SocketLevel: Int32 {
+    SOCKET = 1
+}
+
+enum SocketOption: Int32 {
+    REUSEADDR = 2,
+    REUSEPORT = 15
+}
+
+enum ShutdownMode: Int32 {
+    WRITE = 1
+}
+
+// ==================================================
+// POSIX FFI
+// ==================================================
+
+extern int socket(int domain, int type, int protocol)
+    into Int32 c_socket(Int32 domain, Int32 type, Int32 protocol);
+
+extern int setsockopt(
+    int socket,
+    int level,
+    int option,
+    char* value,
+    uint32_t length
+)
+    into Int32 c_setsockopt(
+        Int32 socket,
+        Int32 level,
+        Int32 option,
+        Ref<Char> value,
+        Uint32 length
+    );
+
+extern int bind(int socket, char* address, uint32_t length)
+    into Int32 c_bind(
+        Int32 socket,
+        Ref<Char> address,
+        Uint32 length
+    );
+
+extern int listen(int socket, int backlog)
+    into Int32 c_listen(Int32 socket, Int32 backlog);
+
+extern int accept(int socket, char* address, uint32_t* length)
+    into Int32 c_accept(
+        Int32 socket,
+        Ref<Char> address,
+        Ref<Uint32> length
+    );
+
+extern int64_t read(int socket, char* buffer, uint64_t length)
+    into Int64 c_read(
+        Int32 socket,
+        Ref<Char> buffer,
+        Uint64 length
+    );
+
+extern int64_t send(int socket, char* buffer, uint64_t length, int flags)
+    into Int64 c_send(
+        Int32 socket,
+        Ref<Char> buffer,
+        Uint64 length,
+        Int32 flags
+    );
+
+extern int shutdown(int socket, int how)
+    into Int32 c_shutdown(Int32 socket, Int32 how);
+
+extern int close(int socket)
+    into Int32 c_close(Int32 socket);
+
+extern void perror(char* message)
+    into Void c_perror(Ref<Char> message);
+
+extern void exit(int status)
+    into Void c_exit(Int32 status);
+
+
+// ==================================================
+// CString and buffer helpers
+// ==================================================
+
+Void append_slice(MutRef<List<Char>> destination, Slice<Char> source) {
+    mut Uint32 i = 0;
+
+    while i < source.len {
+        destination.push(source[i]);
+        i += 1;
+    }
+}
+
+List<Char> make_c_string(Slice<Char> text) {
+    mut List<Char> result = [];
+
+    append_slice(result, text);
+    result.push('\0');
+
+    return result;
+}
+
+Ref<Char> first_char(bound Slice<Char> text) {
+    return text[0];
+}
+
+Void fatal(Slice<Char> message) {
+    List<Char> c_message = make_c_string(message);
+
+    c_perror(first_char(c_message));
+    c_exit(1);
+}
+
+
+// ==================================================
+// Sending
+// ==================================================
+
+Void send_all(Int32 socket, List<Char> data, Uint64 length) {
+    mut Uint32 sent = 0;
+
+    while sent < length {
+        // Klep has no C-style pointer arithmetic.
+        // Build an owned buffer containing the unsent bytes.
+        mut List<Char> remaining = [];
+
+        mut Uint32 i = sent;
+
+        while i < length {
+            remaining.push(data[i]);
+            i += 1;
+        }
+
+        remaining.push('\0');
+
+        Int64 result = c_send(
+            socket,
+            first_char(remaining),
+            remaining.len - 1,
+            0
+        );
+
+        if result <= 0 {
+            return;
+        }
+
+        sent += cast<Uint32>(result);
+    }
+}
+
+Void send_text(Int32 socket, Slice<Char> text) {
+    List<Char> data = make_c_string(text);
+
+    send_all(socket, data, text.len);
+}
+
+
+// ==================================================
+// HTTP responses
+// ==================================================
+
+Void send_response_header(Int32 socket, Bool success) {
+    if success {
+        send_text(socket, "HTTP/1.1 200 OK\r\n");
+    } else {
+        send_text(socket, "HTTP/1.1 404 Not Found\r\n");
+    }
+
+    send_text(socket, "Content-Type: text/html; charset=utf-8\r\n");
+    send_text(socket, "Connection: close\r\n");
+    send_text(socket, "\r\n");
+}
+
+Void send_home(Int32 socket) {
+    send_response_header(socket, true);
+
+    send_text(
+        socket,
+        "<!DOCTYPE html><html><head><title>Hello World!</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"></head><body><h1>Hi</h1><a href=\"/about\">about</a></body></html>"
+    );
+}
+
+Void send_about(Int32 socket) {
+    send_response_header(socket, true);
+
+    send_text(
+        socket,
+        "<!DOCTYPE html><html><head><title>About page</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"></head><body><h1>About</h1><p>someting here</p><a href=\"/\">home</a></body></html>"
+    );
+}
+
+Void send_not_found(Int32 socket) {
+    send_response_header(socket, false);
+
+    send_text(
+        socket,
+        "<!DOCTYPE html><html><head><title>404 not found</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"></head><body><h1>404</h1><p>not found</p><a href=\"/\">home</a></body></html>"
+    );
+}
+
+
+// ==================================================
+// Path comparison
+// ==================================================
+
+Bool path_is(Slice<Char> path, Slice<Char> expected) {
+    if path.len != expected.len {
+        return false;
+    }
+
+    mut Uint32 i = 0;
+
+    while i < path.len {
+        Char cp = path[i];
+        Char ce = expected[i];
+        if cast<Uint8>(cp) != cast<Uint8>(ce) {
+            return false;
+        }
+
+        i += 1;
+    }
+
+    return true;
+}
+
+
+// ==================================================
+// Request processing
+// ==================================================
+
+Void process_request(Int32 client) {
+    mut List<Char> path = [];
+
+    Array<Char, 1> byte = [0];
+    Ref<Char> byte_ptr = byte[0];
+
+    // Skip the HTTP method.
+    mut Bool reading_method = true;
+
+    while reading_method {
+        Int64 count = c_read(client, byte_ptr, cast<Uint64>(1));
+
+        if count <= 0 {
+            c_close(client);
+            return;
+        }
+
+        Char b0 = byte[0];
+        if cast<Uint8>(b0) == cast<Uint8>(' ') {
+            reading_method = false;
+        }
+    }
+
+    // Read the request path.
+    mut Bool reading_path = true;
+    mut Bool path_too_long = false;
+
+    while reading_path {
+        Int64 count = c_read(client, byte_ptr, cast<Uint64>(1));
+
+        if count <= 0 {
+            c_close(client);
+            return;
+        }
+
+        Char b0 = byte[0];
+        if cast<Uint8>(b0) == cast<Uint8>(' ') {
+            reading_path = false;
+        } else {
+            if path.len < 127 {
+                path.push(byte[0]);
+            } else {
+                path_too_long = true;
+            }
+        }
+    }
+
+    Slice<Char> request_path = path;
+
+    print!("[I] path = ", request_path, "\n");
+
+    if path_too_long {
+        send_not_found(client);
+    } else if path_is(request_path, "/") ||
+              path_is(request_path, "/index.html") {
+        send_home(client);
+    } else if path_is(request_path, "/about") {
+        send_about(client);
+    } else {
+        send_not_found(client);
+    }
+
+    c_shutdown(client, new ShutdownMode::WRITE);
+    c_close(client);
+}
+
+
+// ==================================================
+// Server
+// ==================================================
+
+Int main() {
+    Uint16 port = 8080;
+
+    Int32 server = c_socket(
+        new AddressFamily::INET,
+        new SocketType::STREAM,
+        0
+    );
+
+    if server < 0 {
+        fatal("socket failed");
+    }
+
+    // SO_REUSEADDR and SO_REUSEPORT are separate options.
+    Array<Char, 4> option_value = [1, 0, 0, 0];
+    Ref<Char> option_ptr = option_value[0];
+
+    if c_setsockopt(
+        server,
+        new SocketLevel::SOCKET,
+        new SocketOption::REUSEADDR,
+        option_ptr,
+        4
+    ) < 0 {
+        fatal("setsockopt SO_REUSEADDR failed");
+    }
+
+    if c_setsockopt(
+        server,
+        new SocketLevel::SOCKET,
+        new SocketOption::REUSEPORT,
+        option_ptr,
+        4
+    ) < 0 {
+        fatal("setsockopt SO_REUSEPORT failed");
+    }
+
+    // Linux x86-64 sockaddr_in:
+    //
+    // offset 0: address family (2 bytes)
+    // offset 2: port          (2 bytes, network byte order)
+    // offset 4: IPv4 address  (4 bytes)
+    // offset 8: padding       (8 bytes)
+
+    mut Array<Char, 16> address = [
+        2, 0,
+        0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0
+    ];
+
+    // Store port in network byte order.
+    address[2] = cast<Char>(cast<Uint8>(port / 256));
+    address[3] = cast<Char>(cast<Uint8>(port)); // % 256
+
+    Ref<Char> address_ptr = address[0];
+
+    if c_bind(server, address_ptr, 16) < 0 {
+        fatal("bind failed");
+    }
+
+    if c_listen(server, 3) < 0 {
+        fatal("listen failed");
+    }
+
+    print!("[I] waiting for connection on port ", port, "\n");
+
+    while true {
+        Array<Char, 16> client_address = [
+            0, 0, 0, 0,
+            0, 0, 0, 0,
+            0, 0, 0, 0,
+            0, 0, 0, 0
+        ];
+
+        mut Uint32 address_size = 16;
+
+        Ref<Char> client_address_ptr = client_address[0];
+        Ref<Uint32> address_size_ptr = address_size;
+
+        Int32 client = c_accept(
+            server,
+            client_address_ptr,
+            address_size_ptr
+        );
+
+        if client < 0 {
+            print!("[E] accept failed\n");
+        } else {
+            print!("[I] connection accepted\n");
+            process_request(client);
+        }
+    }
+
+    return 0;
+}

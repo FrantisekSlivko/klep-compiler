@@ -1,0 +1,44 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int main() {
+    MutRef<FILE> out = stdout();
+    MutRef<FILE> err = stderr();
+
+    // Empty slice should be a safe no-op
+    write(out, "");
+    print("");
+
+    // Write all types via write and write!
+    Slice<Char> s = "slice";
+    Array<Char, 3> a = "arr";
+    List<Char> l = "list";
+    write!(out, s, " ", a, " ", l, " ", '!', '\n');
+
+    Int8 i8 = -128;
+    Int16 i16 = -32768;
+    Int32 i32 = -42;
+    Int64 i64_min = -9223372036854775807 - 1;
+    Int64 i64_max = 9223372036854775807;
+    Uint8 u8 = 255;
+    Uint16 u16 = 65535;
+    Uint32 u32 = 42;
+    Uint64 u64_max = cast<Uint64>(9223372036854775807) * 2 + 1;
+    Int64 zero = 0;
+    Uint64 uzero = 0;
+
+    write!(out, i8, " ", i16, " ", i32, " ", i64_min, " ", i64_max, '\n');
+    write!(out, u8, " ", u16, " ", u32, " ", u64_max, " ", zero, " ", uzero, '\n');
+
+    Float32 f32 = 1.5;
+    Float64 f64 = -2.25;
+    write!(out, f32, " ", f64, " ", true, " ", false, '\n');
+
+    println(123);
+    flush(out);
+
+    write!(err, "err:", 99, '\n');
+    flush(err);
+
+    return 0;
+}

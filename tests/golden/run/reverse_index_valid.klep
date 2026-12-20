@@ -1,0 +1,55 @@
+// TEST: run
+// EXPECT_EXIT: 0
+// EXPECT_NO_WARNINGS
+
+List<Int> make_list() {
+    return [100, 200, 300];
+}
+
+Int read_slice(Slice<Int> s, Uint32 idx) {
+    return s[^idx];
+}
+
+Void write_mut_slice(MutSlice<Int> ms, Int val) {
+    ms[^1] = val;
+}
+
+Int main() {
+    // 1. List<Int> basic reverse indexing and power inside brackets
+    mut List<Int> lst = [10, 20, 30, 40];
+    Uint32 dyn_idx = 2;
+    print!(lst[^1], "\n");         // 40
+    print!(lst[^lst.len], "\n");   // 10
+    print!(lst[^dyn_idx], "\n");   // 30
+    print!(lst[^1 + 1], "\n");     // 30
+    print!(lst[^(1 + 1)], "\n");   // 30
+    print!(lst[1 + 1], "\n");      // 30 (normal forward index)
+
+    // Lvalue mutation on List<Int>
+    lst[^1] = 44;
+    print!(lst[^1], "\n");         // 44
+
+    // 2. Array<Int, 4> (constant-folded and dynamic)
+    mut Array<Int, 4> arr = [1, 2, 3, 4];
+    print!(arr[^1], "\n");         // 4
+    print!(arr[^4], "\n");         // 1
+    print!(arr[^dyn_idx], "\n");   // 3
+    arr[^2] = 33;
+    print!(arr[2], "\n");          // 33
+
+    // 3. Slice<Int> and MutSlice<Int>
+    print!(read_slice(lst, 1), "\n"); // 44
+    write_mut_slice(lst, 99);
+    print!(lst[^1], "\n");            // 99
+
+    // 4. Box<List<Int>>
+    Box<List<Int>> boxed = box([7, 8, 9]);
+    print!(boxed[^1], "\n");       // 9
+    print!(boxed[^3], "\n");       // 7
+
+    // 5. Non-addressable rvalue receiver
+    print!(make_list()[^1], "\n"); // 300
+    print!(make_list()[^3], "\n"); // 100
+
+    return 0;
+}

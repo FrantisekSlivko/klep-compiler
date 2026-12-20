@@ -2041,65 +2041,80 @@ MIR_func lowering_and_emission_pass_over_fn(
                     const TC_typeid src1_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.src1.val].type);
                     const TC_typeid src2_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.src2.val].type);
 
-                    if (instr.ty == IR_INST_TY__OP_CMP_EQ || instr.ty == IR_INST_TY__OP_CMP_NOT_EQ) {
-                        TC_typeid u1 = src1_t;
-                        while (u1.ty == TC_TY_Ref || u1.ty == TC_TY_MutRef || u1.ty == TC_TY_Box) u1 = *u1.info.contained;
-                        TC_typeid u2 = src2_t;
-                        while (u2.ty == TC_TY_Ref || u2.ty == TC_TY_MutRef || u2.ty == TC_TY_Box) u2 = *u2.info.contained;
+                    TC_typeid u1 = src1_t;
+                    while (u1.ty == TC_TY_Ref || u1.ty == TC_TY_MutRef || u1.ty == TC_TY_Box) u1 = *u1.info.contained;
+                    TC_typeid u2 = src2_t;
+                    while (u2.ty == TC_TY_Ref || u2.ty == TC_TY_MutRef || u2.ty == TC_TY_Box) u2 = *u2.info.contained;
 
-                        if (u1.ty == TC_TY_Enum && u2.ty == TC_TY_Enum && u1.info.type_id == u2.info.type_id &&
-                            nct->enums.array[u1.info.type_id].has_backing_type) {
-                            const IR_temporal_and_TC_type da = perf_auto_deref(
-                                &src1_t, &instr.info.math_cmp_boolean_op.src1,
-                                &highest_temporal, temporals_map, &promoted_temps, nct, target_info, &mir_instrs
-                            );
-                            const IR_temporal_and_TC_type db = perf_auto_deref(
-                                &src2_t, &instr.info.math_cmp_boolean_op.src2,
-                                &highest_temporal, temporals_map, &promoted_temps, nct, target_info, &mir_instrs
-                            );
-                            const TC_typeid backing_t = {
-                                .ty = TC_TY_Primitive,
-                                .info.primitive = nct->enums.array[u1.info.type_id].backing_type
-                            };
-                            const TC_typeid res_t = {.ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Bool};
-                            const TC_typeid dest_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.dest.val].type);
-                            uint64_t out_temporal = instr.info.math_cmp_boolean_op.dest.val;
-                            if (dest_t.ty != TC_TY_Primitive || dest_t.info.primitive != TC_Primitive__Bool) {
-                                out_temporal = highest_temporal++;
-                                if (!can_be_implicit_casted(&res_t, &dest_t, nct)) {
-                                    const SV whole = fn.error_info_list.array[instr.error_info_index].info.math_operation.whole.sv;
-                                    const SV msg = SV_from_str("incompatible types for comparison result");
-                                    type_error(&source_info->source, &source_info->source_filename, &whole, &msg);
-                                    exit(1);
-                                }
-                                ensure_temporal_entry(temporals_map, out_temporal, &dest_t, false);
+                    const bool is_eq_op = (instr.ty == IR_INST_TY__OP_CMP_EQ || instr.ty == IR_INST_TY__OP_CMP_NOT_EQ);
+                    const bool is_enum_eq = is_eq_op && u1.ty == TC_TY_Enum && u2.ty == TC_TY_Enum &&
+                                            u1.info.type_id == u2.info.type_id &&
+                                            nct->enums.array[u1.info.type_id].has_backing_type;
+                    const bool is_char_cmp = (u1.ty == TC_TY_Primitive && u1.info.primitive == TC_Primitive__Char &&
+                                              u2.ty == TC_TY_Primitive && u2.info.primitive == TC_Primitive__Char);
+                    const bool is_bool_eq = is_eq_op && (u1.ty == TC_TY_Primitive && u1.info.primitive == TC_Primitive__Bool &&
+                                                         u2.ty == TC_TY_Primitive && u2.info.primitive == TC_Primitive__Bool);
+
+                    if (is_enum_eq || is_char_cmp || is_bool_eq) {
+                        const IR_temporal_and_TC_type da = perf_auto_deref(
+                            &src1_t, &instr.info.math_cmp_boolean_op.src1,
+                            &highest_temporal, temporals_map, &promoted_temps, nct, target_info, &mir_instrs
+                        );
+                        const IR_temporal_and_TC_type db = perf_auto_deref(
+                            &src2_t, &instr.info.math_cmp_boolean_op.src2,
+                            &highest_temporal, temporals_map, &promoted_temps, nct, target_info, &mir_instrs
+                        );
+                        const TC_typeid cmp_type = is_enum_eq
+                            ? (TC_typeid){.ty = TC_TY_Primitive, .info.primitive = nct->enums.array[u1.info.type_id].backing_type}
+                            : u1;
+                        const TC_typeid res_t = {.ty = TC_TY_Primitive, .info.primitive = TC_Primitive__Bool};
+                        const TC_typeid dest_t = TC_typeid_deep_copy(&temporals_map->array[instr.info.math_cmp_boolean_op.dest.val].type);
+                        uint64_t out_temporal = instr.info.math_cmp_boolean_op.dest.val;
+                        if (dest_t.ty != TC_TY_Primitive || dest_t.info.primitive != TC_Primitive__Bool) {
+                            out_temporal = highest_temporal++;
+                            if (!can_be_implicit_casted(&res_t, &dest_t, nct)) {
+                                const SV whole = fn.error_info_list.array[instr.error_info_index].info.math_operation.whole.sv;
+                                const SV msg = SV_from_str("incompatible types for comparison result");
+                                type_error(&source_info->source, &source_info->source_filename, &whole, &msg);
+                                exit(1);
                             }
+                            ensure_temporal_entry(temporals_map, out_temporal, &dest_t, false);
+                        }
+                        MIR_cmp_kind cmp_kind;
+                        switch (instr.ty) {
+                            case IR_INST_TY__OP_CMP_EQ: cmp_kind = MIR_CMP_EQ; break;
+                            case IR_INST_TY__OP_CMP_NOT_EQ: cmp_kind = MIR_CMP_NOT_EQ; break;
+                            case IR_INST_TY__OP_CMP_LESS: cmp_kind = MIR_CMP_LESS; break;
+                            case IR_INST_TY__OP_CMP_LESS_EQ: cmp_kind = MIR_CMP_LESS_EQ; break;
+                            case IR_INST_TY__OP_CMP_GREATER: cmp_kind = MIR_CMP_GREATER; break;
+                            case IR_INST_TY__OP_CMP_GREATER_EQ: cmp_kind = MIR_CMP_GREATER_EQ; break;
+                            default: UNREACHABLE()
+                        }
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__OP_CMP,
+                            .info.cmp = {
+                                .dest = out_temporal,
+                                .a = da.temporal.val,
+                                .b = db.temporal.val,
+                                .type = cmp_type,
+                                .cmp_kind = cmp_kind,
+                            }
+                        });
+                        if (out_temporal != instr.info.math_cmp_boolean_op.dest.val) {
                             mir_emit(&mir_instrs, (MIR_instr){
-                                .type = MIR_TY__OP_CMP,
-                                .info.cmp = {
-                                    .dest = out_temporal,
-                                    .a = da.temporal.val,
-                                    .b = db.temporal.val,
-                                    .type = backing_t,
-                                    .cmp_kind = (instr.ty == IR_INST_TY__OP_CMP_EQ) ? MIR_CMP_EQ : MIR_CMP_NOT_EQ,
+                                .type = MIR_TY__CAST,
+                                .info.cast = {
+                                    .dest = instr.info.math_cmp_boolean_op.dest.val,
+                                    .src = out_temporal,
+                                    .from_type = res_t,
+                                    .to_type = dest_t,
+                                    .cast_kind = MIR_CAST_IMPLICIT,
+                                    .is_borrow_cast = false,
+                                    .is_mut_borrow = false
                                 }
                             });
-                            if (out_temporal != instr.info.math_cmp_boolean_op.dest.val) {
-                                mir_emit(&mir_instrs, (MIR_instr){
-                                    .type = MIR_TY__CAST,
-                                    .info.cast = {
-                                        .dest = instr.info.math_cmp_boolean_op.dest.val,
-                                        .src = out_temporal,
-                                        .from_type = res_t,
-                                        .to_type = dest_t,
-                                        .cast_kind = MIR_CAST_IMPLICIT,
-                                        .is_borrow_cast = false,
-                                        .is_mut_borrow = false
-                                    }
-                                });
-                            }
-                            break;
                         }
+                        break;
                     }
 
                     // convert to numerical
@@ -2554,29 +2569,36 @@ MIR_func lowering_and_emission_pass_over_fn(
                         &mir_instrs
                     );
                     // 3b. Emit MIR_TY__BOUNDS_CHECK before pointer arithmetic unless statically proven in-bounds
+                    uint64_t effective_index_temp = index_temp.val;
                     if (list.type.ty == TC_TY_Array) {
                         bool skip_bounds_check = false;
                         if (temporals_map->array[index_temp.val].is_value_known &&
                             temporals_map_values.array[index_temp.val].kind == TC_VK_Int) {
                             const int64_t idx_val = temporals_map_values.array[index_temp.val].Int;
-                            if (idx_val >= 0 && (uint64_t)idx_val < (uint64_t)list.type.info.t_array.array_size) {
-                                skip_bounds_check = true;
+                            if (instr.info.index_ptr.is_reverse) {
+                                if (idx_val >= 1 && (uint64_t)idx_val <= (uint64_t)list.type.info.t_array.array_size) {
+                                    skip_bounds_check = true;
+                                    const uint64_t folded_temp = highest_temporal++;
+                                    ensure_temporal_entry(temporals_map, folded_temp, &uint32_ty, false);
+                                    mir_emit(&mir_instrs, (MIR_instr){
+                                        .type = MIR_TY__CONST_INT,
+                                        .info.const_int = {
+                                            .dest = folded_temp,
+                                            .val = (int64_t)((uint64_t)list.type.info.t_array.array_size - (uint64_t)idx_val),
+                                            .type = TC_typeid_deep_copy(&uint32_ty),
+                                        }
+                                    });
+                                    effective_index_temp = folded_temp;
+                                }
+                            } else {
+                                if (idx_val >= 0 && (uint64_t)idx_val < (uint64_t)list.type.info.t_array.array_size) {
+                                    skip_bounds_check = true;
+                                }
                             }
                         }
                         if (!skip_bounds_check) {
                             const uint64_t len_temp = highest_temporal++;
-                            if (temporals_map->cap < len_temp + 1) {
-                                TC_Entry_LIST_inflate(temporals_map, len_temp + 5);
-                            }
-                            while (temporals_map->len <= len_temp) {
-                                TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
-                            }
-                            temporals_map->array[len_temp] = (TC_Entry){
-                                .known_temporal = true,
-                                .type = TC_typeid_deep_copy(&uint32_ty),
-                                .is_value_known = false,
-                                .is_addressable = false,
-                            };
+                            ensure_temporal_entry(temporals_map, len_temp, &uint32_ty, false);
                             mir_emit(&mir_instrs, (MIR_instr){
                                 .type = MIR_TY__CONST_INT,
                                 .info.const_int = {
@@ -2590,29 +2612,26 @@ MIR_func lowering_and_emission_pass_over_fn(
                                 &source_info->source_filename,
                                 &fn.error_info_list.array[instr.error_info_index].info.index_array.whole.sv
                             );
+                            uint64_t bc_dest = 0;
+                            if (instr.info.index_ptr.is_reverse) {
+                                bc_dest = highest_temporal++;
+                                ensure_temporal_entry(temporals_map, bc_dest, &uint32_ty, false);
+                                effective_index_temp = bc_dest;
+                            }
                             mir_emit(&mir_instrs, (MIR_instr){
                                 .type = MIR_TY__BOUNDS_CHECK,
                                 .info.bounds_check = {
+                                    .dest = bc_dest,
                                     .len = len_temp,
                                     .index = index_temp.val,
                                     .loc = loc,
+                                    .is_reverse = instr.info.index_ptr.is_reverse,
                                 }
                             });
                         }
                     } else {
                         const uint64_t len_temp = highest_temporal++;
-                        if (temporals_map->cap < len_temp + 1) {
-                            TC_Entry_LIST_inflate(temporals_map, len_temp + 5);
-                        }
-                        while (temporals_map->len <= len_temp) {
-                            TC_Entry_LIST_push(temporals_map, (TC_Entry){.known_temporal = false});
-                        }
-                        temporals_map->array[len_temp] = (TC_Entry){
-                            .known_temporal = true,
-                            .type = TC_typeid_deep_copy(&uint32_ty),
-                            .is_value_known = false,
-                            .is_addressable = false,
-                        };
+                        ensure_temporal_entry(temporals_map, len_temp, &uint32_ty, false);
                         mir_emit(&mir_instrs, (MIR_instr){
                             .type = MIR_TY__READ_PTR_COPY,
                             .info.read_ptr = {
@@ -2628,12 +2647,20 @@ MIR_func lowering_and_emission_pass_over_fn(
                             &source_info->source_filename,
                             &fn.error_info_list.array[instr.error_info_index].info.index_array.whole.sv
                         );
+                        uint64_t bc_dest = 0;
+                        if (instr.info.index_ptr.is_reverse) {
+                            bc_dest = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, bc_dest, &uint32_ty, false);
+                            effective_index_temp = bc_dest;
+                        }
                         mir_emit(&mir_instrs, (MIR_instr){
                             .type = MIR_TY__BOUNDS_CHECK,
                             .info.bounds_check = {
+                                .dest = bc_dest,
                                 .len = len_temp,
                                 .index = index_temp.val,
                                 .loc = loc,
+                                .is_reverse = instr.info.index_ptr.is_reverse,
                             }
                         });
                     }
@@ -2691,7 +2718,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             .base = base_ptr_temp,
                             .offset = 0,
                             .scale = sz.size,
-                            .index = index_temp.val,
+                            .index = effective_index_temp,
                             .has_index = true,
                             .result_type = TC_typeid_deep_copy(&ref_ty),
                             .origin = MIR_PTR_INDEX,
@@ -3852,7 +3879,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .args = args,
                                     .arg_types = coerced_args_types,
                                     .arg_is_bound = arg_is_bound,
-                                    .ret_type = has_non_void_ret ? TC_typeid_deep_copy(&fn_ret_t) : (TC_typeid){.ty = TC_TY_Void}
+                                    .ret_type = TC_typeid_deep_copy(&fn_ret_t)
                                 }
                             });
                         } else {
@@ -3866,7 +3893,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     .args = args,
                                     .arg_types = coerced_args_types,
                                     .arg_is_bound = arg_is_bound,
-                                    .ret_type = has_non_void_ret ? TC_typeid_deep_copy(&fn_ret_t) : (TC_typeid){.ty = TC_TY_Void}
+                                    .ret_type = TC_typeid_deep_copy(&fn_ret_t)
                                 }
                             });
                         }

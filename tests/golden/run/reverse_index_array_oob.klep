@@ -1,0 +1,7 @@
+// TEST: run
+// EXPECT_EXIT: 1
+
+Int main() {
+    Array<Int, 3> arr = [10, 20, 30];
+    return arr[^4];
+}

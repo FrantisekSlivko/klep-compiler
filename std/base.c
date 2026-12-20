@@ -24,6 +24,12 @@ void __klep_write_str(FILE* file, const char* ptr, uint32_t len) {
     }
 }
 
+void __klep_write_f64(FILE* file, double val) {
+    if (file != NULL) {
+        fprintf(file, "%f", val);
+    }
+}
+
 void __klep_flush(FILE* file) {
     if (file != NULL) {
         fflush(file);
@@ -84,4 +90,16 @@ void __klep_bounds_check(uint32_t len, uint32_t index, const char* loc, uint32_t
         fprintf(err, ": runtime error: bounds check failed len=%u, index=%u\n", len, index);
         exit(1);
     }
+}
+
+uint32_t __klep_reverse_bounds_check(uint32_t len, uint32_t index, const char* loc, uint32_t loc_len) {
+    if (index == 0 || index > len) {
+        __klep_flush(__klep_stdout());
+        FILE* err = __klep_stderr();
+        __klep_write_str(err, "\n", 1);
+        __klep_write_str(err, loc, loc_len);
+        fprintf(err, ": runtime error: reverse bounds check failed len=%u, index=^%u\n", len, index);
+        exit(1);
+    }
+    return len - index;
 }

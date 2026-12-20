@@ -1,0 +1,2 @@
+
+run/reverse_index_array_oob.klep:6:12: runtime error: reverse bounds check failed len=3, index=^4

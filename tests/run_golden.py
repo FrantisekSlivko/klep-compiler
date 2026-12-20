@@ -9,6 +9,7 @@ from pathlib import Path
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 DIRECTIVE_TEST_RE = re.compile(r"^//\s*TEST:\s*(\S+)\s*$")
 DIRECTIVE_EXIT_RE = re.compile(r"^//\s*EXPECT_EXIT:\s*(-?\d+)\s*$")
+DIRECTIVE_NO_WARNINGS_RE = re.compile(r"^//\s*EXPECT_NO_WARNINGS\s*$")
 
 VALID_MODES = {"run", "hir", "mir", "ssa", "error"}
 DIR_TO_MODE = {
@@ -21,9 +22,10 @@ DIR_TO_MODE = {
 }
 
 
-def parse_directives(input_path: Path) -> tuple[str, int]:
+def parse_directives(input_path: Path) -> tuple[str, int, bool]:
     mode = None
     expect_exit = 0
+    expect_no_warnings = False
 
     for line in input_path.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
@@ -42,6 +44,10 @@ def parse_directives(input_path: Path) -> tuple[str, int]:
             expect_exit = int(m_exit.group(1))
             continue
 
+        if DIRECTIVE_NO_WARNINGS_RE.match(stripped):
+            expect_no_warnings = True
+            continue
+
     if mode is None:
         parent_name = input_path.resolve().parent.name.lower()
         mode = DIR_TO_MODE.get(parent_name, "run")
@@ -50,7 +56,7 @@ def parse_directives(input_path: Path) -> tuple[str, int]:
         print(f"Invalid TEST mode '{mode}' in {input_path}", file=sys.stderr)
         sys.exit(1)
 
-    return mode, expect_exit
+    return mode, expect_exit, expect_no_warnings
 
 
 def normalize_output(text: str, golden_dir: Path) -> str:
@@ -93,7 +99,14 @@ def compiler_env() -> dict[str, str]:
     return env
 
 
-def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golden_dir: Path) -> str:
+def run_test(
+    compiler: str,
+    input_path: Path,
+    mode: str,
+    expect_exit: int,
+    golden_dir: Path,
+    expect_no_warnings: bool = False,
+) -> str:
     abs_compiler = str(Path(compiler).resolve())
     resolved_input = input_path.resolve()
     resolved_golden = golden_dir.resolve()
@@ -123,6 +136,13 @@ def run_test(compiler: str, input_path: Path, mode: str, expect_exit: int, golde
                 print("Compiler exited with error:")
                 print(compile_res.stderr or compile_res.stdout)
                 sys.exit(1)
+
+            if expect_no_warnings:
+                normalized_stderr = normalize_output(compile_res.stderr, golden_dir)
+                if "warn:" in normalized_stderr:
+                    print("Expected no compiler warnings, but got:")
+                    print(compile_res.stderr)
+                    sys.exit(1)
 
             exec_res = subprocess.run(
                 [str(bin_path)],
@@ -207,8 +227,8 @@ def main() -> None:
     expected_path = Path(args.expected)
     golden_dir = Path(__file__).resolve().parent / "golden"
 
-    mode, expect_exit = parse_directives(input_path)
-    actual = run_test(args.compiler, input_path, mode, expect_exit, golden_dir)
+    mode, expect_exit, expect_no_warnings = parse_directives(input_path)
+    actual = run_test(args.compiler, input_path, mode, expect_exit, golden_dir, expect_no_warnings)
 
     if args.update:
         expected_path.parent.mkdir(parents=True, exist_ok=True)

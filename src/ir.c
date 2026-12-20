@@ -433,7 +433,7 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             break;
         }
         case IR_INST_TY__INDEX_PTR: {
-            printf("%%%lu = INDEX_PTR %%%lu [ %%%lu ]", instr->info.index_ptr.dest.val, instr->info.index_ptr.array_ptr.val, instr->info.index_ptr.index_val.val);
+            printf("%%%lu = INDEX_PTR %%%lu [ %s%%%lu ]", instr->info.index_ptr.dest.val, instr->info.index_ptr.array_ptr.val, instr->info.index_ptr.is_reverse ? "^" : "", instr->info.index_ptr.index_val.val);
             break;
         }
         case IR_INST_TY__READ_PTR: {

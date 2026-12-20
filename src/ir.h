@@ -427,6 +427,7 @@ typedef struct {
             IR_temporal dest;
             IR_temporal array_ptr;
             IR_temporal index_val;
+            bool is_reverse;
         } index_ptr;
         struct {
             IR_temporal dest;

@@ -8,6 +8,13 @@
 #include "utils/color.h"
 #include "passes/parser/parser.h"
 
+static bool is_integer_primitive(const TC_typeid* t) {
+    return t != NULL &&
+           t->ty == TC_TY_Primitive &&
+           t->info.primitive >= TC_Primitive__Int8 &&
+           t->info.primitive <= TC_Primitive__Uint64;
+}
+
 static bool projection_is_mut(const TC_typeid* type) {
     bool is_mut = true;
     const TC_typeid* cur = type;
@@ -1170,6 +1177,70 @@ void type_inference_pass_over_fn(
                         }
                     } else {
                         TC_FnCallCache_clear(call_cache, (size_t)block_id, instr_nth);
+                        if (instr.ty == IR_INST_TY__FN_CALL_RETVAL &&
+                            !temporals_map->array[instr.info.fn_call_retval.dest.val].known_temporal &&
+                            (over_rs.status == OVERLOAD_RESULT_NO_MATCH || over_rs.status == OVERLOAD_RESULT_AMBIGUOUS)) {
+                            bool has_inferred_ret = false;
+                            bool ret_conflict = false;
+                            TC_typeid inferred_ret_t = {0};
+
+                            for (size_t c = 0; c < over_rs.candidates_count; c++) {
+                                const OverloadCandidate* cand = &over_rs.candidates[c];
+                                if (cand->fn->args.len != lk->len) continue;
+
+                                const CompilationModule* callee_mod = find_module_by_id(modules, cand->fn->module_id);
+                                const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
+
+                                bool plausible = true;
+                                for (size_t a = 0; a < lk->len; a++) {
+                                    if (cand->arg_ranks[a] != OVERLOAD_MATCH_INCOMPATIBLE) continue;
+                                    const IR_temporal arg_temp = lk->array[a];
+                                    if (!temporals_map->array[arg_temp.val].known_temporal) continue;
+
+                                    const TC_typeid* arg_t = &temporals_map->array[arg_temp.val].type;
+                                    const TC_typeid param_t = resolve_tc_type(
+                                        &cand->fn->args.array[a].type,
+                                        nct,
+                                        target_info,
+                                        callee_source_info,
+                                        identifier_map,
+                                        cand->fn->module_id,
+                                        modules
+                                    );
+                                    if (is_integer_primitive(arg_t) && is_integer_primitive(&param_t)) continue;
+
+                                    plausible = false;
+                                    break;
+                                }
+                                if (!plausible) continue;
+
+                                const TC_typeid cand_ret_t = resolve_tc_type(
+                                    &cand->fn->fn_ret_t,
+                                    nct,
+                                    target_info,
+                                    callee_source_info,
+                                    identifier_map,
+                                    cand->fn->module_id,
+                                    modules
+                                );
+                                if (!has_inferred_ret) {
+                                    inferred_ret_t = cand_ret_t;
+                                    has_inferred_ret = true;
+                                } else if (!is_type_eq(&inferred_ret_t, &cand_ret_t)) {
+                                    ret_conflict = true;
+                                    break;
+                                }
+                            }
+
+                            if (has_inferred_ret && !ret_conflict) {
+                                temporals_map->array[instr.info.fn_call_retval.dest.val] = (TC_Entry){
+                                    .known_temporal = true,
+                                    .type = inferred_ret_t,
+                                    .is_value_known = false,
+                                    .is_addressable = false
+                                };
+                            }
+                        }
                     }
                     free_overload_resolution_result(&over_rs);
 
@@ -1261,7 +1332,8 @@ void type_inference_pass_over_fn(
                             perf_jump = true;
                         }
                     }
-                    if (!temporals_map->array[instr.info.index_ptr.index_val.val].known_temporal) {
+                    if (!temporals_map->array[instr.info.index_ptr.index_val.val].known_temporal &&
+                        !ref_of_dests[instr.info.index_ptr.index_val.val]) {
                         temporals_map->array[instr.info.index_ptr.index_val.val] = (TC_Entry){
                             .known_temporal = true,
                             .type = (TC_typeid){
@@ -1690,6 +1762,22 @@ void type_inference_pass_over_fn(
                     current_module_id,
                     modules
                 );
+
+                if (over_rs.status == OVERLOAD_RESULT_SUCCESS && instr.ty == IR_INST_TY__FN_CALL_RETVAL) {
+                    const IR_temporal dest = instr.info.fn_call_retval.dest;
+                    if (!temporals_map->array[dest.val].known_temporal) {
+                        const IR_func* func = over_rs.resolved_fn;
+                        const CompilationModule* callee_mod = find_module_by_id(modules, func->module_id);
+                        const SourceInfo* callee_source_info = (callee_mod != NULL) ? &callee_mod->source_info : source_info;
+                        const TC_typeid t = resolve_tc_type(&func->fn_ret_t, nct, target_info, callee_source_info, identifier_map, func->module_id, modules);
+                        temporals_map->array[dest.val] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = t,
+                            .is_value_known = false,
+                            .is_addressable = false
+                        };
+                    }
+                }
 
                 if (over_rs.status == OVERLOAD_RESULT_SUCCESS && over_rs.best_penalty <= 1) {
                     TC_FnCallCache_set(call_cache, block_id, instr_nth, over_rs.resolved_fn_idx);

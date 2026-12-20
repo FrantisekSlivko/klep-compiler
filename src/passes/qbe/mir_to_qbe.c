@@ -1023,6 +1023,10 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                     fprintf(qbe_out, "  %%v%lu =", instr->info.call.dest);
                 }
                 write_type(&instr->info.call.ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
+            } else if (instr->info.call.ret_type.ty != TC_TY_Void) {
+                static uint64_t discarded_call_counter = 0;
+                fprintf(qbe_out, "  %%_discard_call_%lu =", discarded_call_counter++);
+                write_type(&instr->info.call.ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
             } else {
                 fprintf(qbe_out, "  ");
             }
@@ -1114,7 +1118,6 @@ static uint64_t builtin_qbe_counter = 0;
 typedef enum {
     BI_HELPER_LIST_PUSH = 0,
     BI_HELPER_LIST_RESERVE,
-    BI_HELPER_PRINT_BOOL,
     BI_HELPER_INVALID_ENUM_PANIC,
 } BuiltinHelperKind;
 
@@ -1224,22 +1227,6 @@ void mir_emit_pending_builtin_helpers(FILE* restrict qbe_out, const TargetInfo* 
             fprintf(qbe_out, "@done\n");
             fprintf(qbe_out, "  ret\n");
             fprintf(qbe_out, "}\n");
-        } else if (k.kind == BI_HELPER_PRINT_BOOL) {
-            fprintf(qbe_out, "\ndata $__klep_str_true = { b \"true\", b 0 }\n");
-            fprintf(qbe_out, "data $__klep_str_false = { b \"false\", b 0 }\n");
-            fprintf(qbe_out, "data $__klep_str_sfmt = { b \"%%s\", b 0 }\n");
-            fprintf(qbe_out, "function $__klep_print_bool(w %%b) {\n");
-            fprintf(qbe_out, "@entry\n");
-            fprintf(qbe_out, "  jnz %%b, @t, @f\n");
-            fprintf(qbe_out, "@t\n");
-            fprintf(qbe_out, "  call $printf("SV_format" $__klep_str_sfmt, ..., "SV_format" $__klep_str_true)\n",
-                    SV_v_args(ptr_reg), SV_v_args(ptr_reg));
-            fprintf(qbe_out, "  ret\n");
-            fprintf(qbe_out, "@f\n");
-            fprintf(qbe_out, "  call $printf("SV_format" $__klep_str_sfmt, ..., "SV_format" $__klep_str_false)\n",
-                    SV_v_args(ptr_reg), SV_v_args(ptr_reg));
-            fprintf(qbe_out, "  ret\n");
-            fprintf(qbe_out, "}\n");
         } else if (k.kind == BI_HELPER_INVALID_ENUM_PANIC) {
             fprintf(qbe_out, "\ndata $__klep_invalid_enum_fmt = { b \"runtime error: invalid enum value for %%s\\n\", b 0 }\n");
             fprintf(qbe_out, "function $__klep_invalid_enum_panic("SV_format" %%enum_name) {\n", SV_v_args(ptr_reg));
@@ -1327,12 +1314,22 @@ static void mir_instr_bounds_check_to_qbe(
 ) {
     const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
     const size_t loc_idx = intern_qbe_sv(string_const_data, instr->info.bounds_check.loc);
-    fprintf(qbe_out, "  call $__klep_bounds_check(w %%v%lu, w %%v%lu, "SV_format" $str%zu, w %zu)\n",
-            instr->info.bounds_check.len,
-            instr->info.bounds_check.index,
-            SV_v_args(ptr_reg),
-            loc_idx,
-            instr->info.bounds_check.loc.len);
+    if (instr->info.bounds_check.is_reverse) {
+        fprintf(qbe_out, "  %%v%lu =w call $__klep_reverse_bounds_check(w %%v%lu, w %%v%lu, "SV_format" $str%zu, w %zu)\n",
+                instr->info.bounds_check.dest,
+                instr->info.bounds_check.len,
+                instr->info.bounds_check.index,
+                SV_v_args(ptr_reg),
+                loc_idx,
+                instr->info.bounds_check.loc.len);
+    } else {
+        fprintf(qbe_out, "  call $__klep_bounds_check(w %%v%lu, w %%v%lu, "SV_format" $str%zu, w %zu)\n",
+                instr->info.bounds_check.len,
+                instr->info.bounds_check.index,
+                SV_v_args(ptr_reg),
+                loc_idx,
+                instr->info.bounds_check.loc.len);
+    }
 }
 
 static const TC_typeid* builtin_list_elem_type(const MIR_instr* restrict instr) {
@@ -1473,110 +1470,6 @@ static void mir_instr_builtin_call_to_qbe(
                         bid, SV_v_args(ptr_reg), dest, target_info->ptr_size + 4);
                 fprintf(qbe_out, "  storew %%v%lu, %%bi_%lu_cap_ptr\n", len, bid);
             }
-            break;
-        }
-        case BUILTIN_PRINT_SLICE_CHAR: {
-            const MIR_temporal_id slice_ptr = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%.*s");
-            fprintf(qbe_out, "  %%bi_%lu_ptr ="SV_format" load"SV_format" %%v%lu\n",
-                    bid, SV_v_args(ptr_reg), SV_v_args(ptr_reg), slice_ptr);
-            fprintf(qbe_out, "  %%bi_%lu_len_ptr ="SV_format" add %%v%lu, %u\n",
-                    bid, SV_v_args(ptr_reg), slice_ptr, target_info->ptr_size);
-            fprintf(qbe_out, "  %%bi_%lu_len =w loaduw %%bi_%lu_len_ptr\n", bid, bid);
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_len, "SV_format" %%bi_%lu_ptr)\n",
-                    SV_v_args(ptr_reg), fmt_idx, bid, SV_v_args(ptr_reg), bid);
-            break;
-        }
-        case BUILTIN_PRINT_I8: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%d");
-            fprintf(qbe_out, "  %%bi_%lu_ext =w extsb %%v%lu\n", bid, val);
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
-                    SV_v_args(ptr_reg), fmt_idx, bid);
-            break;
-        }
-        case BUILTIN_PRINT_I16: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%d");
-            fprintf(qbe_out, "  %%bi_%lu_ext =w extsh %%v%lu\n", bid, val);
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
-                    SV_v_args(ptr_reg), fmt_idx, bid);
-            break;
-        }
-        case BUILTIN_PRINT_I32: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%d");
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%v%lu)\n",
-                    SV_v_args(ptr_reg), fmt_idx, val);
-            break;
-        }
-        case BUILTIN_PRINT_I64: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%ld");
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., l %%v%lu)\n",
-                    SV_v_args(ptr_reg), fmt_idx, val);
-            break;
-        }
-        case BUILTIN_PRINT_U8: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%u");
-            fprintf(qbe_out, "  %%bi_%lu_ext =w extub %%v%lu\n", bid, val);
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
-                    SV_v_args(ptr_reg), fmt_idx, bid);
-            break;
-        }
-        case BUILTIN_PRINT_U16: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%u");
-            fprintf(qbe_out, "  %%bi_%lu_ext =w extuh %%v%lu\n", bid, val);
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%bi_%lu_ext)\n",
-                    SV_v_args(ptr_reg), fmt_idx, bid);
-            break;
-        }
-        case BUILTIN_PRINT_U32: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%u");
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., w %%v%lu)\n",
-                    SV_v_args(ptr_reg), fmt_idx, val);
-            break;
-        }
-        case BUILTIN_PRINT_U64: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%lu");
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., l %%v%lu)\n",
-                    SV_v_args(ptr_reg), fmt_idx, val);
-            break;
-        }
-        case BUILTIN_PRINT_F32: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%f");
-            fprintf(qbe_out, "  %%bi_%lu_f64 =d exts %%v%lu\n", bid, val);
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., d %%bi_%lu_f64)\n",
-                    SV_v_args(ptr_reg), fmt_idx, bid);
-            break;
-        }
-        case BUILTIN_PRINT_F64: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            const size_t fmt_idx = intern_qbe_str(string_const_data, "%f");
-            fprintf(qbe_out, "  call $printf("SV_format" $str%zu, ..., d %%v%lu)\n",
-                    SV_v_args(ptr_reg), fmt_idx, val);
-            break;
-        }
-        case BUILTIN_PRINT_BOOL: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            record_builtin_helper((BuiltinHelperKey){
-                .kind = BI_HELPER_PRINT_BOOL,
-                .is_agg = false,
-                .val_ty = 'w',
-                .st_ty = 'w',
-                .elem_size = 0,
-            });
-            fprintf(qbe_out, "  call $__klep_print_bool(w %%v%lu)\n", val);
-            break;
-        }
-        case BUILTIN_PRINT_CHAR: {
-            const MIR_temporal_id val = instr->info.builtin_call.args.array[instr->info.builtin_call.args.len - 1];
-            fprintf(qbe_out, "  call $putchar(w %%v%lu)\n", val);
             break;
         }
     }

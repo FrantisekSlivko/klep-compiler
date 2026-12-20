@@ -300,9 +300,11 @@ typedef struct {
             MIR_temporal_id size;
         } alloc_heap;
         struct {
+            MIR_temporal_id dest;
             MIR_temporal_id len;
             MIR_temporal_id index;
             SV loc;
+            bool is_reverse;
         } bounds_check;
     } info;
 } MIR_instr;

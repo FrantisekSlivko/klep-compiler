@@ -1,8 +1,4 @@
 
-errors/borrow_return_unbound_param.klep:9:18: warn: 'bad_slice_elem' function's return value discarded
-      Ref<Int> r = bad_slice_elem(nums, 0);
-                   ^^^^^^^^^^^^^^^^^^^^^^^
-
 errors/borrow_return_unbound_param.klep:4:12: borrow error: cannot return reference that outlives borrowed value
       return s[idx];
              ^^^^^^
