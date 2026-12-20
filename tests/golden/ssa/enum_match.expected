@@ -198,7 +198,7 @@ function $FN__M1_O0____klep_write_u64(l %v1, l %v2) {
   %v35 =w sub %v30, %v34
   %v36 =w copy %v35
   %v69 =w copy 24
-  call $__klep_bounds_check(w %v69, w %v36, l $str0, w 56)
+  call $__klep_bounds_check(w %v69, w %v36, l $str0, w 18)
   %ccp37c0 =l extuw %v36
   %ccp37c1 =l mul %ccp37c0, 1
   %v37 =l add %v28, %ccp37c1
@@ -226,7 +226,7 @@ function $FN__M1_O0____klep_write_u64(l %v1, l %v2) {
   %v55 =l sub %v44, %v54
   %v56 =l copy %v55
   %v71 =w copy 24
-  call $__klep_bounds_check(w %v71, w %v49, l $str1, w 57)
+  call $__klep_bounds_check(w %v71, w %v49, l $str1, w 19)
   %ccp57c0 =l extuw %v49
   %ccp57c1 =l mul %ccp57c0, 1
   %v57 =l add %v28, %ccp57c1
@@ -243,7 +243,7 @@ function $FN__M1_O0____klep_write_u64(l %v1, l %v2) {
   %v63 =w phi @block_1 %v36, @block_5 %v43
   %v64 =l phi @block_1 %v31, @block_5 %v44
   %v73 =w copy 24
-  call $__klep_bounds_check(w %v73, w %v63, l $str2, w 57)
+  call $__klep_bounds_check(w %v73, w %v63, l $str2, w 19)
   %ccp65c0 =l extuw %v63
   %ccp65c1 =l mul %ccp65c0, 1
   %v65 =l add %v28, %ccp65c1
@@ -372,7 +372,7 @@ function $FN__M1_O0____klep_write_i64(l %v1, l %v2) {
   %v54 =w sub %v30, %v53
   %v55 =w copy %v54
   %v99 =w copy 24
-  call $__klep_bounds_check(w %v99, w %v55, l $str3, w 56)
+  call $__klep_bounds_check(w %v99, w %v55, l $str3, w 18)
   %ccp56c0 =l extuw %v55
   %ccp56c1 =l mul %ccp56c0, 1
   %v56 =l add %v28, %ccp56c1
@@ -400,7 +400,7 @@ function $FN__M1_O0____klep_write_i64(l %v1, l %v2) {
   %v75 =l sub %v64, %v74
   %v76 =l copy %v75
   %v101 =w copy 24
-  call $__klep_bounds_check(w %v101, w %v69, l $str4, w 57)
+  call $__klep_bounds_check(w %v101, w %v69, l $str4, w 19)
   %ccp77c0 =l extuw %v69
   %ccp77c1 =l mul %ccp77c0, 1
   %v77 =l add %v28, %ccp77c1
@@ -422,7 +422,7 @@ function $FN__M1_O0____klep_write_i64(l %v1, l %v2) {
   %v86 =w sub %v83, %v85
   %v87 =w copy %v86
   %v103 =w copy 24
-  call $__klep_bounds_check(w %v103, w %v87, l $str5, w 56)
+  call $__klep_bounds_check(w %v103, w %v87, l $str5, w 18)
   %ccp88c0 =l extuw %v87
   %ccp88c1 =l mul %ccp88c0, 1
   %v88 =l add %v28, %ccp88c1
@@ -432,7 +432,7 @@ function $FN__M1_O0____klep_write_i64(l %v1, l %v2) {
 @block_11
   %v91 =w phi @block_9 %v83, @block_10 %v87
   %v104 =w copy 24
-  call $__klep_bounds_check(w %v104, w %v91, l $str6, w 57)
+  call $__klep_bounds_check(w %v104, w %v91, l $str6, w 19)
   %ccp92c0 =l extuw %v91
   %ccp92c1 =l mul %ccp92c0, 1
   %v92 =l add %v28, %ccp92c1
@@ -464,7 +464,7 @@ function l $FN__M1_O1__write(l %v1, l %v2) {
   %v6 =w copy 0
   %rp12_ptr =l add %v2, 8
   %v12 =w loaduw %rp12_ptr
-  call $__klep_bounds_check(w %v12, w %v6, l $str7, w 57)
+  call $__klep_bounds_check(w %v12, w %v6, l $str7, w 19)
   %v13 =l loadl %v2
   %ccp7c0 =l extuw %v6
   %ccp7c1 =l mul %ccp7c0, 1
@@ -955,13 +955,13 @@ function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
 }
 
 
-data $str0 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 51 55 58 57, b 0 }
-data $str1 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 52 51 58 49 51, b 0 }
-data $str2 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 52 55 58 50 56, b 0 }
-data $str3 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 54 55 58 57, b 0 }
-data $str4 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 55 51 58 49 51, b 0 }
-data $str5 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 55 57 58 57, b 0 }
-data $str6 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 56 49 58 50 56, b 0 }
-data $str7 = { b 47 104 111 109 101 47 102 114 97 110 116 105 115 101 107 47 80 114 111 106 101 99 116 115 47 75 108 101 112 67 111 109 112 105 108 101 114 47 115 116 100 47 98 97 115 101 46 107 108 101 112 58 57 48 58 51 50, b 0 }
+data $str0 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 51 55 58 57, b 0 }
+data $str1 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 52 51 58 49 51, b 0 }
+data $str2 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 52 55 58 50 56, b 0 }
+data $str3 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 54 55 58 57, b 0 }
+data $str4 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 55 51 58 49 51, b 0 }
+data $str5 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 55 57 58 57, b 0 }
+data $str6 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 56 49 58 50 56, b 0 }
+data $str7 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 57 48 58 51 50, b 0 }
 data $str8 = { b 116 114 117 101, b 0 }
 data $str9 = { b 102 97 108 115 101, b 0 }

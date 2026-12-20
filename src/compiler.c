@@ -258,7 +258,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         const SV file_source = load_file_contents(canon_path.start);
         modules.array[base_module_id].source_info = (SourceInfo) {
             .source = file_source,
-            .source_filename = path_relative_to_base(canon_path, canonical_cwd),
+            .source_filename = SV_from_str("std/base.klep"),
             .module_path_id = modules.array[base_module_id].id
         };
         modules.array[base_module_id].source_loaded = true;

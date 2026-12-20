@@ -325,3 +325,8 @@ Option<List<Char>> read_line() {
     return new Option::Some(__klep_list_from_raw(ptr, len));
 }
 
+
+
+generic Bool is_empty<T>(Slice<T> list) {
+    return list.len == 0;
+}
