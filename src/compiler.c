@@ -1,5 +1,7 @@
 #include "compiler.h"
 
+#include <inttypes.h>
+
 #include "args.h"
 #include "error.h"
 #include "ir.h"
@@ -291,7 +293,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         for (size_t m = 0; m < modules.len; m++) {
             if (m == base_module_id) continue;
             const CompilationModule* cm = &modules.array[m];
-            printf("module %lu at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
+            printf("module %" PRIu64 " at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
             for (size_t f = 0; f < cm->parser.functions.len; f++) {
                 const IR_func* fn = &cm->parser.functions.array[f];
                 printf("  function '"SV_format"' ("SV_format") {\n", SV_v_args(fn->fn_name.span.sv), SV_v_args(fn->raw_name));
@@ -320,12 +322,12 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
                 for (size_t b = 0; b < fn->blocks.len; b++) {
                     const IR_block* block = &fn->blocks.array[b];
-                    printf("      block %lu {\n", b);
+                    printf("      block %zu {\n", b);
                     printf("        binds: { ");
                     for (size_t n = 0; n < block->bindings.len; n++) {
                         const IR_SSA_binding bind = block->bindings.array[n];
                         const SV var = bind.variable.span.sv;
-                        printf("'"SV_format"' %%%lu", SV_v_args(var), bind.bind.val);
+                        printf("'"SV_format"' %%%" PRIu64, SV_v_args(var), bind.bind.val);
                         if (n + 1 != block->bindings.len) {
                             printf(", ");
                         }
@@ -472,7 +474,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         for (size_t m = 0; m < modules.len; m++) {
             if (m == base_module_id) continue;
             const CompilationModule* cm = &modules.array[m];
-            printf("module %lu at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
+            printf("module %" PRIu64 " at '"SV_format"':\n", cm->id, SV_v_args(cm->canonical_path));
             for (size_t f = 0; f < mir_funcs.len; f++) {
                 if (mir_funcs.array[f].module_id != m) continue;
                 const MIR_func* fn = &mir_funcs.array[f];
@@ -486,7 +488,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                             printf("bound ");
                         }
                         print_TC_typeid(&fn->args.array[a].type, identifier_map, &nct);
-                        printf(" %%%lu", a+1);
+                        printf(" %%%zu", a+1);
                         if (a + 1 != fn->args.len) {
                             printf(",");
                         }
@@ -508,7 +510,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
                 printf("    temporals: [\n");
                 for (size_t t = 1; t < fn->temporals.len; t++) {
                     const MIR_temporal* mt = &fn->temporals.array[t];
-                    printf("      %%%lu: ", t);
+                    printf("      %%%zu: ", t);
                     print_TC_typeid(&mt->type, identifier_map, &nct);
                     printf(" (addr=%d, size=%zu, align=%zu)\n", mt->is_addressable ? 1 : 0, mt->sz.size, mt->sz.align);
                 }
@@ -555,7 +557,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     // mir_emit_type_table(&qbe_type_table, &nct, qbe_type_out, &target_info, identifier_map);
     fprintf(qbe_in, "\n\n");
     for (size_t n = 0; n < global_string_const_table.len; n++) {
-        fprintf(qbe_in, "data $str%lu = { ", n);
+        fprintf(qbe_in, "data $str%zu = { ", n);
         if (global_string_const_table.array[n].len > 0) {
             fprintf(qbe_in, "b ");
             for (size_t c = 0; c < global_string_const_table.array[n].len; c++) {

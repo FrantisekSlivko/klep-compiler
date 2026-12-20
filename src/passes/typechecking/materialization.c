@@ -605,7 +605,7 @@ size_t materialize_function(
     // create new name
     const size_t new_name_size = sizeof(char) * gf->fn.fn_name.span.sv.len + 20;
     char* new_name = malloc(new_name_size);
-    int ns = snprintf(new_name, new_name_size, "FN_GT_%lu___"SV_format"", nct->materialized_generic_functions.len + 1,
+    int ns = snprintf(new_name, new_name_size, "FN_GT_%zu___"SV_format"", nct->materialized_generic_functions.len + 1,
                       SV_v_args(out_fn.fn_name.span.sv));
     out_fn.raw_name = SV_from_str_len(new_name, ns);
 

@@ -1,5 +1,7 @@
 #include "lowering.h"
 
+#include <inttypes.h>
+
 #include "materialization.h"
 #include "perf.h"
 #include "passes/type_utils.h"
@@ -59,12 +61,12 @@ IR_temporal resolve(IR_temporal in, const IR_rewrite_LIST* restrict rewrite_map)
     uint32_t cnt = 0;
     while(tmp.val < rewrite_map->len && rewrite_map->array[tmp.val].has_rewrite) {
         if(cnt > 1000) {
-            INTERNAL_ERROR("infinite rewrite (.in=%%%lu, .tmp=%%%lu)", in.val, tmp.val);
+            INTERNAL_ERROR("infinite rewrite (.in=%%%" PRIu64 ", .tmp=%%%" PRIu64 ")", in.val, tmp.val);
         }
         tmp = rewrite_map->array[tmp.val].rewrite;
         cnt++;
         if(tmp.val == in.val) {
-            INTERNAL_ERROR("cyclic rewrite (.in=%%%lu)", in.val);
+            INTERNAL_ERROR("cyclic rewrite (.in=%%%" PRIu64 ")", in.val);
         }
     }
     // if(in.val != tmp.val) printf("resolved %%%lu as %%%lu\n", in.val, tmp.val);
@@ -1424,7 +1426,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         const SV nk = SV_from_identifiermap_lookup(identifier_map, instr.info.const_string.string);
                         if (dest_t.info.t_array.array_size != nk.len) {
                             char r_msg[256] = {0};
-                            const int len = snprintf(r_msg, sizeof(r_msg), "expected string of size %u, but found string of size %lu", dest_t.info.t_array.array_size, nk.len);
+                            const int len = snprintf(r_msg, sizeof(r_msg), "expected string of size %u, but found string of size %zu", dest_t.info.t_array.array_size, nk.len);
                             const SV msg = SV_from_str_len(r_msg, len);
                             type_error(&source_info->source, &source_info->source_filename, &fn.error_info_list.array[instr.error_info_index].info.literal.sv, &msg);
                             exit(1);
@@ -4113,7 +4115,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                     }
                     if (instr.info.enum_get_field_ptr.value_nth >= edef.variants.array[v_nth].values_len) {
                         char r_msg[256] = {0};
-                        int len = snprintf(r_msg, sizeof(r_msg), "variant '"SV_format"' of enum '"SV_format" has only %lu values packed but %u-nth value was accessed",
+                        int len = snprintf(r_msg, sizeof(r_msg), "variant '"SV_format"' of enum '"SV_format" has only %zu values packed but %u-nth value was accessed",
                             SV_v_args(instr.info.enum_get_field_ptr.variant_name.span.sv),
                             SV_v_args(instr.info.enum_get_field_ptr.enum_name.span.sv),
                             edef.variants.array[v_nth].values_len,

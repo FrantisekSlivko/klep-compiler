@@ -312,7 +312,7 @@ static TC_typeid resolve_tc_type2_inner_env(
 
                 if (mr.args.contained_len != type->info.generic.contained_len) {
                     char* r_msg = malloc(sizeof(char) * 100);
-                    snprintf(r_msg, 100, "for generic expected %lu args, but got %lu", mr.args.contained_len, type->info.generic.contained_len);
+                    snprintf(r_msg, 100, "for generic expected %zu args, but got %zu", mr.args.contained_len, type->info.generic.contained_len);
                     const SV msg = SV_from_str(r_msg);
                     const TokenSpan err_span = TS_merge(&type->info.generic.path.array[0].span, &type->info.generic.path.array[type->info.generic.path.len - 1].span);
                     syntax_error(&source_info->source, &source_info->source_filename, &err_span.sv, &msg);
@@ -363,7 +363,7 @@ static TC_typeid resolve_tc_type2_inner_env(
                 // if (nct->generic_enums.array[n].name.identifier == type->info.generic.identifier) {
                     if (nct->generic_enums.array[n].generic_args.len != type->info.generic.contained_len) {
                         char* r_msg = malloc(sizeof(char) * 100);
-                        const int len = snprintf(r_msg, 100, "for generic expected %lu args, but got %lu", nct->generic_enums.array[n].generic_args.len, type->info.generic.contained_len);
+                        const int len = snprintf(r_msg, 100, "for generic expected %zu args, but got %zu", nct->generic_enums.array[n].generic_args.len, type->info.generic.contained_len);
                         const SV msg = SV_from_str_len(r_msg, len);
                         const TokenSpan err_span = TS_merge(&type->info.generic.path.array[0].span, &type->info.generic.path.array[type->info.generic.path.len - 1].span);
                         syntax_error(&source_info->source, &source_info->source_filename, &err_span.sv, &msg);
@@ -381,7 +381,7 @@ static TC_typeid resolve_tc_type2_inner_env(
                 // if (nct->generic_structs.array[n].name.identifier == type->info.named.identifier) {
                     if (nct->generic_structs.array[n].generic_args.len != type->info.generic.contained_len) {
                         char* r_msg = malloc(sizeof(char) * 100);
-                        snprintf(r_msg, 100, "for generic expected %lu args, but got %lu", nct->generic_structs.array[n].generic_args.len, type->info.generic.contained_len);
+                        snprintf(r_msg, 100, "for generic expected %zu args, but got %zu", nct->generic_structs.array[n].generic_args.len, type->info.generic.contained_len);
                         const SV msg = SV_from_str(r_msg);
                         const TokenSpan err_span = TS_merge(&type->info.generic.path.array[0].span, &type->info.generic.path.array[type->info.generic.path.len - 1].span);
                         syntax_error(&source_info->source, &source_info->source_filename, &err_span.sv, &msg);

@@ -1,5 +1,7 @@
 #include "resolve.h"
 
+#include <inttypes.h>
+
 #include "passes/type_utils.h"
 #include "passes/typechecking/materialization.h"
 #include "passes/typechecking/perf.h"
@@ -14,7 +16,7 @@ SV mangle_function_name(
 ) {
     char* rs = malloc(sizeof(char)*1024);
     if (rs==NULL) INTERNAL_ERROR("NULL MALLOC")
-    const int len = snprintf(rs, 1024, "FN__M%lu_O%lu__"SV_format"", module_id, overload_nth, SV_v_args(fn_name->span.sv));
+    const int len = snprintf(rs, 1024, "FN__M%" PRIu64 "_O%zu__"SV_format"", module_id, overload_nth, SV_v_args(fn_name->span.sv));
     const char* rs2 = realloc(rs, sizeof(char)*(len+1));
     if (rs2==NULL) INTERNAL_ERROR("NULL MALLOC")
     return (SV){.start = rs2, .len = len};

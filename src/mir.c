@@ -1,5 +1,6 @@
 #include "mir.h"
 #include <ctype.h>
+#include <inttypes.h>
 
 void mir_emit(MIR_instr_LIST* restrict mir_instr_list, const MIR_instr instr) {
     MIR_instr_LIST_push(mir_instr_list, instr);
@@ -15,26 +16,26 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__ALLOC_STACK: {
-            printf("%%%lu = ALLOC_STACK", instr->info.alloc_stack.dest);
+            printf("%%%" PRIu64 " = ALLOC_STACK", instr->info.alloc_stack.dest);
             break;
         }
         case MIR_TY__ALLOC_HEAP: {
-            printf("%%%lu = ALLOC_HEAP", instr->info.alloc_heap.dest);
+            printf("%%%" PRIu64 " = ALLOC_HEAP", instr->info.alloc_heap.dest);
             if (instr->info.alloc_heap.use_size_temp) {
-                printf(" (size=%%%lu)", instr->info.alloc_heap.size);
+                printf(" (size=%%%" PRIu64 ")", instr->info.alloc_heap.size);
             }
             break;
         }
         case MIR_TY__CONST_INT: {
-            printf("%%%lu = CONST_INT %li", instr->info.const_int.dest, instr->info.const_int.val);
+            printf("%%%" PRIu64 " = CONST_INT %" PRId64, instr->info.const_int.dest, instr->info.const_int.val);
             break;
         }
         case MIR_TY__CONST_FLOAT: {
-            printf("%%%lu = CONST_FLOAT %f", instr->info.const_float.dest, instr->info.const_float.val);
+            printf("%%%" PRIu64 " = CONST_FLOAT %f", instr->info.const_float.dest, instr->info.const_float.val);
             break;
         }
         case MIR_TY__LOAD_PTR_TO_CONST_STRING: {
-            printf("%%%lu = LOAD_PTR_TO_CONST_STRING \"", instr->info.load_ptr_const_string.dest);
+            printf("%%%" PRIu64 " = LOAD_PTR_TO_CONST_STRING \"", instr->info.load_ptr_const_string.dest);
             const SV val = instr->info.load_ptr_const_string.str_val;
             for (size_t i = 0; i < val.len; i++) {
                 unsigned char c = val.start[i];
@@ -49,19 +50,19 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__MOVE: {
-            printf("%%%lu = MOVE %%%lu", instr->info.move.dest, instr->info.move.src);
+            printf("%%%" PRIu64 " = MOVE %%%" PRIu64, instr->info.move.dest, instr->info.move.src);
             break;
         }
         case MIR_TY__COPY: {
-            printf("%%%lu = COPY %%%lu", instr->info.move.dest, instr->info.move.src);
+            printf("%%%" PRIu64 " = COPY %%%" PRIu64, instr->info.move.dest, instr->info.move.src);
             break;
         }
         case MIR_TY__LOAD: {
-            printf("%%%lu = LOAD %%%lu", instr->info.load.dest, instr->info.load.slot);
+            printf("%%%" PRIu64 " = LOAD %%%" PRIu64, instr->info.load.dest, instr->info.load.slot);
             break;
         }
         case MIR_TY__STORE_INIT: {
-            printf("STORE_INIT INTO %%%lu VALUE %%%lu%s%s",
+            printf("STORE_INIT INTO %%%" PRIu64 " VALUE %%%" PRIu64 "%s%s",
                 instr->info.store.ptr,
                 instr->info.store.val,
                 instr->info.store.is_val_stack ? " (STACK)" : "",
@@ -69,7 +70,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__STORE_ASSIGN: {
-            printf("STORE_ASSIGN INTO %%%lu VALUE %%%lu%s%s",
+            printf("STORE_ASSIGN INTO %%%" PRIu64 " VALUE %%%" PRIu64 "%s%s",
                 instr->info.store.ptr,
                 instr->info.store.val,
                 instr->info.store.is_val_stack ? " (STACK)" : "",
@@ -77,7 +78,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__READ_PTR_COPY: {
-            printf("%%%lu = READ_PTR_COPY %%%lu (offset=%lu, size=%lu)",
+            printf("%%%" PRIu64 " = READ_PTR_COPY %%%" PRIu64 " (offset=%" PRIu64 ", size=%" PRIu64 ")",
                 instr->info.read_ptr.dest,
                 instr->info.read_ptr.ptr,
                 instr->info.read_ptr.offset,
@@ -85,7 +86,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__READ_PTR_MOVE: {
-            printf("%%%lu = READ_PTR_MOVE %%%lu (offset=%lu, size=%lu)",
+            printf("%%%" PRIu64 " = READ_PTR_MOVE %%%" PRIu64 " (offset=%" PRIu64 ", size=%" PRIu64 ")",
                 instr->info.read_ptr.dest,
                 instr->info.read_ptr.ptr,
                 instr->info.read_ptr.offset,
@@ -94,7 +95,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
         }
         case MIR_TY__REF_OF: {
             const char* ref_kind = (instr->info.ref_of.is_mut || instr->info.ref_of.type.ty == TC_TY_MutRef) ? "MutRef" : "Ref";
-            printf("%%%lu = REF_OF<%s> %%%lu", instr->info.ref_of.dest, ref_kind, instr->info.ref_of.src);
+            printf("%%%" PRIu64 " = REF_OF<%s> %%%" PRIu64, instr->info.ref_of.dest, ref_kind, instr->info.ref_of.src);
             break;
         }
         case MIR_TY__CALC_PTR: {
@@ -105,25 +106,25 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 case MIR_PTR_INDEX: origin_str = "INDEX"; break;
                 case MIR_PTR_ENUM_PAYLOAD: origin_str = "ENUM_PAYLOAD"; break;
             }
-            printf("%%%lu = CALC_PTR[%s#%u] %%%lu + %lu",
+            printf("%%%" PRIu64 " = CALC_PTR[%s#%u] %%%" PRIu64 " + %" PRIu64,
                 instr->info.calc_ptr.dest,
                 origin_str,
                 instr->info.calc_ptr.field_or_variant_idx,
                 instr->info.calc_ptr.base,
                 instr->info.calc_ptr.offset);
             if (instr->info.calc_ptr.has_index) {
-                printf(" + %%%lu * %lu", instr->info.calc_ptr.index, instr->info.calc_ptr.scale);
+                printf(" + %%%" PRIu64 " * %" PRIu64, instr->info.calc_ptr.index, instr->info.calc_ptr.scale);
             }
             if (instr->info.calc_ptr.has_provenance_root) {
-                printf(" (root=%%%lu)", instr->info.calc_ptr.provenance_root);
+                printf(" (root=%%%" PRIu64 ")", instr->info.calc_ptr.provenance_root);
             }
             break;
         }
         case MIR_TY__STRUCT_INIT: {
-            printf("%%%lu = STRUCT_INIT #%u {", instr->info.struct_init.dest, instr->info.struct_init.struct_type_id);
+            printf("%%%" PRIu64 " = STRUCT_INIT #%u {", instr->info.struct_init.dest, instr->info.struct_init.struct_type_id);
             for (size_t i = 0; i < instr->info.struct_init.fields.len; i++) {
                 const MIR_struct_init_field f = instr->info.struct_init.fields.array[i];
-                printf(" .offset(%u) = %%%lu", f.offset, f.temp);
+                printf(" .offset(%u) = %%%" PRIu64, f.offset, f.temp);
                 if (i + 1 != instr->info.struct_init.fields.len) {
                     printf(",");
                 }
@@ -135,9 +136,9 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__MAKE_ARRAY: {
-            printf("%%%lu = MAKE_ARRAY [", instr->info.make_array.dest);
+            printf("%%%" PRIu64 " = MAKE_ARRAY [", instr->info.make_array.dest);
             for (size_t i = 0; i < instr->info.make_array.items.len; i++) {
-                printf("%%%lu", instr->info.make_array.items.array[i]);
+                printf("%%%" PRIu64, instr->info.make_array.items.array[i]);
                 if (i + 1 != instr->info.make_array.items.len) {
                     printf(", ");
                 }
@@ -146,7 +147,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__MAKE_ENUM: {
-            printf("%%%lu = MAKE_ENUM #%u::variant#%lu ",
+            printf("%%%" PRIu64 " = MAKE_ENUM #%u::variant#%" PRIu64 " ",
                 instr->info.make_enum.dest,
                 instr->info.make_enum.enum_type_id,
                 instr->info.make_enum.variant_idx);
@@ -156,7 +157,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             }
             printf("( ");
             for (size_t i = 0; i < instr->info.make_enum.args.len; i++) {
-                printf("%%%lu", instr->info.make_enum.args.array[i]);
+                printf("%%%" PRIu64, instr->info.make_enum.args.array[i]);
                 if (i + 1 != instr->info.make_enum.args.len) {
                     printf(", ");
                 }
@@ -165,7 +166,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__MAKE_ENUM_FROM_VALUE: {
-            printf("%%%lu = MAKE_ENUM_FROM_VALUE #%u ( %%%lu )",
+            printf("%%%" PRIu64 " = MAKE_ENUM_FROM_VALUE #%u ( %%%" PRIu64 " )",
                 instr->info.make_enum_from_value.dest,
                 instr->info.make_enum_from_value.enum_type_id,
                 instr->info.make_enum_from_value.src);
@@ -176,7 +177,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             const char* borrow = instr->info.cast.is_borrow_cast
                 ? (instr->info.cast.is_mut_borrow ? " (MUT_BORROW)" : " (BORROW)")
                 : "";
-            printf("%%%lu = CAST(%%%lu) %s%s", instr->info.cast.dest, instr->info.cast.src, kind, borrow);
+            printf("%%%" PRIu64 " = CAST(%%%" PRIu64 ") %s%s", instr->info.cast.dest, instr->info.cast.src, kind, borrow);
             break;
         }
         case MIR_TY__OP_BINOP: {
@@ -194,7 +195,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 case MIR_BINOP_SHL: op_str = "SHL"; break;
                 case MIR_BINOP_SHR: op_str = "SHR"; break;
             }
-            printf("%%%lu = %s %%%lu, %%%lu",
+            printf("%%%" PRIu64 " = %s %%%" PRIu64 ", %%%" PRIu64,
                 instr->info.binop.dest,
                 op_str,
                 instr->info.binop.a,
@@ -211,7 +212,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 case MIR_CMP_GREATER: cmp_str = "CMP_GREATER"; break;
                 case MIR_CMP_GREATER_EQ: cmp_str = "CMP_GREATER_EQ"; break;
             }
-            printf("%%%lu = %s %%%lu, %%%lu",
+            printf("%%%" PRIu64 " = %s %%%" PRIu64 ", %%%" PRIu64,
                 instr->info.cmp.dest,
                 cmp_str,
                 instr->info.cmp.a,
@@ -219,19 +220,19 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__BRANCH: {
-            printf("BR %%%lu, (TRUE)->BLOCK<%lu>, (FALSE)->BLOCK<%lu>",
+            printf("BR %%%" PRIu64 ", (TRUE)->BLOCK<%" PRIu64 ">, (FALSE)->BLOCK<%" PRIu64 ">",
                 instr->info.branch.cond,
                 instr->info.branch.branch_true,
                 instr->info.branch.branch_false);
             break;
         }
         case MIR_TY__JUMP: {
-            printf("JUMP BLOCK<%lu>", instr->info.jump.target_block);
+            printf("JUMP BLOCK<%" PRIu64 ">", instr->info.jump.target_block);
             break;
         }
         case MIR_TY__CALL: {
             if (instr->info.call.has_dest) {
-                printf("%%%lu = ", instr->info.call.dest);
+                printf("%%%" PRIu64 " = ", instr->info.call.dest);
             }
             const SV fn_name = instr->info.call.fn_name.span.sv.len > 0
                 ? instr->info.call.fn_name.span.sv
@@ -241,7 +242,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 if (i < instr->info.call.arg_is_bound.len && instr->info.call.arg_is_bound.array[i]) {
                     printf("bound ");
                 }
-                printf("%%%lu", instr->info.call.args.array[i]);
+                printf("%%%" PRIu64, instr->info.call.args.array[i]);
                 if (i + 1 != instr->info.call.args.len) {
                     printf(", ");
                 }
@@ -251,14 +252,14 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
         }
         case MIR_TY__BUILTIN_CALL: {
             if (instr->info.builtin_call.has_dest) {
-                printf("%%%lu = ", instr->info.builtin_call.dest);
+                printf("%%%" PRIu64 " = ", instr->info.builtin_call.dest);
             }
             printf("BUILTIN_CALL #%d (", (int)instr->info.builtin_call.kind);
             for (size_t i = 0; i < instr->info.builtin_call.args.len; i++) {
                 if (i < instr->info.builtin_call.arg_is_bound.len && instr->info.builtin_call.arg_is_bound.array[i]) {
                     printf("bound ");
                 }
-                printf("%%%lu", instr->info.builtin_call.args.array[i]);
+                printf("%%%" PRIu64, instr->info.builtin_call.args.array[i]);
                 if (i + 1 != instr->info.builtin_call.args.len) {
                     printf(", ");
                 }
@@ -268,14 +269,14 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
         }
         case MIR_TY__INDIRECT_CALL: {
             if (instr->info.indirect_call.has_dest) {
-                printf("%%%lu = ", instr->info.indirect_call.dest);
+                printf("%%%" PRIu64 " = ", instr->info.indirect_call.dest);
             }
-            printf("INDIRECT_CALL %%%lu (", instr->info.indirect_call.fn_ptr);
+            printf("INDIRECT_CALL %%%" PRIu64 " (", instr->info.indirect_call.fn_ptr);
             for (size_t i = 0; i < instr->info.indirect_call.args.len; i++) {
                 if (i < instr->info.indirect_call.arg_is_bound.len && instr->info.indirect_call.arg_is_bound.array[i]) {
                     printf("bound ");
                 }
-                printf("%%%lu", instr->info.indirect_call.args.array[i]);
+                printf("%%%" PRIu64, instr->info.indirect_call.args.array[i]);
                 if (i + 1 != instr->info.indirect_call.args.len) {
                     printf(", ");
                 }
@@ -284,7 +285,7 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
             break;
         }
         case MIR_TY__RETURN: {
-            printf("RETURN %%%lu", instr->info.return_val.val);
+            printf("RETURN %%%" PRIu64, instr->info.return_val.val);
             break;
         }
         case MIR_TY__RETURN_VOID: {
@@ -299,17 +300,17 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 case MIR_DROP_DEREF_CONTENTS: kind_str = " (deref_contents)"; break;
                 case MIR_DROP_BOX_SHELL: kind_str = " (box_shell)"; break;
             }
-            printf("DROP %%%lu%s", instr->info.drop.dest, kind_str);
+            printf("DROP %%%" PRIu64 "%s", instr->info.drop.dest, kind_str);
             if (instr->info.drop.has_drop_flag) {
-                printf(" if %%%lu", instr->info.drop.drop_flag_temp);
+                printf(" if %%%" PRIu64, instr->info.drop.drop_flag_temp);
             }
             break;
         }
         case MIR_TY__PHI: {
-            printf("%%%lu = PHI { ", instr->info.phi.dest);
+            printf("%%%" PRIu64 " = PHI { ", instr->info.phi.dest);
             for (size_t i = 0; i < instr->info.phi.args.len; i++) {
                 const MIR_phi_arg arg = instr->info.phi.args.array[i];
-                printf("%%%lu BLOCK<%lu>", arg.temp, arg.block_id);
+                printf("%%%" PRIu64 " BLOCK<%" PRIu64 ">", arg.temp, arg.block_id);
                 if (i + 1 != instr->info.phi.args.len) {
                     printf(", ");
                 }
@@ -319,9 +320,9 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
         }
         case MIR_TY__BOUNDS_CHECK: {
             if (instr->info.bounds_check.is_reverse) {
-                printf("%%%lu = ", instr->info.bounds_check.dest);
+                printf("%%%" PRIu64 " = ", instr->info.bounds_check.dest);
             }
-            printf("BOUNDS_CHECK%s len=%%%lu, index=%%%lu, loc=\"" SV_format "\"",
+            printf("BOUNDS_CHECK%s len=%%%" PRIu64 ", index=%%%" PRIu64 ", loc=\"" SV_format "\"",
                 instr->info.bounds_check.is_reverse ? " (reverse)" : "",
                 instr->info.bounds_check.len,
                 instr->info.bounds_check.index,

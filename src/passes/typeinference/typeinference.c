@@ -71,7 +71,7 @@ void type_inference_over_match_meta(const Pattern p, TC_Entry_LIST* restrict tem
             if (p.info.variant.sub_patterns.len != edef.variants.array[ix].values_len) {
                 const size_t MAX_SIZE = 1024;
                 char* r_msg = malloc(sizeof(char) * MAX_SIZE);
-                int len = snprintf(r_msg, MAX_SIZE, "expected %lu value arguments but found %lu",
+                int len = snprintf(r_msg, MAX_SIZE, "expected %zu value arguments but found %zu",
                                    edef.variants.array[ix].values_len, p.info.variant.sub_patterns.len);
                 const SV msg = SV_from_str_len(r_msg, len);
                 type_error(&source_info->source, &source_info->source_filename, &p.info.variant.variant_name.span.sv,
