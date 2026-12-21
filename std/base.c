@@ -1,11 +1,7 @@
-#define _POSIX_C_SOURCE 200809L
-
-
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/types.h>
 
 FILE* __klep_stdin(void) {
     return stdin;
@@ -42,20 +38,57 @@ void __klep_flush(FILE* file) {
 
 char* __klep_read_line(uint32_t* out_len, bool* failed) {
     if (out_len == NULL) {
-        *failed = true;
+        if (failed != NULL) {
+            *failed = true;
+        }
         return NULL;
     }
 
     *out_len = 0;
 
-    char* buffer = NULL;
-    size_t capacity = 0;
+    size_t capacity = 128;
+    size_t length = 0;
+    char* buffer = malloc(capacity);
+    if (buffer == NULL) {
+        if (failed != NULL) {
+            *failed = true;
+        }
+        return NULL;
+    }
 
-    ssize_t length = getline(&buffer, &capacity, stdin);
+    int ch = EOF;
+    while ((ch = fgetc(stdin)) != EOF) {
+        if (length + 1 >= capacity) {
+            if (capacity > SIZE_MAX / 2) {
+                free(buffer);
+                if (failed != NULL) {
+                    *failed = true;
+                }
+                return NULL;
+            }
+            size_t new_capacity = capacity * 2;
+            char* new_buffer = realloc(buffer, new_capacity);
+            if (new_buffer == NULL) {
+                free(buffer);
+                if (failed != NULL) {
+                    *failed = true;
+                }
+                return NULL;
+            }
+            buffer = new_buffer;
+            capacity = new_capacity;
+        }
+        buffer[length++] = (char)ch;
+        if (ch == '\n') {
+            break;
+        }
+    }
 
-    if (length < 0) {
+    if ((length == 0 && ch == EOF) || ferror(stdin)) {
         free(buffer);
-        *failed = true;
+        if (failed != NULL) {
+            *failed = true;
+        }
         return NULL;
     }
 
@@ -71,13 +104,17 @@ char* __klep_read_line(uint32_t* out_len, bool* failed) {
 
     if ((uint64_t)length > UINT32_MAX) {
         free(buffer);
-        *failed = true;
+        if (failed != NULL) {
+            *failed = true;
+        }
         return NULL;
     }
 
     buffer[length] = '\0';
     *out_len = (uint32_t)length;
-    *failed = false;
+    if (failed != NULL) {
+        *failed = false;
+    }
     return buffer;
 }
 
