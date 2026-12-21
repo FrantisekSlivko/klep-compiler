@@ -14,7 +14,7 @@ extern void putchar(char c)
     Void putc(Char c);
 
 Void print_int(Int64 v) {
-    Array<Char, 5> fmt = "%li\n\0";
+    Array<Char, 6> fmt = "%lli\n\0";
     printf_int(fmt[0], v);
 }
 

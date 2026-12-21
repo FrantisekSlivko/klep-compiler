@@ -1223,7 +1223,6 @@ static uint64_t builtin_qbe_counter = 0;
 typedef enum {
     BI_HELPER_LIST_PUSH = 0,
     BI_HELPER_LIST_RESERVE,
-    BI_HELPER_INVALID_ENUM_PANIC,
 } BuiltinHelperKind;
 
 typedef struct {
@@ -1332,15 +1331,6 @@ void mir_emit_pending_builtin_helpers(FILE* restrict qbe_out, const TargetInfo* 
             fprintf(qbe_out, "@done\n");
             fprintf(qbe_out, "  ret\n");
             fprintf(qbe_out, "}\n");
-        } else if (k.kind == BI_HELPER_INVALID_ENUM_PANIC) {
-            fprintf(qbe_out, "\ndata $__klep_invalid_enum_fmt = { b \"runtime error: invalid enum value for %%s\\n\", b 0 }\n");
-            fprintf(qbe_out, "function $__klep_invalid_enum_panic("SV_format" %%enum_name) {\n", SV_v_args(ptr_reg));
-            fprintf(qbe_out, "@entry\n");
-            fprintf(qbe_out, "  call $dprintf(w 2, "SV_format" $__klep_invalid_enum_fmt, ..., "SV_format" %%enum_name)\n",
-                    SV_v_args(ptr_reg), SV_v_args(ptr_reg));
-            fprintf(qbe_out, "  call $exit(w 1)\n");
-            fprintf(qbe_out, "  ret\n");
-            fprintf(qbe_out, "}\n");
         }
     }
     builtin_helpers_len = 0;
@@ -1395,13 +1385,6 @@ static void mir_instr_make_enum_from_value_to_qbe(
         fprintf(qbe_out, "@mefv_%" PRIu64 "_next_%zu\n", bid, v);
     }
 
-    record_builtin_helper((BuiltinHelperKey){
-        .kind = BI_HELPER_INVALID_ENUM_PANIC,
-        .is_agg = false,
-        .val_ty = 'w',
-        .st_ty = 'w',
-        .elem_size = 0,
-    });
     const size_t name_idx = intern_qbe_sv(string_const_data, edef->name.span.sv);
     fprintf(qbe_out, "  call $__klep_invalid_enum_panic("SV_format" $str%zu)\n",
             SV_v_args(ptr_reg), name_idx);

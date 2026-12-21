@@ -141,3 +141,9 @@ uint32_t __klep_reverse_bounds_check(uint32_t len, uint32_t index, const char* l
     }
     return len - index;
 }
+
+void __klep_invalid_enum_panic(const char* enum_name) {
+    __klep_flush(__klep_stdout());
+    fprintf(__klep_stderr(), "runtime error: invalid enum value for %s\n", enum_name);
+    exit(1);
+}
