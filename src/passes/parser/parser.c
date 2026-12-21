@@ -2576,6 +2576,9 @@ void P_get_match_stmt(Parser* p) {
     IR_SSA_binding_LIST merged_bindings = IR_SSA_binding_LIST_new();
 
 
+    size_t_LIST fallback_blocks = size_t_LIST_new();
+    bool hit_unconditional = false;
+
     for (size_t i = 0; i < arms.len; i++) {
         const size_t false_target = (i + 1 < arms.len) ? arms.array[i + 1].pre_branch_block : after_block;
 
@@ -2585,6 +2588,7 @@ void P_get_match_stmt(Parser* p) {
                                 .ty = IR_INST_TY__JUMP,
                                 .info.jump = {.block = arms.array[i].start_block}
                             }, (IR_instr_error_info){.kind = IR_IEI_none});
+            hit_unconditional = true;
             break; // Any code after a wildcard is unreachable anyway!
         } else if (arms.array[i].cond_temp.val == 0) {
             P_emit_to_block(p, arms.array[i].final_eval_block, (IR_instr){
@@ -2602,6 +2606,9 @@ void P_get_match_stmt(Parser* p) {
                                     .false_is_unreachable = (i + 1 == arms.len),
                                 }
                             }, (IR_instr_error_info){.kind = IR_IEI_branch, .info.branch = {.cmp_expr = match_kw}});
+            if (i + 1 == arms.len) {
+                size_t_LIST_push(&fallback_blocks, arms.array[i].final_eval_block);
+            }
         }
     }
 
@@ -2618,7 +2625,22 @@ void P_get_match_stmt(Parser* p) {
                 .false_is_unreachable = (pt.case_nth + 1 == arms.len),
             }
         }, (IR_instr_error_info){});
+
+        if (!hit_unconditional && pt.case_nth + 1 == arms.len) {
+            bool already_seen = false;
+            for (size_t f = 0; f < fallback_blocks.len; f++) {
+                if (fallback_blocks.array[f] == pt.block) {
+                    already_seen = true;
+                    break;
+                }
+            }
+            if (!already_seen) {
+                size_t_LIST_push(&fallback_blocks, pt.block);
+            }
+        }
     }
+
+    const bool has_fallback_edge = fallback_blocks.len > 0;
 
 
     size_t non_terminated_count = 0;
@@ -2661,7 +2683,7 @@ void P_get_match_stmt(Parser* p) {
                 }
             }
 
-            if (all_same || non_terminated_count == 1) {
+            if (all_same && (!has_fallback_edge || first_val.val == base_bind.bind.val)) {
                 IR_SSA_binding_LIST_push(&merged_bindings, (IR_SSA_binding){
                                              .variable = base_bind.variable,
                                              .bind = first_val
@@ -2688,20 +2710,10 @@ void P_get_match_stmt(Parser* p) {
                                                            });
                 }
 
-                // ADD THE FALLBACK BLOCK IF IT REACHES AFTER_BLOCK
-                // The last arm's pre_branch_block (e.g., Block 4) jumps to after_block on false!
-                const size_t last_arm_idx = arms.len - 1;
-                const size_t fallback_block = arms.array[last_arm_idx].pre_branch_block;
-
-                // IR_temporal_block_phi_record_LIST_push(phi_args, (IR_temporal_block_phi_record){
-                //                                            .block = fallback_block,
-                //                                            .temp = base_bind.bind
-                //                                            // Fallback block didn't execute an arm, so it uses the base binding value!
-                //                                        });
-
-                if (!arms.array[last_arm_idx].is_unconditional) {
+                // ADD THE FALLBACK BLOCKS IF THEY REACH AFTER_BLOCK
+                for (size_t f = 0; f < fallback_blocks.len; f++) {
                     IR_temporal_block_phi_record_LIST_push(phi_args, (IR_temporal_block_phi_record){
-                        .block = fallback_block,
+                        .block = fallback_blocks.array[f],
                         .temp = base_bind.bind
                     });
                 }
@@ -2724,6 +2736,8 @@ void P_get_match_stmt(Parser* p) {
             }
         }
     }
+
+    size_t_LIST_free(&fallback_blocks);
 
     IR_SSA_binding_LIST* cur_bindings = P_get_current_block_bindings(p);
     IR_SSA_binding_LIST_free(cur_bindings);

@@ -1,0 +1,3 @@
+Void helper() {
+    println("no main");
+}

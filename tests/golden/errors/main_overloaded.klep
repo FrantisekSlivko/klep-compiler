@@ -1,0 +1,7 @@
+Int32 main() {
+    return 0;
+}
+
+Int32 main(Slice<Slice<Char>> args) {
+    return 0;
+}

@@ -1,0 +1,62 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, ..., int64_t v)
+    into
+    Void printf_int(Ref<Char> s, Int64 v);
+
+Void print_int(Int64 v) {
+    Array<Char, 6> fmt = "%lli\n\0";
+    printf_int(fmt[0], v);
+}
+
+enum Choice {
+    First(Int64),
+    Second(Option<Int64>)
+}
+
+Int64 test_simple(Option<Int64> opt) {
+    mut Int64 acc = 10;
+    match opt {
+        Option::Some(v) => {
+            acc = v + 5;
+        }
+        Option::None => {
+            return -1;
+        }
+    }
+    if acc > 20 {
+        return acc + 1;
+    }
+    return acc;
+}
+
+Int64 test_nested_last_arm(Choice c) {
+    mut Int64 acc = 7;
+    match c {
+        Choice::First(v) => {
+            acc = v * 2;
+        }
+        Choice::Second(Option::Some(v)) => {
+            return v + 100;
+        }
+        _ => {
+            return -2;
+        }
+    }
+    if acc > 10 {
+        return acc + 3;
+    }
+    return acc;
+}
+
+Int main() {
+    print_int(test_simple(new Option::Some(30)));
+    print_int(test_simple(new Option::Some(4)));
+    print_int(test_simple(new Option::None));
+
+    print_int(test_nested_last_arm(new Choice::First(9)));
+    print_int(test_nested_last_arm(new Choice::Second(new Option::Some(5))));
+    print_int(test_nested_last_arm(new Choice::Second(new Option::None)));
+    return 0;
+}

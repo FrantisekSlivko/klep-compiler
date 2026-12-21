@@ -1,0 +1,33 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+Int64 set_char_with_narrow(Int32 fd, MutRef<Char> out, Uint64 count) {
+    if fd == 0 && count == 1 {
+        out = 'q';
+        return 1;
+    }
+    return 0;
+}
+
+Void bump_i32_and_i64(Uint8 tag, MutRef<Int32> a, MutRef<Int64> b, Uint64 delta) {
+    if tag == 7 && delta == 5 {
+        a = a + 5;
+        b = b + 5;
+    }
+}
+
+Int main() {
+    mut Char ch = '\0';
+    Int64 nread = set_char_with_narrow(0, ch, 1);
+
+    mut Int32 a = 10;
+    mut Int64 b = 20;
+    bump_i32_and_i64(7, a, b, 5);
+
+    if nread == 1 && ch == 'q' && a == 15 && b == 25 {
+        print("ok\n");
+    } else {
+        print("fail\n");
+    }
+    return 0;
+}

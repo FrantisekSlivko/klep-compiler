@@ -59,7 +59,7 @@ function $FN__M0_O0__unused_result(l %v1, w %v2) {
 }
 
 
-export function w $main() {
+function w $FN__M0_O0__main() {
 @block_0
   %v1 =w copy 0
   %v2 =w copy %v1
@@ -870,6 +870,13 @@ function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
 @block_0
   %v3 =l call $__klep_read_line (l  %v1, l  %v2)
   ret %v3
+}
+
+
+export function w $main() {
+@entry
+  %ret =w call $FN__M0_O0__main()
+  ret %ret
 }
 
 function $__klep_drop_0(l %ptr) {

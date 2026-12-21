@@ -212,6 +212,7 @@ void type_inference_pass_over_fn(
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
     TC_Entry_LIST* restrict temporals_map,
+    TC_Value_LIST* restrict temporals_map_values,
     TC_FnCallCache* restrict call_cache,
     const ModulePathId current_module_id,
     const CompilationModule_LIST* restrict modules
@@ -391,12 +392,22 @@ void type_inference_pass_over_fn(
                         block_id = (ptrdiff_t) fn.blocks.len; // no -1, because of (block_id--) in the for loop
                         perf_jump = true;
                     }
+                    if (temporals_map_values != NULL) {
+                        if (instr.info.const_int.dest.val + 1 > temporals_map_values->cap) {
+                            TC_Value_LIST_inflate(temporals_map_values, instr.info.const_int.dest.val + 1);
+                        }
+                        temporals_map_values->array[instr.info.const_int.dest.val] = (TC_Value){
+                            .kind = TC_VK_Int,
+                            .Int = instr.info.const_int.val
+                        };
+                        temporals_map->array[instr.info.const_int.dest.val].is_value_known = true;
+                    }
                     break;
                 }
                 case IR_INST_TY__CONST_FLOAT: {
                     // set as FLOAT32 if unknown temporal and make the pass repeat
-                    if (!temporals_map->array[instr.info.const_int.dest.val].known_temporal) {
-                        temporals_map->array[instr.info.const_int.dest.val] = (TC_Entry){
+                    if (!temporals_map->array[instr.info.const_float.dest.val].known_temporal) {
+                        temporals_map->array[instr.info.const_float.dest.val] = (TC_Entry){
                             .known_temporal = true,
                             .type = (TC_typeid){
                                 .ty = TC_TY_Primitive,
@@ -408,6 +419,16 @@ void type_inference_pass_over_fn(
                         };
                         block_id = (ptrdiff_t) fn.blocks.len; // no -1, because of (block_id--) in the for loop
                         perf_jump = true;
+                    }
+                    if (temporals_map_values != NULL) {
+                        if (instr.info.const_float.dest.val + 1 > temporals_map_values->cap) {
+                            TC_Value_LIST_inflate(temporals_map_values, instr.info.const_float.dest.val + 1);
+                        }
+                        temporals_map_values->array[instr.info.const_float.dest.val] = (TC_Value){
+                            .kind = TC_VK_Float,
+                            .Float = instr.info.const_float.val
+                        };
+                        temporals_map->array[instr.info.const_float.dest.val].is_value_known = true;
                     }
                     break;
                 }
@@ -1124,7 +1145,7 @@ void type_inference_pass_over_fn(
                         target_info,
                         source_info,
                         identifier_map,
-                        NULL,
+                        temporals_map_values,
                         current_module_id,
                         modules
                     );
@@ -1758,7 +1779,7 @@ void type_inference_pass_over_fn(
                     target_info,
                     source_info,
                     identifier_map,
-                    NULL,
+                    temporals_map_values,
                     current_module_id,
                     modules
                 );
@@ -1779,7 +1800,7 @@ void type_inference_pass_over_fn(
                     }
                 }
 
-                if (over_rs.status == OVERLOAD_RESULT_SUCCESS && over_rs.best_penalty <= 1) {
+                if (over_rs.status == OVERLOAD_RESULT_SUCCESS) {
                     TC_FnCallCache_set(call_cache, block_id, instr_nth, over_rs.resolved_fn_idx);
                 } else {
                     TC_FnCallCache_clear(call_cache, block_id, instr_nth);

@@ -1,0 +1,259 @@
+module 0 at '<GOLDEN_DIR>/mir/auto_ref_mutref_const_narrow.klep':
+  function 'set_char_with_narrow' (FN__M0_O0__set_char_with_narrow) {
+    args: [
+      Int32 %1,
+      MutRef<Char> %2,
+      Uint64 %3
+    ]
+    temporals: [
+      %1: Int32 (addr=1, size=4, align=4)
+      %2: MutRef<Char> (addr=1, size=8, align=8)
+      %3: Uint64 (addr=1, size=8, align=8)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Bool (addr=0, size=1, align=1)
+      %6: Bool (addr=0, size=1, align=1)
+      %7: Int32 (addr=0, size=4, align=4)
+      %8: Bool (addr=0, size=1, align=1)
+      %9: Bool (addr=0, size=1, align=1)
+      %10: Bool (addr=0, size=1, align=1)
+      %11: Char (addr=0, size=1, align=1)
+      %12: MutRef<Char> (addr=0, size=8, align=8)
+      %13: Int64 (addr=0, size=8, align=8)
+      %14: Int64 (addr=0, size=8, align=8)
+      %15: Int64 (addr=0, size=8, align=8)
+      %16: Int64 (addr=0, size=8, align=8)
+      %17: Uint64 (addr=0, size=8, align=8)
+    ]
+      block 0 (preds=[], succs=[1, 2]) {
+        %4 = CONST_INT 0
+        %5 = CMP_EQ %1, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      }
+      block 1 (preds=[0], succs=[2]) {
+        %7 = CONST_INT 1
+        %17 = CAST(%7) IMPLICIT
+        %8 = CMP_EQ %3, %17
+        JUMP BLOCK<2>
+      }
+      block 2 (preds=[0, 1], succs=[3, 4]) {
+        %10 = PHI { %5 BLOCK<0>, %8 BLOCK<1>}
+        BR %10, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      }
+      block 3 (preds=[2], succs=[]) {
+        %11 = CONST_INT 113
+        DROP %2 (deref_contents)
+        STORE_ASSIGN INTO %2 VALUE %11 (COPY)
+        %13 = CONST_INT 1
+        %14 = COPY %13
+        DROP %3
+        DROP %2
+        DROP %1
+        RETURN %14
+      }
+      block 4 (preds=[2], succs=[]) {
+        %15 = CONST_INT 0
+        %16 = COPY %15
+        DROP %3
+        DROP %2
+        DROP %1
+        RETURN %16
+      }
+  }
+  function 'bump_i32_and_i64' (FN__M0_O0__bump_i32_and_i64) {
+    args: [
+      Uint8 %1,
+      MutRef<Int32> %2,
+      MutRef<Int64> %3,
+      Uint64 %4
+    ]
+    temporals: [
+      %1: Uint8 (addr=1, size=1, align=1)
+      %2: MutRef<Int32> (addr=1, size=8, align=8)
+      %3: MutRef<Int64> (addr=1, size=8, align=8)
+      %4: Uint64 (addr=1, size=8, align=8)
+      %5: Int32 (addr=0, size=4, align=4)
+      %6: Bool (addr=0, size=1, align=1)
+      %7: Bool (addr=0, size=1, align=1)
+      %8: Int32 (addr=0, size=4, align=4)
+      %9: Bool (addr=0, size=1, align=1)
+      %10: Bool (addr=0, size=1, align=1)
+      %11: Bool (addr=0, size=1, align=1)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Int32 (addr=0, size=4, align=4)
+      %14: MutRef<Int32> (addr=0, size=8, align=8)
+      %15: Int64 (addr=0, size=8, align=8)
+      %16: Int64 (addr=0, size=8, align=8)
+      %17: MutRef<Int64> (addr=0, size=8, align=8)
+      %18: MutRef<Int32> (addr=0, size=8, align=8)
+      %19: MutRef<Int64> (addr=0, size=8, align=8)
+      %20: Uint8 (addr=0, size=1, align=1)
+      %21: Uint64 (addr=0, size=8, align=8)
+      %22: Int32 (addr=0, size=4, align=4)
+      %23: Int64 (addr=0, size=8, align=8)
+    ]
+      block 0 (preds=[], succs=[1, 2]) {
+        %5 = CONST_INT 7
+        %20 = CAST(%5) IMPLICIT
+        %6 = CMP_EQ %1, %20
+        BR %6, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      }
+      block 1 (preds=[0], succs=[2]) {
+        %8 = CONST_INT 5
+        %21 = CAST(%8) IMPLICIT
+        %9 = CMP_EQ %4, %21
+        JUMP BLOCK<2>
+      }
+      block 2 (preds=[0, 1], succs=[3, 4]) {
+        %11 = PHI { %6 BLOCK<0>, %9 BLOCK<1>}
+        BR %11, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      }
+      block 3 (preds=[2], succs=[4]) {
+        %12 = CONST_INT 5
+        %22 = READ_PTR_COPY %2 (offset=0, size=4)
+        %13 = ADD %22, %12
+        DROP %2 (deref_contents)
+        STORE_ASSIGN INTO %2 VALUE %13 (COPY)
+        %15 = CONST_INT 5
+        %23 = READ_PTR_COPY %3 (offset=0, size=8)
+        %16 = ADD %23, %15
+        DROP %3 (deref_contents)
+        STORE_ASSIGN INTO %3 VALUE %16 (COPY)
+        JUMP BLOCK<4>
+      }
+      block 4 (preds=[2, 3], succs=[]) {
+        %18 = PHI { %2 BLOCK<2>, %2 BLOCK<3>}
+        %19 = PHI { %3 BLOCK<2>, %3 BLOCK<3>}
+        DROP %4
+        DROP %19
+        DROP %18
+        DROP %1
+        RETURN VOID
+      }
+  }
+  function 'main' (FN__M0_O0__main) {
+    args: []
+    temporals: [
+      %1: Char (addr=0, size=1, align=1)
+      %2: Char (addr=1, size=1, align=1)
+      %3: Int32 (addr=0, size=4, align=4)
+      %4: Int32 (addr=0, size=4, align=4)
+      %5: Int64 (addr=0, size=8, align=8)
+      %6: Int64 (addr=1, size=8, align=8)
+      %7: Int32 (addr=0, size=4, align=4)
+      %8: Int32 (addr=1, size=4, align=4)
+      %9: Int64 (addr=0, size=8, align=8)
+      %10: Int64 (addr=1, size=8, align=8)
+      %11: Int32 (addr=0, size=4, align=4)
+      %12: Int32 (addr=0, size=4, align=4)
+      %13: Int32 (addr=0, size=4, align=4)
+      %14: Bool (addr=0, size=1, align=1)
+      %15: Bool (addr=0, size=1, align=1)
+      %16: Char (addr=0, size=1, align=1)
+      %17: Bool (addr=0, size=1, align=1)
+      %18: Bool (addr=0, size=1, align=1)
+      %19: Bool (addr=0, size=1, align=1)
+      %20: Bool (addr=0, size=1, align=1)
+      %21: Int32 (addr=0, size=4, align=4)
+      %22: Bool (addr=0, size=1, align=1)
+      %23: Bool (addr=0, size=1, align=1)
+      %24: Bool (addr=0, size=1, align=1)
+      %25: Bool (addr=0, size=1, align=1)
+      %26: Int32 (addr=0, size=4, align=4)
+      %27: Bool (addr=0, size=1, align=1)
+      %28: Bool (addr=0, size=1, align=1)
+      %29: Bool (addr=0, size=1, align=1)
+      %30: Int32 (addr=0, size=4, align=4)
+      %31: Int32 (addr=0, size=4, align=4)
+      %32: Int32 (addr=0, size=4, align=4)
+      %33: Int32 (addr=0, size=4, align=4)
+      %34: MutRef<Char> (addr=0, size=8, align=8)
+      %35: Uint64 (addr=0, size=8, align=8)
+      %36: Uint8 (addr=0, size=1, align=1)
+      %37: MutRef<Int32> (addr=0, size=8, align=8)
+      %38: MutRef<Int64> (addr=0, size=8, align=8)
+      %39: Uint64 (addr=0, size=8, align=8)
+      %40: Int64 (addr=0, size=8, align=8)
+      %41: Char (addr=0, size=1, align=1)
+      %42: Int32 (addr=0, size=4, align=4)
+      %43: Int64 (addr=0, size=8, align=8)
+      %44: Int64 (addr=0, size=8, align=8)
+    ]
+      block 0 (preds=[], succs=[1, 2]) {
+        %1 = CONST_INT 0
+        %2 = ALLOC_STACK
+        STORE_INIT INTO %2 VALUE %1 (COPY)
+        %3 = CONST_INT 0
+        %4 = CONST_INT 1
+        %34 = REF_OF<MutRef> %2
+        %35 = CAST(%4) IMPLICIT
+        %5 = CALL <set_char_with_narrow> (%3, %34, %35)
+        %6 = COPY %5
+        DROP %5
+        %7 = CONST_INT 10
+        %8 = ALLOC_STACK
+        STORE_INIT INTO %8 VALUE %7 (COPY)
+        %9 = CONST_INT 20
+        %10 = ALLOC_STACK
+        STORE_INIT INTO %10 VALUE %9 (COPY)
+        %11 = CONST_INT 7
+        %12 = CONST_INT 5
+        %36 = CAST(%11) IMPLICIT
+        %37 = REF_OF<MutRef> %8
+        %38 = REF_OF<MutRef> %10
+        %39 = CAST(%12) IMPLICIT
+        CALL <bump_i32_and_i64> (%36, %37, %38, %39)
+        %13 = CONST_INT 1
+        %40 = CAST(%13) IMPLICIT
+        %14 = CMP_EQ %6, %40
+        BR %14, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      }
+      block 1 (preds=[0], succs=[2]) {
+        %16 = CONST_INT 113
+        %41 = LOAD %2
+        %17 = CMP_EQ %41, %16
+        JUMP BLOCK<2>
+      }
+      block 2 (preds=[0, 1], succs=[3, 4]) {
+        %19 = PHI { %14 BLOCK<0>, %17 BLOCK<1>}
+        BR %19, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      }
+      block 3 (preds=[2], succs=[4]) {
+        %21 = CONST_INT 15
+        %42 = LOAD %8
+        %22 = CMP_EQ %42, %21
+        JUMP BLOCK<4>
+      }
+      block 4 (preds=[2, 3], succs=[5, 6]) {
+        %24 = PHI { %19 BLOCK<2>, %22 BLOCK<3>}
+        BR %24, (TRUE)->BLOCK<5>, (FALSE)->BLOCK<6>
+      }
+      block 5 (preds=[4], succs=[6]) {
+        %26 = CONST_INT 25
+        %43 = LOAD %10
+        %44 = CAST(%26) IMPLICIT
+        %27 = CMP_EQ %43, %44
+        JUMP BLOCK<6>
+      }
+      block 6 (preds=[4, 5], succs=[7, 8]) {
+        %29 = PHI { %24 BLOCK<4>, %27 BLOCK<5>}
+        BR %29, (TRUE)->BLOCK<7>, (FALSE)->BLOCK<8>
+      }
+      block 7 (preds=[6], succs=[]) {
+        %30 = CONST_INT 0
+        %31 = COPY %30
+        DROP %10
+        DROP %8
+        DROP %6
+        DROP %2
+        RETURN %31
+      }
+      block 8 (preds=[6], succs=[]) {
+        %32 = CONST_INT 1
+        %33 = COPY %32
+        DROP %10
+        DROP %8
+        DROP %6
+        DROP %2
+        RETURN %33
+      }
+  }

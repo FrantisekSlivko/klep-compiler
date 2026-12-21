@@ -1,0 +1,4 @@
+
+errors/main_invalid_param_list.klep:1:30: type error: invalid 'main' parameter type 'List<Slice<Char>>'; expected 'Slice<Slice<Char>>'
+  Int32 main(List<Slice<Char>> args) {
+                               ^^^^

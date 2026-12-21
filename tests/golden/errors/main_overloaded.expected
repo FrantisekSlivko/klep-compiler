@@ -1,0 +1,4 @@
+
+errors/main_overloaded.klep:5:7: type error: 'main' function cannot be overloaded
+  Int32 main(Slice<Slice<Char>> args) {
+        ^^^^

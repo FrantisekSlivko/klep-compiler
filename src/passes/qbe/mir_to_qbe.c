@@ -38,21 +38,11 @@ static bool qbe_subword_ext_op(const TC_typeid* restrict t, const TC_TypeTable* 
 void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict global_string_const_table) {
 
 
-    if (fn->is_main_entry) {
-        fprintf(qbe_out, "\n\nexport function ");
-
-        if (fn->has_ret && !is_qbe_void_type(&fn->ret_type, nct)) {
-            write_type(&fn->ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
-        }
-        fprintf(qbe_out, "$main(");
-    } else {
-        fprintf(qbe_out, "\n\nfunction ");
-        if (fn->has_ret && !is_qbe_void_type(&fn->ret_type, nct)) {
-            write_type(&fn->ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
-
-        }
-        fprintf(qbe_out, "$"SV_format"(", SV_v_args(fn->fn_raw_name));
+    fprintf(qbe_out, "\n\nfunction ");
+    if (fn->has_ret && !is_qbe_void_type(&fn->ret_type, nct)) {
+        write_type(&fn->ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
     }
+    fprintf(qbe_out, "$"SV_format"(", SV_v_args(fn->fn_raw_name));
 
 
     bool first_arg = true;
@@ -100,6 +90,124 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
         }
     }
 
+    fprintf(qbe_out, "}\n");
+}
+
+void mir_emit_main_wrapper(
+    const MIR_func* restrict main_fn,
+    const TC_TypeTable* restrict nct,
+    TC_typeid_LIST* restrict qbe_mat_needing_types,
+    FILE* restrict qbe_out,
+    const TargetInfo* restrict target_info
+) {
+    const bool is_void_ret = !main_fn->has_ret || is_qbe_void_type(&main_fn->ret_type, nct);
+
+    if (main_fn->args.len == 0) {
+        fprintf(qbe_out, "\n\nexport function w $main() {\n");
+        fprintf(qbe_out, "@entry\n");
+        if (is_void_ret) {
+            fprintf(qbe_out, "  call $"SV_format"()\n", SV_v_args(main_fn->fn_raw_name));
+            fprintf(qbe_out, "  ret 0\n");
+        } else {
+            fprintf(qbe_out, "  %%ret =w call $"SV_format"()\n", SV_v_args(main_fn->fn_raw_name));
+            fprintf(qbe_out, "  ret %%ret\n");
+        }
+        fprintf(qbe_out, "}\n");
+        return;
+    }
+
+    const TC_typeid outer_slice_ty = main_fn->args.array[0].type;
+    const TC_typeid inner_slice_ty = *outer_slice_ty.info.contained;
+    const SizeAlign outer_sa = calc_size_of(&outer_slice_ty, nct, target_info);
+    const SizeAlign inner_sa = calc_size_of(&inner_slice_ty, nct, target_info);
+    const uint64_t outer_align = outer_sa.align == 0 ? 1 : outer_sa.align;
+    const char ptr_c = target_info->ptr_size == 8 ? 'l' : 'w';
+
+    uint64_t outer_type_id = 0;
+    if (!is_reg_t(&outer_slice_ty, &outer_type_id, qbe_mat_needing_types)) {
+        INTERNAL_ERROR("unregistered Slice<Slice<Char>> type in mir_emit_main_wrapper");
+    }
+
+    fprintf(qbe_out, "\n\nexport function w $main(w %%argc, %c %%argv) {\n", ptr_c);
+    fprintf(qbe_out, "@entry\n");
+    fprintf(qbe_out, "  %%args =%c alloc%" PRIu64 " %zu\n", ptr_c, outer_align, outer_sa.size);
+    fprintf(qbe_out, "  %%has_args =w csgtw %%argc, 0\n");
+    fprintf(qbe_out, "  jnz %%has_args, @alloc_args, @empty_args\n");
+
+    fprintf(qbe_out, "@empty_args\n");
+    fprintf(qbe_out, "  store%c 0, %%args\n", ptr_c);
+    fprintf(qbe_out, "  %%args_len_ptr_empty =%c add %%args, %u\n", ptr_c, target_info->ptr_size);
+    fprintf(qbe_out, "  storew 0, %%args_len_ptr_empty\n");
+    fprintf(qbe_out, "  %%buf_empty =%c copy 0\n", ptr_c);
+    fprintf(qbe_out, "  jmp @call_main\n");
+
+    fprintf(qbe_out, "@alloc_args\n");
+    if (ptr_c == 'l') {
+        fprintf(qbe_out, "  %%argc_ext =l extuw %%argc\n");
+        fprintf(qbe_out, "  %%bytes =l mul %%argc_ext, %zu\n", inner_sa.size);
+    } else {
+        fprintf(qbe_out, "  %%bytes =w mul %%argc, %zu\n", inner_sa.size);
+    }
+    fprintf(qbe_out, "  %%buf =%c call $malloc(%c %%bytes)\n", ptr_c, ptr_c);
+    fprintf(qbe_out, "  %%i_init =w copy 0\n");
+
+    fprintf(qbe_out, "@loop_cond\n");
+    fprintf(qbe_out, "  %%i =w phi @alloc_args %%i_init, @loop_body %%i_next\n");
+    fprintf(qbe_out, "  %%cond =w csltw %%i, %%argc\n");
+    fprintf(qbe_out, "  jnz %%cond, @loop_body, @loop_done\n");
+
+    fprintf(qbe_out, "@loop_body\n");
+    if (ptr_c == 'l') {
+        fprintf(qbe_out, "  %%i_ext =l extuw %%i\n");
+        fprintf(qbe_out, "  %%argv_off =l mul %%i_ext, %u\n", target_info->ptr_size);
+        fprintf(qbe_out, "  %%argv_ptr =l add %%argv, %%argv_off\n");
+        fprintf(qbe_out, "  %%cstr =l loadl %%argv_ptr\n");
+        fprintf(qbe_out, "  %%slen_l =l call $strlen(l %%cstr)\n");
+        fprintf(qbe_out, "  %%slen =w copy %%slen_l\n");
+        fprintf(qbe_out, "  %%elem_off =l mul %%i_ext, %zu\n", inner_sa.size);
+        fprintf(qbe_out, "  %%elem_ptr =l add %%buf, %%elem_off\n");
+        fprintf(qbe_out, "  storel %%cstr, %%elem_ptr\n");
+        fprintf(qbe_out, "  %%elem_len_ptr =l add %%elem_ptr, %u\n", target_info->ptr_size);
+        fprintf(qbe_out, "  storew %%slen, %%elem_len_ptr\n");
+    } else {
+        fprintf(qbe_out, "  %%argv_off =w mul %%i, %u\n", target_info->ptr_size);
+        fprintf(qbe_out, "  %%argv_ptr =w add %%argv, %%argv_off\n");
+        fprintf(qbe_out, "  %%cstr =w loadw %%argv_ptr\n");
+        fprintf(qbe_out, "  %%slen =w call $strlen(w %%cstr)\n");
+        fprintf(qbe_out, "  %%elem_off =w mul %%i, %zu\n", inner_sa.size);
+        fprintf(qbe_out, "  %%elem_ptr =w add %%buf, %%elem_off\n");
+        fprintf(qbe_out, "  storew %%cstr, %%elem_ptr\n");
+        fprintf(qbe_out, "  %%elem_len_ptr =w add %%elem_ptr, %u\n", target_info->ptr_size);
+        fprintf(qbe_out, "  storew %%slen, %%elem_len_ptr\n");
+    }
+    fprintf(qbe_out, "  %%i_next =w add %%i, 1\n");
+    fprintf(qbe_out, "  jmp @loop_cond\n");
+
+    fprintf(qbe_out, "@loop_done\n");
+    fprintf(qbe_out, "  store%c %%buf, %%args\n", ptr_c);
+    fprintf(qbe_out, "  %%args_len_ptr =%c add %%args, %u\n", ptr_c, target_info->ptr_size);
+    fprintf(qbe_out, "  storew %%argc, %%args_len_ptr\n");
+    fprintf(qbe_out, "  jmp @call_main\n");
+
+    fprintf(qbe_out, "@call_main\n");
+    fprintf(qbe_out, "  %%buf_phi =%c phi @empty_args %%buf_empty, @loop_done %%buf\n", ptr_c);
+    if (is_void_ret) {
+        fprintf(qbe_out, "  call $"SV_format"(:t%" PRIu64 " %%args)\n", SV_v_args(main_fn->fn_raw_name), outer_type_id);
+    } else {
+        fprintf(qbe_out, "  %%ret =w call $"SV_format"(:t%" PRIu64 " %%args)\n", SV_v_args(main_fn->fn_raw_name), outer_type_id);
+    }
+    fprintf(qbe_out, "  %%need_free =w cne%c %%buf_phi, 0\n", ptr_c);
+    fprintf(qbe_out, "  jnz %%need_free, @free_buf, @done\n");
+
+    fprintf(qbe_out, "@free_buf\n");
+    fprintf(qbe_out, "  call $free(%c %%buf_phi)\n", ptr_c);
+
+    fprintf(qbe_out, "@done\n");
+    if (is_void_ret) {
+        fprintf(qbe_out, "  ret 0\n");
+    } else {
+        fprintf(qbe_out, "  ret %%ret\n");
+    }
     fprintf(qbe_out, "}\n");
 }
 

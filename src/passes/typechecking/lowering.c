@@ -451,6 +451,7 @@ MIR_func lowering_and_emission_pass_over_fn(
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
     TC_Entry_LIST* restrict temporals_map,
+    TC_Value_LIST* restrict temporals_map_values,
     const IR_temporal_LIST promote_to_stack_temps,
     const TC_FnCallCache* restrict call_cache,
     TC_typeid_LIST* restrict type_needing_destructor,
@@ -473,7 +474,6 @@ MIR_func lowering_and_emission_pass_over_fn(
         });
     }
 
-    TC_Value_LIST temporals_map_values = TC_Value_LIST_new_with_capacity(fn.highest_temporal_number + 1);
     size_t highest_temporal = fn.highest_temporal_number + 1;
     size_t has_stack_slot_cap = highest_temporal > 0 ? highest_temporal : 16;
     bool* has_stack_slot = calloc(has_stack_slot_cap, sizeof(bool));
@@ -584,7 +584,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             temporals_map,
                             source_info,
                             &expr_sv,
-                            &temporals_map_values,
+                            temporals_map_values,
                             &promoted_temps,
                             target_info,
                             &mir_instrs
@@ -623,7 +623,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         temporals_map,
                         source_info,
                         &expr_sv,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         target_info,
                         &mir_instrs
@@ -920,7 +920,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         temporals_map,
                         source_info,
                         &fn.error_info_list.array[instr.error_info_index].info.move.value.sv,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         target_info,
                         &mir_instrs
@@ -1194,7 +1194,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         temporals_map,
                         source_info,
                         &fn.error_info_list.array[instr.error_info_index].info.store_ptr.expr.sv,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         target_info,
                         &mir_instrs
@@ -1363,10 +1363,10 @@ MIR_func lowering_and_emission_pass_over_fn(
                         }
                     });
 
-                    if (instr.info.const_int.dest.val + 1 > temporals_map_values.cap) {
-                        TC_Value_LIST_inflate(&temporals_map_values, instr.info.const_int.dest.val + 1);
+                    if (instr.info.const_int.dest.val + 1 > temporals_map_values->cap) {
+                        TC_Value_LIST_inflate(temporals_map_values, instr.info.const_int.dest.val + 1);
                     }
-                    temporals_map_values.array[instr.info.const_int.dest.val] = (TC_Value){
+                    temporals_map_values->array[instr.info.const_int.dest.val] = (TC_Value){
                         .kind = TC_VK_Int,
                         .Int = instr.info.const_int.val
                     };
@@ -1400,10 +1400,10 @@ MIR_func lowering_and_emission_pass_over_fn(
 
 
 
-                    if (instr.info.const_float.dest.val + 1 > temporals_map_values.cap) {
-                        TC_Value_LIST_inflate(&temporals_map_values, instr.info.const_float.dest.val + 1);
+                    if (instr.info.const_float.dest.val + 1 > temporals_map_values->cap) {
+                        TC_Value_LIST_inflate(temporals_map_values, instr.info.const_float.dest.val + 1);
                     }
-                    temporals_map_values.array[instr.info.const_float.dest.val] = (TC_Value){
+                    temporals_map_values->array[instr.info.const_float.dest.val] = (TC_Value){
                         .kind = TC_VK_Float,
                         .Float = instr.info.const_float.val
                     };
@@ -1732,7 +1732,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         &is_error_out,
                         &is_out_error_incompatible_number_relation,
                         temporals_map,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         nct,
                         target_info,
@@ -2132,7 +2132,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         &is_error_out,
                         &is_out_error_incompatible_number_relation,
                         temporals_map,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         nct,
                         target_info,
@@ -2565,7 +2565,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         temporals_map,
                         source_info,
                         &fn.error_info_list.array[instr.error_info_index].info.index_array.index_expr.sv,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         target_info,
                         &mir_instrs
@@ -2575,8 +2575,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                     if (list.type.ty == TC_TY_Array) {
                         bool skip_bounds_check = false;
                         if (temporals_map->array[index_temp.val].is_value_known &&
-                            temporals_map_values.array[index_temp.val].kind == TC_VK_Int) {
-                            const int64_t idx_val = temporals_map_values.array[index_temp.val].Int;
+                            temporals_map_values->array[index_temp.val].kind == TC_VK_Int) {
+                            const int64_t idx_val = temporals_map_values->array[index_temp.val].Int;
                             if (instr.info.index_ptr.is_reverse) {
                                 if (idx_val >= 1 && (uint64_t)idx_val <= (uint64_t)list.type.info.t_array.array_size) {
                                     skip_bounds_check = true;
@@ -2785,7 +2785,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     temporals_map,
                                     source_info,
                                     &fn.error_info_list.array[instr.error_info_index].info.make_struct.values[k].sv,
-                                    &temporals_map_values,
+                                    temporals_map_values,
                                     &promoted_temps,
                                     target_info,
                                     &mir_instrs
@@ -2892,7 +2892,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             temporals_map,
                             source_info,
                             &arg_span.sv,
-                            &temporals_map_values,
+                            temporals_map_values,
                             &promoted_temps,
                             target_info,
                             &mir_instrs
@@ -2950,7 +2950,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         temporals_map,
                         source_info,
                         &expr_span.sv,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         target_info,
                         &mir_instrs
@@ -3020,7 +3020,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             temporals_map,
                             source_info,
                             &fn.error_info_list.array[instr.error_info_index].info.make_array.items[n].sv,
-                            &temporals_map_values,
+                            temporals_map_values,
                             &promoted_temps,
                             target_info,
                             &mir_instrs
@@ -3356,7 +3356,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         nct,
                         temporals_map,
                         source_info,
-                        &fn.error_info_list.array[instr.error_info_index].info.return_value.expr.sv, &temporals_map_values,
+                        &fn.error_info_list.array[instr.error_info_index].info.return_value.expr.sv, temporals_map_values,
                         &promoted_temps,
                         target_info,
                         &mir_instrs
@@ -3499,10 +3499,10 @@ MIR_func lowering_and_emission_pass_over_fn(
                                     }
                                 }
                             });
-                            if (instr.info.get_struct_field_ptr.dest.val + 1 > temporals_map_values.cap) {
-                                TC_Value_LIST_inflate(&temporals_map_values, instr.info.get_struct_field_ptr.dest.val + 1);
+                            if (instr.info.get_struct_field_ptr.dest.val + 1 > temporals_map_values->cap) {
+                                TC_Value_LIST_inflate(temporals_map_values, instr.info.get_struct_field_ptr.dest.val + 1);
                             }
-                            temporals_map_values.array[instr.info.get_struct_field_ptr.dest.val] = (TC_Value){
+                            temporals_map_values->array[instr.info.get_struct_field_ptr.dest.val] = (TC_Value){
                                 .kind = TC_VK_Int,
                                 .Int = struct_t.info.t_array.array_size
                             };
@@ -3630,7 +3630,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             target_info,
                             source_info,
                             identifier_map,
-                            &temporals_map_values,
+                            temporals_map_values,
                             current_module_id,
                             modules
                         );
@@ -3749,7 +3749,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             temporals_map,
                             source_info,
                             &arg_span.sv,
-                            &temporals_map_values,
+                            temporals_map_values,
                             &promoted_temps,
                             target_info,
                             &mir_instrs
@@ -4317,7 +4317,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         temporals_map,
                         source_info,
                         &arg_span.sv,
-                        &temporals_map_values,
+                        temporals_map_values,
                         &promoted_temps,
                         target_info,
                         &mir_instrs

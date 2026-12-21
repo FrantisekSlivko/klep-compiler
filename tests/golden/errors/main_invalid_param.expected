@@ -1,0 +1,4 @@
+
+errors/main_invalid_param.klep:1:18: type error: invalid 'main' parameter type 'Int32'; expected 'Slice<Slice<Char>>'
+  Int32 main(Int32 x) {
+                   ^

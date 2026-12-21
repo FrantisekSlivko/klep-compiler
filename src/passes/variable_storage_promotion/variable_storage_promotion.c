@@ -12,6 +12,7 @@ void variable_storage_promotion_pass(
     khash_t(sv_u64_map)* restrict identifier_map,
     const IR_func_LIST* restrict functions,
     const TC_Entry_LIST temporals,
+    const TC_Value_LIST* restrict temporals_map_values,
     IR_temporal_LIST* restrict promote_to_stack_temps,
     const TC_FnCallCache* restrict call_cache,
     TC_TypeTable* restrict nct,
@@ -176,7 +177,7 @@ void variable_storage_promotion_pass(
                             target_info,
                             source_info,
                             identifier_map,
-                            NULL,
+                            temporals_map_values,
                             current_module_id,
                             modules
                         );

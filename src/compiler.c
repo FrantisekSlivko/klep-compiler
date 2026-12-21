@@ -17,6 +17,8 @@
 #include "passes/parser/parser.h"
 #include "passes/qbe/mir_to_qbe.h"
 #include "passes/raii_borrow_check/raii_borrow_check.h"
+#include "typeresolve/type_resolve.h"
+#include "utils/color.h"
 #include "utils/path_canonicalization.h"
 
 
@@ -179,6 +181,120 @@ Parser initial_parsing(const SourceInfo source_info, GlobalCompilerState* restri
 }
 
 
+
+static void validate_main_function(
+    const CompilationModule_LIST* restrict modules,
+    const ModulePathId main_id,
+    TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info,
+    const khash_t(sv_u64_map)* restrict identifier_map
+) {
+    const CompilationModule* main_mod = &modules->array[main_id];
+    const SourceInfo* main_source_info = &main_mod->source_info;
+    const IR_func_LIST* funcs = &main_mod->parser.functions;
+
+    const IR_func* main_fn = NULL;
+    for (size_t i = 0; i < funcs->len; i++) {
+        const IR_func* fn = &funcs->array[i];
+        if (fn->is_builtin || fn->blocks.len == 0) {
+            continue;
+        }
+        if (SV_pv_cmp_eq(&fn->fn_name.span.sv, "main", 4)) {
+            if (main_fn != NULL) {
+                const SV msg = SV_from_str("'"C_BOLD"main"C_RESET"' function cannot be overloaded");
+                type_error(&main_source_info->source, &main_source_info->source_filename, &fn->fn_name.span.sv, &msg);
+                exit(1);
+            }
+            main_fn = fn;
+        }
+    }
+
+    if (main_fn == NULL) {
+        const SV tok = (SV){ .start = main_source_info->source.start, .len = 0 };
+        const SV msg = SV_from_str("missing '"C_BOLD"main"C_RESET"' function in entry module");
+        type_error(&main_source_info->source, &main_source_info->source_filename, &tok, &msg);
+        exit(1);
+    }
+
+    const TC_typeid ret_type = resolve_tc_type(
+        &main_fn->fn_ret_t,
+        nct,
+        target_info,
+        main_source_info,
+        identifier_map,
+        main_id,
+        modules
+    );
+
+    const bool valid_ret =
+        ret_type.ty == TC_TY_Void ||
+        (ret_type.ty == TC_TY_Primitive &&
+         (ret_type.info.primitive == TC_Primitive__Int32 ||
+          ret_type.info.primitive == TC_Primitive__Uint32));
+
+    if (!valid_ret) {
+        const SV ret_t_sv = format_TC_typeid(&ret_type, identifier_map, nct);
+        char msg_buf[1024] = {0};
+        const int len = snprintf(
+            msg_buf,
+            sizeof(msg_buf),
+            "invalid '"C_BOLD"main"C_RESET"' return type '"C_BOLD""SV_format""C_RESET"'; expected 'Void', 'Int32', or 'Uint32'",
+            SV_v_args(ret_t_sv)
+        );
+        const SV msg = SV_from_str_len(msg_buf, len > 0 ? (size_t)len : 0);
+        type_error(&main_source_info->source, &main_source_info->source_filename, &main_fn->fn_name.span.sv, &msg);
+        exit(1);
+    }
+
+    if (main_fn->args.len == 0) {
+        return;
+    }
+
+    if (main_fn->args.len > 1) {
+        const SV msg = SV_from_str("invalid '"C_BOLD"main"C_RESET"' signature; expected '()' or '(Slice<Slice<Char>>)'");
+        type_error(&main_source_info->source, &main_source_info->source_filename, &main_fn->fn_name.span.sv, &msg);
+        exit(1);
+    }
+
+    const IR_fn_arg arg0 = main_fn->args.array[0];
+    if (arg0.is_bound) {
+        const SV msg = SV_from_str("invalid '"C_BOLD"main"C_RESET"' parameter; expected 'Slice<Slice<Char>>'");
+        type_error(&main_source_info->source, &main_source_info->source_filename, &arg0.name.span.sv, &msg);
+        exit(1);
+    }
+
+    const TC_typeid arg0_type = resolve_tc_type(
+        &arg0.type,
+        nct,
+        target_info,
+        main_source_info,
+        identifier_map,
+        main_id,
+        modules
+    );
+
+    const bool valid_arg0 =
+        arg0_type.ty == TC_TY_Slice &&
+        arg0_type.info.contained != NULL &&
+        arg0_type.info.contained->ty == TC_TY_Slice &&
+        arg0_type.info.contained->info.contained != NULL &&
+        arg0_type.info.contained->info.contained->ty == TC_TY_Primitive &&
+        arg0_type.info.contained->info.contained->info.primitive == TC_Primitive__Char;
+
+    if (!valid_arg0) {
+        const SV arg_t_sv = format_TC_typeid(&arg0_type, identifier_map, nct);
+        char msg_buf[1024] = {0};
+        const int len = snprintf(
+            msg_buf,
+            sizeof(msg_buf),
+            "invalid '"C_BOLD"main"C_RESET"' parameter type '"C_BOLD""SV_format""C_RESET"'; expected 'Slice<Slice<Char>>'",
+            SV_v_args(arg_t_sv)
+        );
+        const SV msg = SV_from_str_len(msg_buf, len > 0 ? (size_t)len : 0);
+        type_error(&main_source_info->source, &main_source_info->source_filename, &arg0.name.span.sv, &msg);
+        exit(1);
+    }
+}
 
 void main_compile(const TargetInfo target_info, const SourceInfo source_info, const CompilerArgs* restrict compiler_args) {
 
@@ -433,6 +549,8 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     register_builtins(&nct, global_compiler_state.identifier_map, &global_compiler_state.identifier_map_cnt);
     nct.concrete_functions_len = nct.functions.len;
 
+    validate_main_function(&modules, main_id, &nct, &target_info, identifier_map);
+
     TC_typeid_LIST type_needing_destructor = TC_typeid_LIST_new();
     MIR_func_LIST mir_funcs = TC_typecheck_and_lower(identifier_map, &modules.array[main_id].parser.functions, &nct, &target_info, &source_info, &type_needing_destructor, main_id, &modules);
 
@@ -549,8 +667,15 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
     mir_types_preregister(&nct, &mir_funcs, &qbe_type_table, identifier_map, qbe_in, &target_info);
 
+    const MIR_func* main_mir_fn = NULL;
     for (size_t n = 0; n < mir_funcs.len; n++) {
+        if (mir_funcs.array[n].is_main_entry) {
+            main_mir_fn = &mir_funcs.array[n];
+        }
         mir_fn_to_qbe(&mir_funcs.array[n], &nct, &qbe_type_table, identifier_map, qbe_in, &target_info, &global_string_const_table);
+    }
+    if (main_mir_fn != NULL) {
+        mir_emit_main_wrapper(main_mir_fn, &nct, &qbe_type_table, qbe_in, &target_info);
     }
     mir_emit_pending_builtin_helpers(qbe_in, &target_info);
     mir_emit_drop_helpers(&type_needing_destructor, &nct, qbe_in, &target_info);

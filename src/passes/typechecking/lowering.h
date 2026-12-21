@@ -14,6 +14,7 @@ MIR_func lowering_and_emission_pass_over_fn(
     const TargetInfo* restrict target_info,
     const SourceInfo* restrict source_info,
     TC_Entry_LIST* restrict temporals_map,
+    TC_Value_LIST* restrict temporals_map_values,
     const IR_temporal_LIST promote_to_stack_temps,
     const TC_FnCallCache* restrict call_cache,
     TC_typeid_LIST* restrict type_needing_destructor,

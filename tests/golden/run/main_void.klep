@@ -1,0 +1,3 @@
+Void main() {
+    println("void main ok");
+}

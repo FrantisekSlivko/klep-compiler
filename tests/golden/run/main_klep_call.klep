@@ -1,0 +1,12 @@
+// EXPECT_EXIT: 42
+Int32 call_main_with_empty() {
+    Slice<Slice<Char>> empty = [];
+    return main(empty);
+}
+
+Int32 main(Slice<Slice<Char>> args) {
+    if (args.len == 0) {
+        return 42;
+    }
+    return call_main_with_empty();
+}

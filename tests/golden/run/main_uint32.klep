@@ -1,0 +1,4 @@
+// EXPECT_EXIT: 7
+Uint32 main() {
+    return 7;
+}

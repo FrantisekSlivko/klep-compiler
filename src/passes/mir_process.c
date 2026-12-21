@@ -28,10 +28,11 @@ MIR_func TC_process_fn(
     // }
 
     TC_Entry_LIST temporals;
+    TC_Value_LIST temporals_map_values = TC_Value_LIST_new_with_capacity(fn.highest_temporal_number + 1);
     TC_FnCallCache call_cache = TC_FnCallCache_new(fn);
 
     type_inference_pass_over_fn(fn, identifier_map, functions, nct, target_info, source_info,
-                                &temporals, &call_cache, current_module_id, modules);
+                                &temporals, &temporals_map_values, &call_cache, current_module_id, modules);
 
     /*printf("INFERENCE OVER FN '"SV_format"'\n", SV_v_args(fn.fn_name.span.sv));
     for (size_t t = 1; t < temporals.len; t++) {
@@ -51,7 +52,7 @@ MIR_func TC_process_fn(
     /// determine if variable is no longer a pure temporal, but ALLOC->PTR
     IR_temporal_LIST promote_to_stack_temps = IR_temporal_LIST_new();
 
-    variable_storage_promotion_pass(fn, identifier_map, functions, temporals, &promote_to_stack_temps, &call_cache, nct, target_info, source_info, current_module_id, modules);
+    variable_storage_promotion_pass(fn, identifier_map, functions, temporals, &temporals_map_values, &promote_to_stack_temps, &call_cache, nct, target_info, source_info, current_module_id, modules);
 
     // printf("------- promote_to_stack_temps ---- \n");
     // for(size_t n = 0; n < promote_to_stack_temps.len; n++) {
@@ -66,6 +67,7 @@ MIR_func TC_process_fn(
         // external_functions,
         nct, target_info, source_info,
         &temporals,
+        &temporals_map_values,
         promote_to_stack_temps,
         &call_cache,
         type_needing_destructor,
@@ -76,6 +78,7 @@ MIR_func TC_process_fn(
     // TODO: print mir_fn.blocks
 
     TC_FnCallCache_free(&call_cache);
+    TC_Value_LIST_free(&temporals_map_values);
     TC_Entry_LIST_free(&temporals);
     return mir_fn;
 }

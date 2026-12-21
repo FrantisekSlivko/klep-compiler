@@ -1,0 +1,4 @@
+
+errors/main_invalid_ret.klep:1:7: type error: invalid 'main' return type 'Int64'; expected 'Void', 'Int32', or 'Uint32'
+  Int64 main() {
+        ^^^^
