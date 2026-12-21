@@ -121,4 +121,4 @@ jobs:
       - name: Run CTest
         env:
           PYTHONUTF8: "1"
-        run: ctest --test-dir build --output-on-failure --parallel
+        run: ctest --test-dir build --output-on-failure ${{ runner.os == 'Windows' && runner.arch == 'X64' && '-j1' || '--parallel' }}
