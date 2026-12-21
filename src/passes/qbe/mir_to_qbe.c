@@ -145,6 +145,9 @@ static void emit_qbe_field_members(
         }
         // fallthrough for non-primitive enum
         case TC_TY_Struct: {
+            if (is_qbe_void_type(t, nct)) {
+                break;
+            }
             uint64_t id = 0;
             if (!is_reg_t(t, &id, qbe_mat_needing_types)) {
                 INTERNAL_ERROR("unregistered struct/enum field type in mir_type_prereg");
@@ -191,6 +194,9 @@ static void mir_type_prereg_deps(
     FILE* restrict qbe_out,
     const TargetInfo* restrict target_info
 ) {
+    if (is_qbe_void_type(t, nct)) {
+        return;
+    }
     if (t->ty != TC_TY_Struct && t->ty != TC_TY_Enum &&
         t->ty != TC_TY_List && t->ty != TC_TY_Slice && t->ty != TC_TY_MutSlice &&
         t->ty != TC_TY_Array) {
@@ -296,7 +302,7 @@ void mir_types_preregister(const TC_TypeTable* restrict nct, const MIR_func_LIST
     }
 }
 
-void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
+void mir_instr_to_qbe(const MIR_func* restrict fn, const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
 static void mir_instr_alloc_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info);
 static void mir_instr_builtin_call_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data);
 static void mir_instr_make_enum_from_value_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, SVList* restrict string_const_data);
@@ -329,13 +335,13 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
     if (fn->is_main_entry) {
         fprintf(qbe_out, "\n\nexport function ");
 
-        if (fn->has_ret) {
+        if (fn->has_ret && !is_qbe_void_type(&fn->ret_type, nct)) {
             write_type(&fn->ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
         }
         fprintf(qbe_out, "$main(");
     } else {
         fprintf(qbe_out, "\n\nfunction ");
-        if (fn->has_ret) {
+        if (fn->has_ret && !is_qbe_void_type(&fn->ret_type, nct)) {
             write_type(&fn->ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
 
         }
@@ -343,7 +349,15 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
     }
 
 
+    bool first_arg = true;
     for (size_t n = 0; n < fn->args.len; n++) {
+        if (is_qbe_void_type(&fn->args.array[n].type, nct)) {
+            continue;
+        }
+        if (!first_arg) {
+            fprintf(qbe_out, ", ");
+        }
+        first_arg = false;
         write_type(&fn->args.array[n].type, nct, qbe_mat_needing_types, qbe_out, target_info);
         char ext_op[6];
         if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
@@ -351,15 +365,15 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
         } else {
             fprintf(qbe_out, "%%v%zu", n+1);
         }
-        if (n + 1 != fn->args.len) {
-            fprintf(qbe_out, ", ");
-        }
     }
     fprintf(qbe_out, ") {\n");
 
     if (fn->blocks.len > 0) {
         fprintf(qbe_out, "@block_0\n");
         for (size_t n = 0; n < fn->args.len; n++) {
+            if (is_qbe_void_type(&fn->args.array[n].type, nct)) {
+                continue;
+            }
             char ext_op[6];
             if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
                 fprintf(qbe_out, "  %%v%zu =w %s %%v%zu_raw\n", n+1, ext_op, n+1);
@@ -375,7 +389,7 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
                 fprintf(qbe_out, "@block_%zu\n", block_id);
             }
             for (size_t i = 0; i < fn->blocks.array[block_id].instructions.len; i++) {
-                mir_instr_to_qbe(&fn->blocks.array[block_id].instructions.array[i], qbe_out, nct, target_info, qbe_mat_needing_types, global_string_const_table);
+                mir_instr_to_qbe(fn, &fn->blocks.array[block_id].instructions.array[i], qbe_out, nct, target_info, qbe_mat_needing_types, global_string_const_table);
             }
         }
     }
@@ -407,6 +421,9 @@ static void mir_instr_alloc_to_qbe(
 ) {
     switch (instr->type) {
         case MIR_TY__ALLOC_STACK: {
+            if (is_qbe_void_type(&instr->info.alloc_stack.type, nct)) {
+                break;
+            }
             const SizeAlign sa = calc_size_of(&instr->info.alloc_stack.type, nct, target_info);
             const SV val_st_sz = reg_size_to_letter(target_info->ptr_size);
             fprintf(qbe_out, "  %%v%" PRIu64 " ="SV_format" alloc%zu %zu\n", instr->info.alloc_stack.dest, SV_v_args(val_st_sz), sa.align, sa.size);
@@ -414,6 +431,9 @@ static void mir_instr_alloc_to_qbe(
         }
         case MIR_TY__READ_PTR_COPY:
         case MIR_TY__READ_PTR_MOVE: {
+            if (is_qbe_void_type(&instr->info.read_ptr.value_type, nct)) {
+                break;
+            }
             if (is_aggregate(&instr->info.read_ptr.value_type, instr->info.read_ptr.read_size, nct)) {
                 const SizeAlign sa = calc_size_of(&instr->info.read_ptr.value_type, nct, target_info);
                 fprintf(qbe_out, "  %%v%" PRIu64 " =l alloc%zu %zu\n",
@@ -423,6 +443,9 @@ static void mir_instr_alloc_to_qbe(
         }
         case MIR_TY__STRUCT_INIT: {
             const TC_structdef* sd = &nct->structs.array[instr->info.struct_init.struct_type_id];
+            if (sd->layout.size == 0) {
+                break;
+            }
             const SV rg = reg_size_to_letter(target_info->ptr_size);
             fprintf(qbe_out, "  %%v%" PRIu64 " ="SV_format" alloc%u %u\n", instr->info.struct_init.dest, SV_v_args(rg), sd->layout.align, sd->layout.size); // ptr
             break;
@@ -461,7 +484,7 @@ static void mir_instr_alloc_to_qbe(
             if (instr->info.builtin_call.has_dest) {
                 const TC_typeid* ret_t = &instr->info.builtin_call.ret_type;
                 const SizeAlign sa = calc_size_of(ret_t, nct, target_info);
-                if (is_aggregate(ret_t, sa.size, nct)) {
+                if (!is_qbe_void_type(ret_t, nct) && is_aggregate(ret_t, sa.size, nct)) {
                     const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
                     fprintf(qbe_out, "  %%v%" PRIu64 " ="SV_format" alloc%zu %zu\n",
                             instr->info.builtin_call.dest, SV_v_args(ptr_reg), sa.align, sa.size);
@@ -476,7 +499,7 @@ static void mir_instr_alloc_to_qbe(
 }
 
 
-void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data) {
+void mir_instr_to_qbe(const MIR_func* restrict fn, const MIR_instr* restrict instr, FILE* restrict qbe_out, const TC_TypeTable* restrict nct, const TargetInfo* restrict target_info, TC_typeid_LIST* restrict qbe_mat_needing_types, SVList* restrict string_const_data) {
     switch (instr->type) {
         case MIR_TY__INVALID: INTERNAL_ERROR("MIR_TY__INVALID")
         case MIR_TY__ALLOC_STACK: {
@@ -527,11 +550,17 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__MOVE:
         case MIR_TY__COPY: {
+            if (is_qbe_void_type(&instr->info.move.type, nct)) {
+                break;
+            }
             const char val_ty = qbe_val_type(&instr->info.move.type, nct, target_info);
             fprintf(qbe_out, "  %%v%" PRIu64 " =%c copy %%v%" PRIu64 "\n", instr->info.move.dest, val_ty, instr->info.move.src);
             break;
         }
         case MIR_TY__LOAD: {
+            if (is_qbe_void_type(&instr->info.load.type, nct)) {
+                break;
+            }
             char ck[2];
             qbe_fn_call_type(&instr->info.load.type, nct, target_info, ck);
             SV rs;
@@ -547,6 +576,9 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__STORE_INIT:
         case MIR_TY__STORE_ASSIGN: {
+            if (is_qbe_void_type(&instr->info.store.val_type, nct)) {
+                break;
+            }
             const SizeAlign sa = calc_size_of(&instr->info.store.val_type, nct, target_info);
             const bool is_aggregate_v = is_aggregate(&instr->info.store.val_type, sa.size, nct);
             if (instr->info.store.is_val_stack && is_aggregate_v) { // instr->info.store.is_val_stack
@@ -560,6 +592,9 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         }
         case MIR_TY__READ_PTR_COPY:
         case MIR_TY__READ_PTR_MOVE: {
+            if (is_qbe_void_type(&instr->info.read_ptr.value_type, nct)) {
+                break;
+            }
             const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
             if (instr->info.read_ptr.offset != 0) {
                 fprintf(qbe_out, "  %%rp%" PRIu64 "_ptr ="SV_format" add %%v%" PRIu64 ", %" PRIu64 "\n",
@@ -599,6 +634,11 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             break;
         }
         case MIR_TY__REF_OF: {
+            if ((instr->info.ref_of.type.ty == TC_TY_Ref || instr->info.ref_of.type.ty == TC_TY_MutRef) &&
+                is_qbe_void_type(instr->info.ref_of.type.info.contained, nct)) {
+                fprintf(qbe_out, "  %%v%" PRIu64 " =l copy 0\n", instr->info.ref_of.dest);
+                break;
+            }
             // already stack slot -> just copy
             fprintf(qbe_out, "  %%v%" PRIu64 " =l copy %%v%" PRIu64 "\n", instr->info.ref_of.dest, instr->info.ref_of.src);
             break;
@@ -623,11 +663,17 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
         case MIR_TY__STRUCT_INIT: {
 
             const TC_structdef* sd = &nct->structs.array[instr->info.struct_init.struct_type_id];
+            if (sd->layout.size == 0) {
+                break;
+            }
 
             // const SV rg = reg_size_to_letter(target_info->ptr_size);
             // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%u %u\n", instr->info.struct_init.dest, SV_v_args(rg), sd->layout.align, sd->layout.size); // ptr
 
             for (size_t f = 0; f < instr->info.struct_init.fields.len; f++) {
+                if (is_qbe_void_type(&sd->fields.array[f].type, nct)) {
+                    continue;
+                }
                 const MIR_struct_init_field field = instr->info.struct_init.fields.array[f];
 
                 fprintf(qbe_out, "  %%si%" PRIu64 "off%zu =l add %%v%" PRIu64 ", %u\n", instr->info.struct_init.dest, f, instr->info.struct_init.dest, field.offset);
@@ -651,27 +697,30 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             const size_t total_bytes = count * item_sa.size;
             const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
             const bool item_is_aggregate = is_aggregate(&instr->info.make_array.item_type, item_sa.size, nct);
+            const bool item_is_void = is_qbe_void_type(&instr->info.make_array.item_type, nct) || item_sa.size == 0;
             if (instr->info.make_array.is_heap) {
                 // allocate heap buffer for elements: %ma<dest>_buf =l call $malloc(l <bytes>)
                 fprintf(qbe_out, "  %%ma%" PRIu64 "_buf ="SV_format" call $malloc("SV_format" %zu)\n", dest, SV_v_args(ptr_reg), SV_v_args(ptr_reg), total_bytes);
                 // store or blit each item into %ma<dest>_buf + i * item_sa.size
-                for (size_t i = 0; i < count; i++) {
-                    const MIR_temporal_id item_temp = instr->info.make_array.items.array[i];
-                    const size_t byte_offset = i * item_sa.size;
-                    if (byte_offset == 0) {
-                        if (item_is_aggregate) {
-                            fprintf(qbe_out, "  blit %%v%" PRIu64 ", %%ma%" PRIu64 "_buf, %zu\n", item_temp, dest, item_sa.size);
+                if (!item_is_void) {
+                    for (size_t i = 0; i < count; i++) {
+                        const MIR_temporal_id item_temp = instr->info.make_array.items.array[i];
+                        const size_t byte_offset = i * item_sa.size;
+                        if (byte_offset == 0) {
+                            if (item_is_aggregate) {
+                                fprintf(qbe_out, "  blit %%v%" PRIu64 ", %%ma%" PRIu64 "_buf, %zu\n", item_temp, dest, item_sa.size);
+                            } else {
+                                const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
+                                fprintf(qbe_out, "  store%c %%v%" PRIu64 ", %%ma%" PRIu64 "_buf\n", st_ty, item_temp, dest);
+                            }
                         } else {
-                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
-                            fprintf(qbe_out, "  store%c %%v%" PRIu64 ", %%ma%" PRIu64 "_buf\n", st_ty, item_temp, dest);
-                        }
-                    } else {
-                        fprintf(qbe_out, "  %%ma%" PRIu64 "_el%zu ="SV_format" add %%ma%" PRIu64 "_buf, %zu\n", dest, i, SV_v_args(ptr_reg), dest, byte_offset);
-                        if (item_is_aggregate) {
-                            fprintf(qbe_out, "  blit %%v%" PRIu64 ", %%ma%" PRIu64 "_el%zu, %zu\n", item_temp, dest, i, item_sa.size);
-                        } else {
-                            const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
-                            fprintf(qbe_out, "  store%c %%v%" PRIu64 ", %%ma%" PRIu64 "_el%zu\n", st_ty, item_temp, dest, i);
+                            fprintf(qbe_out, "  %%ma%" PRIu64 "_el%zu ="SV_format" add %%ma%" PRIu64 "_buf, %zu\n", dest, i, SV_v_args(ptr_reg), dest, byte_offset);
+                            if (item_is_aggregate) {
+                                fprintf(qbe_out, "  blit %%v%" PRIu64 ", %%ma%" PRIu64 "_el%zu, %zu\n", item_temp, dest, i, item_sa.size);
+                            } else {
+                                const char st_ty = qbe_store_type(&instr->info.make_array.item_type, nct, target_info);
+                                fprintf(qbe_out, "  store%c %%v%" PRIu64 ", %%ma%" PRIu64 "_el%zu\n", st_ty, item_temp, dest, i);
+                            }
                         }
                     }
                 }
@@ -686,7 +735,7 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 fprintf(qbe_out, "  storew %%ma%" PRIu64 "_len_val, %%ma%" PRIu64 "_len_ptr\n", dest, dest);
                 fprintf(qbe_out, "  %%ma%" PRIu64 "_cap_ptr ="SV_format" add %%v%" PRIu64 ", %u\n", dest, SV_v_args(ptr_reg), dest, target_info->ptr_size + 4);
                 fprintf(qbe_out, "  storew %%ma%" PRIu64 "_len_val, %%ma%" PRIu64 "_cap_ptr\n", dest, dest);
-            } else {
+            } else if (!item_is_void) {
                 // stack array (TC_TY_Array)
                 // const SizeAlign arr_sa = calc_size_of(&instr->info.make_array.array_type, nct, target_info);
                 // fprintf(qbe_out, "  %%v%lu ="SV_format" alloc%lu %lu\n", dest, SV_v_args(ptr_reg), arr_sa.align, arr_sa.size);
@@ -752,15 +801,17 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 const SizeAlign sa = calc_size_of(&edefv.values[v], nct, target_info);
                 acc_size = (acc_size + sa.align - 1) & ~(sa.align - 1);
 
-                fprintf(qbe_out, "  %%ei%" PRIu64 "off%zu =l add %%v%" PRIu64 ", %zu\n", instr->info.make_enum.dest, v, instr->info.make_enum.dest, acc_size);
+                if (!is_qbe_void_type(&edefv.values[v], nct) && sa.size > 0) {
+                    fprintf(qbe_out, "  %%ei%" PRIu64 "off%zu =l add %%v%" PRIu64 ", %zu\n", instr->info.make_enum.dest, v, instr->info.make_enum.dest, acc_size);
 
-                const MIR_temporal_id arg = instr->info.make_enum.args.array[v];
+                    const MIR_temporal_id arg = instr->info.make_enum.args.array[v];
 
-                if (is_aggregate(&edefv.values[v], sa.size, nct)) {
-                    fprintf(qbe_out, "  blit %%v%" PRIu64 ", %%ei%" PRIu64 "off%zu, %zu\n", arg, instr->info.make_enum.dest, v, sa.size);
-                } else {
-                    const char st_ty = qbe_store_type(&edefv.values[v], nct, target_info);
-                    fprintf(qbe_out, "  store%c %%v%" PRIu64 ", %%ei%" PRIu64 "off%zu\n", st_ty, arg, instr->info.make_enum.dest, v);
+                    if (is_aggregate(&edefv.values[v], sa.size, nct)) {
+                        fprintf(qbe_out, "  blit %%v%" PRIu64 ", %%ei%" PRIu64 "off%zu, %zu\n", arg, instr->info.make_enum.dest, v, sa.size);
+                    } else {
+                        const char st_ty = qbe_store_type(&edefv.values[v], nct, target_info);
+                        fprintf(qbe_out, "  store%c %%v%" PRIu64 ", %%ei%" PRIu64 "off%zu\n", st_ty, arg, instr->info.make_enum.dest, v);
+                    }
                 }
 
                 acc_size += sa.size;
@@ -1047,16 +1098,17 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             break;
         }
         case MIR_TY__CALL: {
+            const bool ret_is_void = is_qbe_void_type(&instr->info.call.ret_type, nct);
             char ext_op[6];
-            const bool needs_ext = instr->info.call.has_dest && qbe_subword_ext_op(&instr->info.call.ret_type, nct, ext_op);
-            if (instr->info.call.has_dest) {
+            const bool needs_ext = !ret_is_void && instr->info.call.has_dest && qbe_subword_ext_op(&instr->info.call.ret_type, nct, ext_op);
+            if (!ret_is_void && instr->info.call.has_dest) {
                 if (needs_ext) {
                     fprintf(qbe_out, "  %%v%" PRIu64 "_raw =", instr->info.call.dest);
                 } else {
                     fprintf(qbe_out, "  %%v%" PRIu64 " =", instr->info.call.dest);
                 }
                 write_type(&instr->info.call.ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
-            } else if (instr->info.call.ret_type.ty != TC_TY_Void) {
+            } else if (!ret_is_void) {
                 static uint64_t discarded_call_counter = 0;
                 fprintf(qbe_out, "  %%_discard_call_%" PRIu64 " =", discarded_call_counter++);
                 write_type(&instr->info.call.ret_type, nct, qbe_mat_needing_types, qbe_out, target_info);
@@ -1064,18 +1116,18 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
                 fprintf(qbe_out, "  ");
             }
             fprintf(qbe_out, "call $"SV_format" (", SV_v_args(instr->info.call.raw_name));
+            bool first_arg = true;
             for (size_t n = 0; n < instr->info.call.args.len; n++) {
-                // const char ck = qbe_val_type(&instr->info.call.arg_types.array[n], target_info);
-                // char ck[2];
-                // qbe_fn_call_type(&instr->info.call.arg_types.array[n], target_info, ck);
-
+                if (is_qbe_void_type(&instr->info.call.arg_types.array[n], nct)) {
+                    continue;
+                }
+                if (!first_arg) {
+                    fprintf(qbe_out, ", ");
+                }
+                first_arg = false;
                 write_type(&instr->info.call.arg_types.array[n], nct, qbe_mat_needing_types, qbe_out, target_info);
 
                 fprintf(qbe_out, " %%v%" PRIu64, instr->info.call.args.array[n]);
-                if (n + 1 != instr->info.call.args.len) {
-                    fprintf(qbe_out, ", ");
-                }
-
             }
             fprintf(qbe_out, ")\n");
             if (needs_ext) {
@@ -1091,7 +1143,11 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             UNIMPLEMENTED()
         }
         case MIR_TY__RETURN: {
-            fprintf(qbe_out, "  ret %%v%" PRIu64 "\n", instr->info.return_val.val);
+            if (fn != NULL && fn->has_ret && is_qbe_void_type(&fn->ret_type, nct)) {
+                fprintf(qbe_out, "  ret\n");
+            } else {
+                fprintf(qbe_out, "  ret %%v%" PRIu64 "\n", instr->info.return_val.val);
+            }
             break;
         }
         case MIR_TY__RETURN_VOID: {
@@ -1099,6 +1155,9 @@ void mir_instr_to_qbe(const MIR_instr* restrict instr, FILE* restrict qbe_out, c
             break;
         }
         case MIR_TY__PHI: {
+            if (is_qbe_void_type(&instr->info.phi.type, nct)) {
+                break;
+            }
             SV rg;
             if (instr->info.phi.type.ty == TC_TY_Ref
                 || instr->info.phi.type.ty == TC_TY_MutRef
@@ -1398,6 +1457,14 @@ static void mir_instr_builtin_call_to_qbe(
             const MIR_temporal_id val_temp = instr->info.builtin_call.args.array[1];
             const TC_typeid* elem_t = builtin_list_elem_type(instr);
             const SizeAlign elem_sa = calc_size_of(elem_t, nct, target_info);
+            if (is_qbe_void_type(elem_t, nct) || elem_sa.size == 0) {
+                fprintf(qbe_out, "  %%bi_%" PRIu64 "_len_ptr ="SV_format" add %%v%" PRIu64 ", %u\n",
+                        bid, SV_v_args(ptr_reg), list_ptr, target_info->ptr_size);
+                fprintf(qbe_out, "  %%bi_%" PRIu64 "_len =w loaduw %%bi_%" PRIu64 "_len_ptr\n", bid, bid);
+                fprintf(qbe_out, "  %%bi_%" PRIu64 "_new_len =w add %%bi_%" PRIu64 "_len, 1\n", bid, bid);
+                fprintf(qbe_out, "  storew %%bi_%" PRIu64 "_new_len, %%bi_%" PRIu64 "_len_ptr\n", bid, bid);
+                break;
+            }
             const bool elem_is_agg = is_aggregate(elem_t, elem_sa.size, nct);
 
             if (elem_is_agg) {
@@ -1439,7 +1506,7 @@ static void mir_instr_builtin_call_to_qbe(
             fprintf(qbe_out, "  %%bi_%" PRIu64 "_new_len =w sub %%bi_%" PRIu64 "_len, 1\n", bid, bid);
             fprintf(qbe_out, "  storew %%bi_%" PRIu64 "_new_len, %%bi_%" PRIu64 "_len_ptr\n", bid, bid);
 
-            if (instr->info.builtin_call.has_dest) {
+            if (instr->info.builtin_call.has_dest && !is_qbe_void_type(elem_t, nct) && elem_sa.size > 0) {
                 const MIR_temporal_id dest = instr->info.builtin_call.dest;
                 fprintf(qbe_out, "  %%bi_%" PRIu64 "_idx_l ="SV_format" extuw %%bi_%" PRIu64 "_new_len\n",
                         bid, SV_v_args(ptr_reg), bid);

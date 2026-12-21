@@ -23,12 +23,12 @@ jobs:
           - name: Linux x64 (Release)
             os: ubuntu-latest
             build_type: Release
-          # - name: Linux ARM64 (Debug)
-          #   os: ubuntu-24.04-arm
-          #   build_type: Debug
-          # - name: macOS ARM64 (Release)
-          #   os: macos-latest
-          #   build_type: Release
+          - name: Linux ARM64 (Release)
+            os: ubuntu-24.04-arm
+            build_type: Release
+          - name: macOS ARM64 (Release)
+            os: macos-latest
+            build_type: Release
           - name: macOS x64 (Release)
             os: macos-15-intel
             build_type: Release

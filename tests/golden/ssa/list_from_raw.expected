@@ -1,13 +1,12 @@
 type :t0 = align 4 { w, w }
-type :t1 = align 1 { b 0 }
-type :t2 = align 8 { b 24 }
+type :t1 = align 8 { b 24 }
+type :t2 = align 8 { l, w, w }
 type :t3 = align 8 { l, w, w }
 type :t4 = align 8 { l, w, w }
-type :t5 = align 8 { l, w, w }
-type :t6 = align 8 { l, w }
+type :t5 = align 8 { l, w }
 
 
-function :t3 $FN__M0_O0__make_chars(l %v1, w %v2) {
+function :t2 $FN__M0_O0__make_chars(l %v1, w %v2) {
 @block_0
   %v3 =l alloc8 16
   storel %v1, %v3
@@ -20,7 +19,7 @@ function :t3 $FN__M0_O0__make_chars(l %v1, w %v2) {
 }
 
 
-function :t4 $FN__M0_O0__make_ints(l %v1, w %v2) {
+function :t3 $FN__M0_O0__make_ints(l %v1, w %v2) {
 @block_0
   %v3 =l alloc8 16
   storel %v1, %v3
@@ -33,7 +32,7 @@ function :t4 $FN__M0_O0__make_ints(l %v1, w %v2) {
 }
 
 
-function :t5 $FN__M0_O0__make_pairs(l %v1) {
+function :t4 $FN__M0_O0__make_pairs(l %v1) {
 @block_0
   %v3 =l alloc8 16
   %v2 =w copy 4
@@ -409,7 +408,7 @@ function l $FN__M1_O0__write(l %v1) {
 }
 
 
-function l $FN__M1_O1__write(l %v1, :t6 %v2) {
+function l $FN__M1_O1__write(l %v1, :t5 %v2) {
 @block_0
   %v3 =l add %v2, 8
   %v4 =w copy 0
@@ -587,266 +586,227 @@ function l $FN__M1_O13__write(l %v1, d %v2) {
 }
 
 
-function :t1 $FN__M1_O0__print(:t6 %v1) {
+function $FN__M1_O0__print(:t5 %v1) {
 @block_0
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
-  %v5 =l call $FN__M1_O1__write (l  %v2, :t6  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  %v5 =l call $FN__M1_O1__write (l  %v2, :t5  %v1)
+  ret
 }
 
 
-function :t1 $FN__M1_O1__print(ub %v1_raw) {
+function $FN__M1_O1__print(ub %v1_raw) {
 @block_0
   %v1 =w extub %v1_raw
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O2__write (l  %v2, ub  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O2__print(ub %v1_raw) {
+function $FN__M1_O2__print(ub %v1_raw) {
 @block_0
   %v1 =w extub %v1_raw
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O3__write (l  %v2, ub  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O3__print(sb %v1_raw) {
+function $FN__M1_O3__print(sb %v1_raw) {
 @block_0
   %v1 =w extsb %v1_raw
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O4__write (l  %v2, sb  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O4__print(sh %v1_raw) {
+function $FN__M1_O4__print(sh %v1_raw) {
 @block_0
   %v1 =w extsh %v1_raw
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O5__write (l  %v2, sh  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O5__print(w %v1) {
+function $FN__M1_O5__print(w %v1) {
 @block_0
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O6__write (l  %v2, w  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O6__print(l %v1) {
+function $FN__M1_O6__print(l %v1) {
 @block_0
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O7__write (l  %v2, l  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O7__print(ub %v1_raw) {
+function $FN__M1_O7__print(ub %v1_raw) {
 @block_0
   %v1 =w extub %v1_raw
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O8__write (l  %v2, ub  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O8__print(uh %v1_raw) {
+function $FN__M1_O8__print(uh %v1_raw) {
 @block_0
   %v1 =w extuh %v1_raw
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O9__write (l  %v2, uh  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O9__print(w %v1) {
+function $FN__M1_O9__print(w %v1) {
 @block_0
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O10__write (l  %v2, w  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O10__print(l %v1) {
+function $FN__M1_O10__print(l %v1) {
 @block_0
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O11__write (l  %v2, l  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O11__print(s %v1) {
+function $FN__M1_O11__print(s %v1) {
 @block_0
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O12__write (l  %v2, s  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O12__print(d %v1) {
+function $FN__M1_O12__print(d %v1) {
 @block_0
-  %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O13__write (l  %v2, d  %v1)
-  %v4 =l copy %v3
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O13__print(:t1 %v1, :t6 %v2) {
+function $FN__M1_O13__print(:t5 %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
-  %v5 =l call $FN__M1_O1__write (l  %v3, :t6  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  %v5 =l call $FN__M1_O1__write (l  %v3, :t5  %v2)
+  ret
 }
 
 
-function :t1 $FN__M1_O14__print(:t1 %v1, ub %v2_raw) {
+function $FN__M1_O14__print(ub %v2_raw) {
 @block_0
   %v2 =w extub %v2_raw
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O2__write (l  %v3, ub  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O15__print(:t1 %v1, ub %v2_raw) {
+function $FN__M1_O15__print(ub %v2_raw) {
 @block_0
   %v2 =w extub %v2_raw
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O3__write (l  %v3, ub  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O16__print(:t1 %v1, sb %v2_raw) {
+function $FN__M1_O16__print(sb %v2_raw) {
 @block_0
   %v2 =w extsb %v2_raw
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O4__write (l  %v3, sb  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O17__print(:t1 %v1, sh %v2_raw) {
+function $FN__M1_O17__print(sh %v2_raw) {
 @block_0
   %v2 =w extsh %v2_raw
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O5__write (l  %v3, sh  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O18__print(:t1 %v1, w %v2) {
+function $FN__M1_O18__print(w %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O6__write (l  %v3, w  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O19__print(:t1 %v1, l %v2) {
+function $FN__M1_O19__print(l %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O7__write (l  %v3, l  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O20__print(:t1 %v1, ub %v2_raw) {
+function $FN__M1_O20__print(ub %v2_raw) {
 @block_0
   %v2 =w extub %v2_raw
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O8__write (l  %v3, ub  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O21__print(:t1 %v1, uh %v2_raw) {
+function $FN__M1_O21__print(uh %v2_raw) {
 @block_0
   %v2 =w extuh %v2_raw
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O9__write (l  %v3, uh  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O22__print(:t1 %v1, w %v2) {
+function $FN__M1_O22__print(w %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O10__write (l  %v3, w  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O23__print(:t1 %v1, l %v2) {
+function $FN__M1_O23__print(l %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O11__write (l  %v3, l  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O24__print(:t1 %v1, s %v2) {
+function $FN__M1_O24__print(s %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O12__write (l  %v3, s  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t1 $FN__M1_O25__print(:t1 %v1, d %v2) {
+function $FN__M1_O25__print(d %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
   %v5 =l call $FN__M1_O13__write (l  %v3, d  %v2)
-  %v4 =l copy %v1
-  ret %v4
+  ret
 }
 
 
-function :t2 $FN__M1_O0__read_line() {
+function :t1 $FN__M1_O0__read_line() {
 @block_0
   %v2 =l alloc4 4
   %v4 =l alloc1 1
