@@ -2,6 +2,8 @@
 #ifndef KLEPCOMPILER_STRING_VIEW_H
 #define KLEPCOMPILER_STRING_VIEW_H
 
+#include <stdint.h>
+
 #include "list.h"
 #include "utils/float64.h"
 

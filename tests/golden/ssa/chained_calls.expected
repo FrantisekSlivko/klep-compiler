@@ -1,6 +1,7 @@
 type :t0 = align 4 { w }
 type :t1 = align 1 { b 0 }
 type :t2 = align 8 { b 24 }
+type :t3 = align 8 { l, w }
 
 
 function :t0 $FN__M0_O0__make_box(w %v1) {
@@ -404,7 +405,7 @@ function l $FN__M1_O0__write(l %v1) {
 }
 
 
-function l $FN__M1_O1__write(l %v1, l %v2) {
+function l $FN__M1_O1__write(l %v1, :t3 %v2) {
 @block_0
   %v3 =l add %v2, 8
   %v4 =w copy 0
@@ -582,11 +583,11 @@ function l $FN__M1_O13__write(l %v1, d %v2) {
 }
 
 
-function :t1 $FN__M1_O0__print(l %v1) {
+function :t1 $FN__M1_O0__print(:t3 %v1) {
 @block_0
   %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
-  %v5 =l call $FN__M1_O1__write (l  %v2, l  %v1)
+  %v5 =l call $FN__M1_O1__write (l  %v2, :t3  %v1)
   %v4 =l copy %v3
   ret %v4
 }
@@ -718,10 +719,10 @@ function :t1 $FN__M1_O12__print(d %v1) {
 }
 
 
-function :t1 $FN__M1_O13__print(:t1 %v1, l %v2) {
+function :t1 $FN__M1_O13__print(:t1 %v1, :t3 %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
-  %v5 =l call $FN__M1_O1__write (l  %v3, l  %v2)
+  %v5 =l call $FN__M1_O1__write (l  %v3, :t3  %v2)
   %v4 =l copy %v1
   ret %v4
 }

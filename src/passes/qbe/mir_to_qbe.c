@@ -73,7 +73,7 @@ void write_type(const TC_typeid* restrict t, const TC_TypeTable* restrict nct, T
         return;
     }
 
-    if (t->ty == TC_TY_Ref || t->ty == TC_TY_MutRef || t->ty == TC_TY_Box || t->ty == TC_TY_Slice || t->ty == TC_TY_MutSlice || t->ty == TC_TY_List || t->ty == TC_TY_Array) {
+    if (t->ty == TC_TY_Ref || t->ty == TC_TY_MutRef || t->ty == TC_TY_Box) {
         const SV p = reg_size_to_letter(target_info->ptr_size);
         fprintf(qbe_out, SV_format" ", SV_v_args(p));
         return;
@@ -170,6 +170,12 @@ void mir_type_prereg(const TC_typeid* restrict t, const TC_TypeTable* restrict n
         if (!emitted_any) {
             fprintf(qbe_out, "b 0");
         }
+    } else if (t->ty == TC_TY_List || t->ty == TC_TY_Slice || t->ty == TC_TY_MutSlice || t->ty == TC_TY_Array) {
+        bool emitted_any = false;
+        emit_qbe_field_members(t, nct, qbe_mat_needing_types, qbe_out, target_info, &emitted_any);
+        if (!emitted_any) {
+            fprintf(qbe_out, "b 0");
+        }
     } else {
         fprintf(qbe_out, "b %zu", sa.size);
     }
@@ -185,11 +191,9 @@ static void mir_type_prereg_deps(
     FILE* restrict qbe_out,
     const TargetInfo* restrict target_info
 ) {
-    if (t->ty == TC_TY_Array) {
-        mir_type_prereg_deps(t->info.t_array.contained, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
-        return;
-    }
-    if (t->ty != TC_TY_Struct && t->ty != TC_TY_Enum) {
+    if (t->ty != TC_TY_Struct && t->ty != TC_TY_Enum &&
+        t->ty != TC_TY_List && t->ty != TC_TY_Slice && t->ty != TC_TY_MutSlice &&
+        t->ty != TC_TY_Array) {
         return;
     }
     if (t->ty == TC_TY_Enum && nct != NULL && t->info.type_id < nct->enums.len &&
@@ -205,6 +209,10 @@ static void mir_type_prereg_deps(
         for (size_t f = 0; f < sd->fields.len; f++) {
             mir_type_prereg_deps(&sd->fields.array[f].type, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
         }
+    } else if (t->ty == TC_TY_Array) {
+        mir_type_prereg_deps(t->info.t_array.contained, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
+    } else if (t->ty == TC_TY_List || t->ty == TC_TY_Slice || t->ty == TC_TY_MutSlice) {
+        mir_type_prereg_deps(t->info.contained, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
     }
     mir_type_prereg(t, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
 }
@@ -262,6 +270,29 @@ void mir_types_preregister(const TC_TypeTable* restrict nct, const MIR_func_LIST
             .info.type_id = n
         };
         mir_type_prereg_deps(&t, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
+    }
+    for (size_t f = 0; f < mir_funcs->len; f++) {
+        const MIR_func* fn = &mir_funcs->array[f];
+        if (fn->has_ret) {
+            mir_type_prereg_deps(&fn->ret_type, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
+        }
+        for (size_t a = 0; a < fn->args.len; a++) {
+            mir_type_prereg_deps(&fn->args.array[a].type, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
+        }
+        for (size_t b = 0; b < fn->blocks.len; b++) {
+            const MIR_block* block = &fn->blocks.array[b];
+            for (size_t i = 0; i < block->instructions.len; i++) {
+                const MIR_instr* instr = &block->instructions.array[i];
+                if (instr->type == MIR_TY__CALL) {
+                    if (instr->info.call.ret_type.ty != TC_TY_Void) {
+                        mir_type_prereg_deps(&instr->info.call.ret_type, nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
+                    }
+                    for (size_t a = 0; a < instr->info.call.arg_types.len; a++) {
+                        mir_type_prereg_deps(&instr->info.call.arg_types.array[a], nct, qbe_mat_needing_types, identifier_map, qbe_out, target_info);
+                    }
+                }
+            }
+        }
     }
 }
 

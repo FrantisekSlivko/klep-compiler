@@ -1,5 +1,6 @@
 type :t0 = align 1 { b 0 }
 type :t1 = align 8 { b 24 }
+type :t2 = align 8 { l, w }
 
 
 export function w $main() {
@@ -14,7 +15,7 @@ export function w $main() {
   storel %v10, %v5
   %v11 =l add %v5, 8
   storew %v9, %v11
-  %_discard_call_0 =:t0 call $FN__M1_O0__print (l  %v5)
+  %_discard_call_0 =:t0 call $FN__M1_O0__print (:t2  %v5)
   %v6 =w copy 42
   %_discard_call_1 =:t0 call $FN__M1_O5__print (w  %v6)
   %_discard_call_2 =:t0 call $FN__M1_O2__print (ub  %v2)
@@ -367,7 +368,7 @@ function l $FN__M1_O0__write(l %v1) {
 }
 
 
-function l $FN__M1_O1__write(l %v1, l %v2) {
+function l $FN__M1_O1__write(l %v1, :t2 %v2) {
 @block_0
   %v3 =l add %v2, 8
   %v4 =w copy 0
@@ -545,11 +546,11 @@ function l $FN__M1_O13__write(l %v1, d %v2) {
 }
 
 
-function :t0 $FN__M1_O0__print(l %v1) {
+function :t0 $FN__M1_O0__print(:t2 %v1) {
 @block_0
   %v3 =l alloc1 0
   %v2 =l call $FN__M1_O0__stdout ()
-  %v5 =l call $FN__M1_O1__write (l  %v2, l  %v1)
+  %v5 =l call $FN__M1_O1__write (l  %v2, :t2  %v1)
   %v4 =l copy %v3
   ret %v4
 }
@@ -681,10 +682,10 @@ function :t0 $FN__M1_O12__print(d %v1) {
 }
 
 
-function :t0 $FN__M1_O13__print(:t0 %v1, l %v2) {
+function :t0 $FN__M1_O13__print(:t0 %v1, :t2 %v2) {
 @block_0
   %v3 =l call $FN__M1_O0__stdout ()
-  %v5 =l call $FN__M1_O1__write (l  %v3, l  %v2)
+  %v5 =l call $FN__M1_O1__write (l  %v3, :t2  %v2)
   %v4 =l copy %v1
   ret %v4
 }
