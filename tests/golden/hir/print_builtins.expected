@@ -24,7 +24,7 @@ module 0 at '<GOLDEN_DIR>/hir/print_builtins.klep':
         RETURN %8
     ]
   }
-module 1 at '/home/frantisek/Projects/KlepCompiler/std/std/io.klep':
+module 1 at '<STD_DIR>/std/io.klep':
   function '__klep_write_u64' (FN__M1_O0____klep_write_u64) {
     args: [
       MutRef<FILE> file,

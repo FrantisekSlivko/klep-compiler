@@ -79,23 +79,30 @@ def parse_directives(input_path: Path) -> tuple[str, int, bool]:
 #         text = text.replace("\\", "/")
 #     return text
 
-def normalize_output(text: str, golden_dir: Path) -> str:
+def normalize_output(text: str, golden_dir: Path, std_dir: Path | None = None) -> str:
     text = text.replace("\r\n", "\n")
     text = ANSI_ESCAPE_RE.sub("", text)
 
-    golden_resolved = golden_dir.resolve()
-    prefixes = {
-        str(golden_resolved),
-        str(golden_resolved).replace("\\", "/"),
-        os.path.realpath(str(golden_resolved)),
-        os.path.realpath(str(golden_resolved)).replace("\\", "/"),
-    }
+    if std_dir is None:
+        std_dir = golden_dir.resolve().parent.parent / "std"
+
+    replacements: dict[str, str] = {}
+    for base_dir, placeholder in ((golden_dir, "<GOLDEN_DIR>"), (std_dir, "<STD_DIR>")):
+        resolved = base_dir.resolve()
+        variants = {
+            str(resolved),
+            str(resolved).replace("\\", "/"),
+            os.path.realpath(str(resolved)),
+            os.path.realpath(str(resolved)).replace("\\", "/"),
+        }
+        for variant in variants:
+            replacements[variant.replace("\\", "/")] = placeholder
 
     # Normalize path separators before replacing the prefix.
     text = text.replace("\\", "/")
 
-    for prefix in sorted(prefixes, key=len, reverse=True):
-        text = text.replace(prefix.replace("\\", "/"), "<GOLDEN_DIR>")
+    for prefix in sorted(replacements, key=len, reverse=True):
+        text = text.replace(prefix, replacements[prefix])
 
     return text
 
@@ -154,6 +161,7 @@ def run_test(
     expect_exit: int,
     golden_dir: Path,
     expect_no_warnings: bool = False,
+    std_dir: Path | None = None,
 ) -> str:
     abs_compiler = str(Path(compiler).resolve())
     resolved_input = input_path.resolve()
@@ -189,7 +197,7 @@ def run_test(
                 sys.exit(1)
 
             if expect_no_warnings:
-                normalized_stderr = normalize_output(compile_res.stderr, golden_dir)
+                normalized_stderr = normalize_output(compile_res.stderr, golden_dir, std_dir)
                 if "warn:" in normalized_stderr:
                     print("Expected no compiler warnings, but got:")
                     print(compile_res.stderr)
@@ -213,7 +221,7 @@ def run_test(
                     print(exec_res.stderr)
                 sys.exit(1)
 
-            return normalize_output(exec_res.stdout + exec_res.stderr, golden_dir)
+            return normalize_output(exec_res.stdout + exec_res.stderr, golden_dir, std_dir)
 
         if mode in ("hir", "mir"):
             compile_res = subprocess.run(
@@ -234,7 +242,7 @@ def run_test(
             if extracted is None:
                 print(f"Could not find {mode.upper()} EMISSION START/END block in compiler output.")
                 sys.exit(1)
-            return normalize_output(extracted, golden_dir)
+            return normalize_output(extracted, golden_dir, std_dir)
 
         if mode == "ssa":
             ssa_path = tmp / "out.ssa"
@@ -254,7 +262,7 @@ def run_test(
             if not ssa_path.exists():
                 print("Compiler did not emit SSA file.")
                 sys.exit(1)
-            return normalize_ssa_output(normalize_output(ssa_path.read_text(encoding="utf-8"), golden_dir))
+            return normalize_ssa_output(normalize_output(ssa_path.read_text(encoding="utf-8"), golden_dir, std_dir))
 
         if mode == "error":
             compile_res = subprocess.run(
@@ -269,7 +277,7 @@ def run_test(
             if compile_res.returncode == 0:
                 print("Expected compilation to fail, but it succeeded.")
                 sys.exit(1)
-            return normalize_output(compile_res.stderr, golden_dir)
+            return normalize_output(compile_res.stderr, golden_dir, std_dir)
 
     raise AssertionError(f"Unhandled mode: {mode}")
 
@@ -290,9 +298,10 @@ def main() -> None:
     input_path = Path(args.input)
     expected_path = Path(args.expected)
     golden_dir = Path(__file__).resolve().parent / "golden"
+    std_dir = Path(__file__).resolve().parent.parent / "std"
 
     mode, expect_exit, expect_no_warnings = parse_directives(input_path)
-    actual = run_test(args.compiler, input_path, mode, expect_exit, golden_dir, expect_no_warnings)
+    actual = run_test(args.compiler, input_path, mode, expect_exit, golden_dir, expect_no_warnings, std_dir)
 
     if args.update:
         expected_path.parent.mkdir(parents=True, exist_ok=True)
