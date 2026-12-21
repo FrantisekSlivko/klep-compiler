@@ -100,6 +100,8 @@ jobs:
             cp "${TEMP_DIR}/qbe-src/qbe" "${TEMP_DIR}/qbe-bin/qbe.exe"
           fi
           cygpath -w "${TEMP_DIR}/qbe-bin" >> "$GITHUB_PATH"
+          QBE_BIN="$(cygpath -w "${TEMP_DIR}/qbe-bin/qbe.exe")"
+          printf 'QBE_BIN=%s\n' "${QBE_BIN}" >> "$GITHUB_ENV"
           echo "CC=clang" >> "$GITHUB_ENV"
 
       - name: Configure CMake
@@ -107,6 +109,14 @@ jobs:
 
       - name: Build
         run: cmake --build build --parallel
+
+      - name: Verify QBE (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          test -n "${QBE_BIN}"
+          QBE_BIN_UNIX="$(cygpath -u "${QBE_BIN}")"
+          test -f "${QBE_BIN_UNIX}"
+          "${QBE_BIN_UNIX}" -h >/dev/null
 
       - name: Run CTest
         env:

@@ -109,6 +109,15 @@ def compiler_env() -> dict[str, str]:
     return env
 
 
+def compiler_command(compiler: str, *args: str) -> list[str]:
+    command = [compiler]
+    qbe_bin = os.environ.get("QBE_BIN")
+    if qbe_bin:
+        command.extend(["--qbe-bin", qbe_bin])
+    command.extend(args)
+    return command
+
+
 def run_test(
     compiler: str,
     input_path: Path,
@@ -137,7 +146,7 @@ def run_test(
 
         if mode == "run":
             compile_res = subprocess.run(
-                [abs_compiler, "-o", str(bin_path), compile_input],
+                compiler_command(abs_compiler, "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
@@ -179,7 +188,7 @@ def run_test(
 
         if mode in ("hir", "mir"):
             compile_res = subprocess.run(
-                [abs_compiler, f"--emit-{mode}", "-o", str(bin_path), compile_input],
+                compiler_command(abs_compiler, f"--emit-{mode}", "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
@@ -201,7 +210,7 @@ def run_test(
         if mode == "ssa":
             ssa_path = tmp / "out.ssa"
             compile_res = subprocess.run(
-                [abs_compiler, "--emit-ssa", str(ssa_path), "-o", str(bin_path), compile_input],
+                compiler_command(abs_compiler, "--emit-ssa", str(ssa_path), "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
@@ -220,7 +229,7 @@ def run_test(
 
         if mode == "error":
             compile_res = subprocess.run(
-                [abs_compiler, "-o", str(bin_path), compile_input],
+                compiler_command(abs_compiler, "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
