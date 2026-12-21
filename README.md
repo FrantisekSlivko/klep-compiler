@@ -143,7 +143,7 @@ Options:
   --cc-bin <path>       C compiler binary (default: gcc)
   --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)
   --qbe-bin <path>      QBE binary (default: qbe)
-  --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)
+  --qbe-target <name>   QBE target, see 'qbe -h' (default: amd64_win on Windows x64; otherwise platform default)
   --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)
   --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)
   -h, --help            Show this help and exit

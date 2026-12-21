@@ -1,0 +1,12 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+extern void printf(char* s, float64_t v)
+    into
+    Void printf_f64(Ref<Char> s, Float64 v);
+
+Int main() {
+    Array<Char, 4> fmt = "%f\n\0";
+    printf_f64(fmt[0], 3.5);
+    return 0;
+}

@@ -20,7 +20,11 @@ static void print_usage(FILE* out, const SV program_name) {
         "  --cc-bin <path>       C compiler binary (default: %s)\n"
         "  --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)\n"
         "  --qbe-bin <path>      QBE binary (default: qbe)\n"
+#if defined(_WIN64)
+        "  --qbe-target <name>   QBE target, see 'qbe -h' (default: amd64_win)\n"
+#else
         "  --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)\n"
+#endif
         "  --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)\n"
         "  --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)\n"
         "  -h, --help            Show this help and exit\n"
@@ -95,6 +99,9 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
     const char* cc = default_cc();
     CompilerArgs args = (CompilerArgs){
         .qbe_bin = SV_from_str_len("qbe", 3),
+#if defined(_WIN64)
+        .qbe_target = SV_from_str_len("amd64_win", 9),
+#endif
         .cc_bin = SV_from_str(cc),
     };
 
