@@ -238,14 +238,23 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 ? instr->info.call.fn_name.span.sv
                 : instr->info.call.raw_name;
             printf("CALL <"SV_format"> (", SV_v_args(fn_name));
+            bool first_arg = true;
             for (size_t i = 0; i < instr->info.call.args.len; i++) {
+                if (instr->info.call.is_variadic && i == instr->info.call.variadic_start_idx) {
+                    if (!first_arg) printf(", ");
+                    printf("...");
+                    first_arg = false;
+                }
+                if (!first_arg) printf(", ");
                 if (i < instr->info.call.arg_is_bound.len && instr->info.call.arg_is_bound.array[i]) {
                     printf("bound ");
                 }
                 printf("%%%" PRIu64, instr->info.call.args.array[i]);
-                if (i + 1 != instr->info.call.args.len) {
-                    printf(", ");
-                }
+                first_arg = false;
+            }
+            if (instr->info.call.is_variadic && instr->info.call.variadic_start_idx == instr->info.call.args.len) {
+                if (!first_arg) printf(", ");
+                printf("...");
             }
             printf(")");
             break;

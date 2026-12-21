@@ -1118,6 +1118,13 @@ void mir_instr_to_qbe(const MIR_func* restrict fn, const MIR_instr* restrict ins
             fprintf(qbe_out, "call $"SV_format" (", SV_v_args(instr->info.call.raw_name));
             bool first_arg = true;
             for (size_t n = 0; n < instr->info.call.args.len; n++) {
+                if (instr->info.call.is_variadic && n == instr->info.call.variadic_start_idx) {
+                    if (!first_arg) {
+                        fprintf(qbe_out, ", ");
+                    }
+                    fprintf(qbe_out, "...");
+                    first_arg = false;
+                }
                 if (is_qbe_void_type(&instr->info.call.arg_types.array[n], nct)) {
                     continue;
                 }
@@ -1128,6 +1135,12 @@ void mir_instr_to_qbe(const MIR_func* restrict fn, const MIR_instr* restrict ins
                 write_type(&instr->info.call.arg_types.array[n], nct, qbe_mat_needing_types, qbe_out, target_info);
 
                 fprintf(qbe_out, " %%v%" PRIu64, instr->info.call.args.array[n]);
+            }
+            if (instr->info.call.is_variadic && instr->info.call.variadic_start_idx == instr->info.call.args.len) {
+                if (!first_arg) {
+                    fprintf(qbe_out, ", ");
+                }
+                fprintf(qbe_out, "...");
             }
             fprintf(qbe_out, ")\n");
             if (needs_ext) {

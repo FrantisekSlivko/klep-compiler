@@ -277,6 +277,8 @@ typedef struct {
 
     CFFI_arg ret;
     CFFI_arg_LIST args;
+    bool is_variadic;
+    size_t variadic_start_idx;
 } CFFI_IR_extern_fn;
 
 init_prefixed_full_list_type(CFFI_IR_extern_fn)

@@ -542,6 +542,7 @@ extern <c_ret_type> <c_fn>(<c_args>) into <klep_ret_type> <klep_fn>(<klep_args>)
   - Klep primitive type names (`Int8`..`Int64`, `Uint8`..`Uint64`, `Float32`, `Float64`, `Char`, `Bool`, etc.)
   - Pointer and array suffixes on non-`void` types: `*`, `[]`, and `[N]`
 - **Parameter mapping**: Each C parameter must match a Klep parameter 1-to-1 by parameter name. C primitives map to Klep primitive types, and C pointer/array types (`*`, `[]`, `[N]`) map to `Ref<T>` or `MutRef<T>`.
+- **Variadic C functions (`...`)**: Place at most one `...` marker in the C parameter list at the variadic boundary (e.g., `extern void printf(char* s, ..., int64_t v)`). Typed C parameters after `...` still map 1-to-1 by name to Klep parameters and should use C default-promoted types (`int`/`int64_t`, `double`/`float64_t`).
 - **`bound` modifier**: At most one Klep parameter in an `extern` function signature may be marked `bound`.
 - **Not yet supported**: `void*` / `void[]`, named C types (including `extern type` names in C signatures), and type constructors such as `{ array, len }` or `Slice`/`List` conversions.
 
@@ -550,7 +551,7 @@ examples:
 extern void putchar(char c)
   into Void putc(Char c);
 
-extern void printf(char* s, int64_t v)
+extern void printf(char* s, ..., int64_t v)
   into Void printf_int(Ref<Char> s, Int64 v);
 
 extern int abs(int x)

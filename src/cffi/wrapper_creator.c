@@ -219,7 +219,9 @@ MIR_func create_wrap_cffi_fn(
                 .args = call_args,
                 .arg_types = call_args_types,
                 .arg_is_bound = call_arg_is_bound,
-                .ret_type = ret_tc_type
+                .ret_type = ret_tc_type,
+                .is_variadic = fn.is_variadic,
+                .variadic_start_idx = fn.variadic_start_idx,
             }
         });
 

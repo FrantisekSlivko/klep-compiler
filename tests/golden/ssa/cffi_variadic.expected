@@ -1,0 +1,902 @@
+type :t0 = align 8 { b 24 }
+type :t1 = align 8 { l, w }
+
+
+export function w $main() {
+@block_0
+  %v1 =l alloc1 5
+  %v2 =l alloc1 5
+  %v3 =l alloc1 4
+  %v4 =l alloc1 4
+  %v5 =l alloc1 3
+  %v6 =l alloc1 3
+  %v20 =l copy $str0
+  blit %v20, %v1, 5
+  blit %v1, %v2, 5
+  %v21 =l copy $str1
+  blit %v21, %v3, 4
+  blit %v3, %v4, 4
+  %v22 =l copy $str2
+  blit %v22, %v5, 3
+  blit %v5, %v6, 3
+  %v7 =w copy 0
+  %ccp8c0 =l extuw %v7
+  %ccp8c1 =l mul %ccp8c0, 1
+  %v8 =l add %v2, %ccp8c1
+  %v9 =w copy 42
+  %v10 =l extsw %v9
+  %v23 =l copy %v8
+  call $FN__M0_O0__printf_int (l  %v23, l  %v10)
+  %v11 =w copy 0
+  %ccp12c0 =l extuw %v11
+  %ccp12c1 =l mul %ccp12c0, 1
+  %v12 =l add %v4, %ccp12c1
+  %v13 =s copy s_3.5
+  %v24 =l copy %v12
+  %v25 =d exts %v13
+  call $FN__M0_O0__printf_f64 (l  %v24, d  %v25)
+  %v14 =w copy 0
+  %ccp15c0 =l extuw %v14
+  %ccp15c1 =l mul %ccp15c0, 1
+  %v15 =l add %v6, %ccp15c1
+  %v26 =l copy %v15
+  %_discard_call_0 =w call $FN__M0_O0__printf_leading (l  %v26)
+  %v16 =w copy 0
+  %ccp17c0 =l extuw %v16
+  %ccp17c1 =l mul %ccp17c0, 1
+  %v17 =l add %v6, %ccp17c1
+  %v27 =l copy %v17
+  %_discard_call_1 =w call $FN__M0_O0__printf_trailing (l  %v27)
+  %v18 =w copy 0
+  %v19 =w copy %v18
+  ret %v19
+}
+
+
+function $FN__M1_O0____klep_write_u64(l %v1, l %v2) {
+@block_0
+  %v27 =l alloc1 24
+  %v28 =l alloc1 24
+  %v3 =w copy 0
+  %v4 =w copy 0
+  %v5 =w copy 0
+  %v6 =w copy 0
+  %v7 =w copy 0
+  %v8 =w copy 0
+  %v9 =w copy 0
+  %v10 =w copy 0
+  %v11 =w copy 0
+  %v12 =w copy 0
+  %v13 =w copy 0
+  %v14 =w copy 0
+  %v15 =w copy 0
+  %v16 =w copy 0
+  %v17 =w copy 0
+  %v18 =w copy 0
+  %v19 =w copy 0
+  %v20 =w copy 0
+  %v21 =w copy 0
+  %v22 =w copy 0
+  %v23 =w copy 0
+  %v24 =w copy 0
+  %v25 =w copy 0
+  %v26 =w copy 0
+  storeb %v3, %v27
+  %ma27_el1 =l add %v27, 1
+  storeb %v4, %ma27_el1
+  %ma27_el2 =l add %v27, 2
+  storeb %v5, %ma27_el2
+  %ma27_el3 =l add %v27, 3
+  storeb %v6, %ma27_el3
+  %ma27_el4 =l add %v27, 4
+  storeb %v7, %ma27_el4
+  %ma27_el5 =l add %v27, 5
+  storeb %v8, %ma27_el5
+  %ma27_el6 =l add %v27, 6
+  storeb %v9, %ma27_el6
+  %ma27_el7 =l add %v27, 7
+  storeb %v10, %ma27_el7
+  %ma27_el8 =l add %v27, 8
+  storeb %v11, %ma27_el8
+  %ma27_el9 =l add %v27, 9
+  storeb %v12, %ma27_el9
+  %ma27_el10 =l add %v27, 10
+  storeb %v13, %ma27_el10
+  %ma27_el11 =l add %v27, 11
+  storeb %v14, %ma27_el11
+  %ma27_el12 =l add %v27, 12
+  storeb %v15, %ma27_el12
+  %ma27_el13 =l add %v27, 13
+  storeb %v16, %ma27_el13
+  %ma27_el14 =l add %v27, 14
+  storeb %v17, %ma27_el14
+  %ma27_el15 =l add %v27, 15
+  storeb %v18, %ma27_el15
+  %ma27_el16 =l add %v27, 16
+  storeb %v19, %ma27_el16
+  %ma27_el17 =l add %v27, 17
+  storeb %v20, %ma27_el17
+  %ma27_el18 =l add %v27, 18
+  storeb %v21, %ma27_el18
+  %ma27_el19 =l add %v27, 19
+  storeb %v22, %ma27_el19
+  %ma27_el20 =l add %v27, 20
+  storeb %v23, %ma27_el20
+  %ma27_el21 =l add %v27, 21
+  storeb %v24, %ma27_el21
+  %ma27_el22 =l add %v27, 22
+  storeb %v25, %ma27_el22
+  %ma27_el23 =l add %v27, 23
+  storeb %v26, %ma27_el23
+  blit %v27, %v28, 24
+  %v29 =w copy 24
+  %v30 =w copy %v29
+  %v31 =l copy %v2
+  %v32 =w copy 0
+  %v68 =l extsw %v32
+  %v33 =w ceql %v31, %v68
+  jnz %v33, @block_1, @block_2
+@block_1
+  %v34 =w copy 1
+  %v35 =w sub %v30, %v34
+  %v36 =w copy %v35
+  %v69 =w copy 24
+  call $__klep_bounds_check(w %v69, w %v36, l $str3, w 18)
+  %ccp37c0 =l extuw %v36
+  %ccp37c1 =l mul %ccp37c0, 1
+  %v37 =l add %v28, %ccp37c1
+  %v38 =w copy 48
+  storeb %v38, %v37
+  jmp @block_6
+@block_2
+  jmp @block_3
+@block_3
+  %v44 =l phi @block_2 %v31, @block_4 %v62
+  %v43 =w phi @block_2 %v30, @block_4 %v49
+  %v45 =w copy 0
+  %v70 =l extsw %v45
+  %v46 =w cugtl %v44, %v70
+  jnz %v46, @block_4, @block_5
+@block_4
+  %v47 =w copy 1
+  %v48 =w sub %v43, %v47
+  %v49 =w copy %v48
+  %v50 =l copy 10
+  %v51 =l udiv %v44, %v50
+  %v52 =l copy %v51
+  %v53 =l copy 10
+  %v54 =l mul %v52, %v53
+  %v55 =l sub %v44, %v54
+  %v56 =l copy %v55
+  %v71 =w copy 24
+  call $__klep_bounds_check(w %v71, w %v49, l $str4, w 19)
+  %ccp57c0 =l extuw %v49
+  %ccp57c1 =l mul %ccp57c0, 1
+  %v57 =l add %v28, %ccp57c1
+  %v58 =w copy 48
+  %v72 =l extsw %v58
+  %v59 =l add %v72, %v56
+  %v60 =w extub %v59
+  storeb %v60, %v57
+  %v62 =l copy %v52
+  jmp @block_3
+@block_5
+  jmp @block_6
+@block_6
+  %v63 =w phi @block_1 %v36, @block_5 %v43
+  %v64 =l phi @block_1 %v31, @block_5 %v44
+  %v73 =w copy 24
+  call $__klep_bounds_check(w %v73, w %v63, l $str5, w 19)
+  %ccp65c0 =l extuw %v63
+  %ccp65c1 =l mul %ccp65c0, 1
+  %v65 =l add %v28, %ccp65c1
+  %v66 =w copy 24
+  %v74 =w copy %v66
+  %v67 =w sub %v74, %v63
+  %v75 =l copy %v65
+  call $FN__M1_O0____klep_write_str (l  %v1, l  %v75, w  %v67)
+  ret
+}
+
+
+function $FN__M1_O0____klep_write_i64(l %v1, l %v2) {
+@block_0
+  %v27 =l alloc1 24
+  %v28 =l alloc1 24
+  %v3 =w copy 0
+  %v4 =w copy 0
+  %v5 =w copy 0
+  %v6 =w copy 0
+  %v7 =w copy 0
+  %v8 =w copy 0
+  %v9 =w copy 0
+  %v10 =w copy 0
+  %v11 =w copy 0
+  %v12 =w copy 0
+  %v13 =w copy 0
+  %v14 =w copy 0
+  %v15 =w copy 0
+  %v16 =w copy 0
+  %v17 =w copy 0
+  %v18 =w copy 0
+  %v19 =w copy 0
+  %v20 =w copy 0
+  %v21 =w copy 0
+  %v22 =w copy 0
+  %v23 =w copy 0
+  %v24 =w copy 0
+  %v25 =w copy 0
+  %v26 =w copy 0
+  storeb %v3, %v27
+  %ma27_el1 =l add %v27, 1
+  storeb %v4, %ma27_el1
+  %ma27_el2 =l add %v27, 2
+  storeb %v5, %ma27_el2
+  %ma27_el3 =l add %v27, 3
+  storeb %v6, %ma27_el3
+  %ma27_el4 =l add %v27, 4
+  storeb %v7, %ma27_el4
+  %ma27_el5 =l add %v27, 5
+  storeb %v8, %ma27_el5
+  %ma27_el6 =l add %v27, 6
+  storeb %v9, %ma27_el6
+  %ma27_el7 =l add %v27, 7
+  storeb %v10, %ma27_el7
+  %ma27_el8 =l add %v27, 8
+  storeb %v11, %ma27_el8
+  %ma27_el9 =l add %v27, 9
+  storeb %v12, %ma27_el9
+  %ma27_el10 =l add %v27, 10
+  storeb %v13, %ma27_el10
+  %ma27_el11 =l add %v27, 11
+  storeb %v14, %ma27_el11
+  %ma27_el12 =l add %v27, 12
+  storeb %v15, %ma27_el12
+  %ma27_el13 =l add %v27, 13
+  storeb %v16, %ma27_el13
+  %ma27_el14 =l add %v27, 14
+  storeb %v17, %ma27_el14
+  %ma27_el15 =l add %v27, 15
+  storeb %v18, %ma27_el15
+  %ma27_el16 =l add %v27, 16
+  storeb %v19, %ma27_el16
+  %ma27_el17 =l add %v27, 17
+  storeb %v20, %ma27_el17
+  %ma27_el18 =l add %v27, 18
+  storeb %v21, %ma27_el18
+  %ma27_el19 =l add %v27, 19
+  storeb %v22, %ma27_el19
+  %ma27_el20 =l add %v27, 20
+  storeb %v23, %ma27_el20
+  %ma27_el21 =l add %v27, 21
+  storeb %v24, %ma27_el21
+  %ma27_el22 =l add %v27, 22
+  storeb %v25, %ma27_el22
+  %ma27_el23 =l add %v27, 23
+  storeb %v26, %ma27_el23
+  blit %v27, %v28, 24
+  %v29 =w copy 24
+  %v30 =w copy %v29
+  %v31 =w copy 0
+  %v32 =w copy %v31
+  %v33 =l copy 0
+  %v34 =l copy %v33
+  %v35 =w copy 0
+  %v95 =l extsw %v35
+  %v36 =w csltl %v2, %v95
+  jnz %v36, @block_1, @block_2
+@block_1
+  %v37 =w copy 1
+  %v38 =w copy %v37
+  %v39 =w copy 0
+  %v40 =w copy 1
+  %v96 =l extsw %v40
+  %v41 =l add %v2, %v96
+  %v97 =l extsw %v39
+  %v42 =l sub %v97, %v41
+  %v43 =l copy %v42
+  %v44 =l copy 1
+  %v45 =l add %v43, %v44
+  %v46 =l copy %v45
+  jmp @block_3
+@block_2
+  %v47 =l copy %v2
+  %v48 =l copy %v47
+  jmp @block_3
+@block_3
+  %v49 =w phi @block_1 %v38, @block_2 %v32
+  %v50 =l phi @block_1 %v46, @block_2 %v48
+  %v51 =w copy 0
+  %v98 =l extsw %v51
+  %v52 =w ceql %v50, %v98
+  jnz %v52, @block_4, @block_5
+@block_4
+  %v53 =w copy 1
+  %v54 =w sub %v30, %v53
+  %v55 =w copy %v54
+  %v99 =w copy 24
+  call $__klep_bounds_check(w %v99, w %v55, l $str6, w 18)
+  %ccp56c0 =l extuw %v55
+  %ccp56c1 =l mul %ccp56c0, 1
+  %v56 =l add %v28, %ccp56c1
+  %v57 =w copy 48
+  storeb %v57, %v56
+  jmp @block_9
+@block_5
+  jmp @block_6
+@block_6
+  %v64 =l phi @block_5 %v50, @block_7 %v82
+  %v62 =w phi @block_5 %v30, @block_7 %v69
+  %v65 =w copy 0
+  %v100 =l extsw %v65
+  %v66 =w cugtl %v64, %v100
+  jnz %v66, @block_7, @block_8
+@block_7
+  %v67 =w copy 1
+  %v68 =w sub %v62, %v67
+  %v69 =w copy %v68
+  %v70 =l copy 10
+  %v71 =l udiv %v64, %v70
+  %v72 =l copy %v71
+  %v73 =l copy 10
+  %v74 =l mul %v72, %v73
+  %v75 =l sub %v64, %v74
+  %v76 =l copy %v75
+  %v101 =w copy 24
+  call $__klep_bounds_check(w %v101, w %v69, l $str7, w 19)
+  %ccp77c0 =l extuw %v69
+  %ccp77c1 =l mul %ccp77c0, 1
+  %v77 =l add %v28, %ccp77c1
+  %v78 =w copy 48
+  %v102 =l extsw %v78
+  %v79 =l add %v102, %v76
+  %v80 =w extub %v79
+  storeb %v80, %v77
+  %v82 =l copy %v72
+  jmp @block_6
+@block_8
+  jmp @block_9
+@block_9
+  %v83 =w phi @block_4 %v55, @block_8 %v62
+  %v84 =l phi @block_4 %v50, @block_8 %v64
+  jnz %v49, @block_10, @block_11
+@block_10
+  %v85 =w copy 1
+  %v86 =w sub %v83, %v85
+  %v87 =w copy %v86
+  %v103 =w copy 24
+  call $__klep_bounds_check(w %v103, w %v87, l $str8, w 18)
+  %ccp88c0 =l extuw %v87
+  %ccp88c1 =l mul %ccp88c0, 1
+  %v88 =l add %v28, %ccp88c1
+  %v89 =w copy 45
+  storeb %v89, %v88
+  jmp @block_11
+@block_11
+  %v91 =w phi @block_9 %v83, @block_10 %v87
+  %v104 =w copy 24
+  call $__klep_bounds_check(w %v104, w %v91, l $str9, w 19)
+  %ccp92c0 =l extuw %v91
+  %ccp92c1 =l mul %ccp92c0, 1
+  %v92 =l add %v28, %ccp92c1
+  %v93 =w copy 24
+  %v105 =w copy %v93
+  %v94 =w sub %v105, %v91
+  %v106 =l copy %v92
+  call $FN__M1_O0____klep_write_str (l  %v1, l  %v106, w  %v94)
+  ret
+}
+
+
+function l $FN__M1_O0__write(l %v1) {
+@block_0
+  %v2 =l copy %v1
+  ret %v2
+}
+
+
+function l $FN__M1_O1__write(l %v1, :t1 %v2) {
+@block_0
+  %v3 =l add %v2, 8
+  %v4 =w copy 0
+  %v10 =w loaduw %v3
+  %v11 =w copy %v4
+  %v5 =w cugtw %v10, %v11
+  jnz %v5, @block_1, @block_2
+@block_1
+  %v6 =w copy 0
+  %rp12_ptr =l add %v2, 8
+  %v12 =w loaduw %rp12_ptr
+  call $__klep_bounds_check(w %v12, w %v6, l $str10, w 19)
+  %v13 =l loadl %v2
+  %ccp7c0 =l extuw %v6
+  %ccp7c1 =l mul %ccp7c0, 1
+  %v7 =l add %v13, %ccp7c1
+  %v8 =l add %v2, 8
+  %v14 =w loaduw %v8
+  call $FN__M1_O0____klep_write_str (l  %v1, l  %v7, w  %v14)
+  jmp @block_2
+@block_2
+  %v9 =l copy %v1
+  ret %v9
+}
+
+
+function l $FN__M1_O2__write(l %v1, ub %v2_raw) {
+@block_0
+  %v2 =w extub %v2_raw
+  %v3 =l alloc1 1
+  %v4 =l alloc1 1
+  storeb %v2, %v3
+  blit %v3, %v4, 1
+  %v5 =w copy 0
+  %ccp6c0 =l extuw %v5
+  %ccp6c1 =l mul %ccp6c0, 1
+  %v6 =l add %v4, %ccp6c1
+  %v7 =w copy 1
+  %v9 =l copy %v6
+  %v10 =w copy %v7
+  call $FN__M1_O0____klep_write_str (l  %v1, l  %v9, w  %v10)
+  %v8 =l copy %v1
+  ret %v8
+}
+
+
+function l $FN__M1_O3__write(l %v1, ub %v2_raw) {
+@block_0
+  %v2 =w extub %v2_raw
+  %v3 =l alloc1 4
+  %v4 =l alloc1 4
+  %v8 =l alloc1 5
+  %v9 =l alloc1 5
+  jnz %v2, @block_1, @block_2
+@block_1
+  %v14 =l copy $str11
+  blit %v14, %v3, 4
+  blit %v3, %v4, 4
+  %v5 =w copy 0
+  %ccp6c0 =l extuw %v5
+  %ccp6c1 =l mul %ccp6c0, 1
+  %v6 =l add %v4, %ccp6c1
+  %v7 =w copy 4
+  %v15 =l copy %v6
+  %v16 =w copy %v7
+  call $FN__M1_O0____klep_write_str (l  %v1, l  %v15, w  %v16)
+  jmp @block_3
+@block_2
+  %v17 =l copy $str12
+  blit %v17, %v8, 5
+  blit %v8, %v9, 5
+  %v10 =w copy 0
+  %ccp11c0 =l extuw %v10
+  %ccp11c1 =l mul %ccp11c0, 1
+  %v11 =l add %v9, %ccp11c1
+  %v12 =w copy 5
+  %v18 =l copy %v11
+  %v19 =w copy %v12
+  call $FN__M1_O0____klep_write_str (l  %v1, l  %v18, w  %v19)
+  jmp @block_3
+@block_3
+  %v13 =l copy %v1
+  ret %v13
+}
+
+
+function l $FN__M1_O4__write(l %v1, sb %v2_raw) {
+@block_0
+  %v2 =w extsb %v2_raw
+  %v3 =l extsb %v2
+  call $FN__M1_O0____klep_write_i64 (l  %v1, l  %v3)
+  %v4 =l copy %v1
+  ret %v4
+}
+
+
+function l $FN__M1_O5__write(l %v1, sh %v2_raw) {
+@block_0
+  %v2 =w extsh %v2_raw
+  %v3 =l extsh %v2
+  call $FN__M1_O0____klep_write_i64 (l  %v1, l  %v3)
+  %v4 =l copy %v1
+  ret %v4
+}
+
+
+function l $FN__M1_O6__write(l %v1, w %v2) {
+@block_0
+  %v3 =l extsw %v2
+  call $FN__M1_O0____klep_write_i64 (l  %v1, l  %v3)
+  %v4 =l copy %v1
+  ret %v4
+}
+
+
+function l $FN__M1_O7__write(l %v1, l %v2) {
+@block_0
+  call $FN__M1_O0____klep_write_i64 (l  %v1, l  %v2)
+  %v3 =l copy %v1
+  ret %v3
+}
+
+
+function l $FN__M1_O8__write(l %v1, ub %v2_raw) {
+@block_0
+  %v2 =w extub %v2_raw
+  %v3 =l extub %v2
+  call $FN__M1_O0____klep_write_u64 (l  %v1, l  %v3)
+  %v4 =l copy %v1
+  ret %v4
+}
+
+
+function l $FN__M1_O9__write(l %v1, uh %v2_raw) {
+@block_0
+  %v2 =w extuh %v2_raw
+  %v3 =l extuh %v2
+  call $FN__M1_O0____klep_write_u64 (l  %v1, l  %v3)
+  %v4 =l copy %v1
+  ret %v4
+}
+
+
+function l $FN__M1_O10__write(l %v1, w %v2) {
+@block_0
+  %v3 =l extuw %v2
+  call $FN__M1_O0____klep_write_u64 (l  %v1, l  %v3)
+  %v4 =l copy %v1
+  ret %v4
+}
+
+
+function l $FN__M1_O11__write(l %v1, l %v2) {
+@block_0
+  call $FN__M1_O0____klep_write_u64 (l  %v1, l  %v2)
+  %v3 =l copy %v1
+  ret %v3
+}
+
+
+function l $FN__M1_O12__write(l %v1, s %v2) {
+@block_0
+  %v3 =d exts %v2
+  call $FN__M1_O0____klep_write_f64 (l  %v1, d  %v3)
+  %v4 =l copy %v1
+  ret %v4
+}
+
+
+function l $FN__M1_O13__write(l %v1, d %v2) {
+@block_0
+  call $FN__M1_O0____klep_write_f64 (l  %v1, d  %v2)
+  %v3 =l copy %v1
+  ret %v3
+}
+
+
+function $FN__M1_O0__print(:t1 %v1) {
+@block_0
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O1__write (l  %v2, :t1  %v1)
+  ret
+}
+
+
+function $FN__M1_O1__print(ub %v1_raw) {
+@block_0
+  %v1 =w extub %v1_raw
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O2__write (l  %v2, ub  %v1)
+  ret
+}
+
+
+function $FN__M1_O2__print(ub %v1_raw) {
+@block_0
+  %v1 =w extub %v1_raw
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O3__write (l  %v2, ub  %v1)
+  ret
+}
+
+
+function $FN__M1_O3__print(sb %v1_raw) {
+@block_0
+  %v1 =w extsb %v1_raw
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O4__write (l  %v2, sb  %v1)
+  ret
+}
+
+
+function $FN__M1_O4__print(sh %v1_raw) {
+@block_0
+  %v1 =w extsh %v1_raw
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O5__write (l  %v2, sh  %v1)
+  ret
+}
+
+
+function $FN__M1_O5__print(w %v1) {
+@block_0
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O6__write (l  %v2, w  %v1)
+  ret
+}
+
+
+function $FN__M1_O6__print(l %v1) {
+@block_0
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O7__write (l  %v2, l  %v1)
+  ret
+}
+
+
+function $FN__M1_O7__print(ub %v1_raw) {
+@block_0
+  %v1 =w extub %v1_raw
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O8__write (l  %v2, ub  %v1)
+  ret
+}
+
+
+function $FN__M1_O8__print(uh %v1_raw) {
+@block_0
+  %v1 =w extuh %v1_raw
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O9__write (l  %v2, uh  %v1)
+  ret
+}
+
+
+function $FN__M1_O9__print(w %v1) {
+@block_0
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O10__write (l  %v2, w  %v1)
+  ret
+}
+
+
+function $FN__M1_O10__print(l %v1) {
+@block_0
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O11__write (l  %v2, l  %v1)
+  ret
+}
+
+
+function $FN__M1_O11__print(s %v1) {
+@block_0
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O12__write (l  %v2, s  %v1)
+  ret
+}
+
+
+function $FN__M1_O12__print(d %v1) {
+@block_0
+  %v2 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O13__write (l  %v2, d  %v1)
+  ret
+}
+
+
+function $FN__M1_O13__print(:t1 %v2) {
+@block_0
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O1__write (l  %v3, :t1  %v2)
+  ret
+}
+
+
+function $FN__M1_O14__print(ub %v2_raw) {
+@block_0
+  %v2 =w extub %v2_raw
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O2__write (l  %v3, ub  %v2)
+  ret
+}
+
+
+function $FN__M1_O15__print(ub %v2_raw) {
+@block_0
+  %v2 =w extub %v2_raw
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O3__write (l  %v3, ub  %v2)
+  ret
+}
+
+
+function $FN__M1_O16__print(sb %v2_raw) {
+@block_0
+  %v2 =w extsb %v2_raw
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O4__write (l  %v3, sb  %v2)
+  ret
+}
+
+
+function $FN__M1_O17__print(sh %v2_raw) {
+@block_0
+  %v2 =w extsh %v2_raw
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O5__write (l  %v3, sh  %v2)
+  ret
+}
+
+
+function $FN__M1_O18__print(w %v2) {
+@block_0
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O6__write (l  %v3, w  %v2)
+  ret
+}
+
+
+function $FN__M1_O19__print(l %v2) {
+@block_0
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O7__write (l  %v3, l  %v2)
+  ret
+}
+
+
+function $FN__M1_O20__print(ub %v2_raw) {
+@block_0
+  %v2 =w extub %v2_raw
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O8__write (l  %v3, ub  %v2)
+  ret
+}
+
+
+function $FN__M1_O21__print(uh %v2_raw) {
+@block_0
+  %v2 =w extuh %v2_raw
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O9__write (l  %v3, uh  %v2)
+  ret
+}
+
+
+function $FN__M1_O22__print(w %v2) {
+@block_0
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O10__write (l  %v3, w  %v2)
+  ret
+}
+
+
+function $FN__M1_O23__print(l %v2) {
+@block_0
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O11__write (l  %v3, l  %v2)
+  ret
+}
+
+
+function $FN__M1_O24__print(s %v2) {
+@block_0
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O12__write (l  %v3, s  %v2)
+  ret
+}
+
+
+function $FN__M1_O25__print(d %v2) {
+@block_0
+  %v3 =l call $FN__M1_O0__stdout ()
+  %v5 =l call $FN__M1_O13__write (l  %v3, d  %v2)
+  ret
+}
+
+
+function :t0 $FN__M1_O0__read_line() {
+@block_0
+  %v2 =l alloc4 4
+  %v4 =l alloc1 1
+  %v7 =l alloc8 24
+  %v9 =l alloc8 16
+  %v10 =l alloc8 24
+  %v1 =w copy 0
+  storew %v1, %v2
+  %v3 =w copy 0
+  storeb %v3, %v4
+  %v12 =l copy %v2
+  %v13 =l copy %v4
+  %v5 =l call $FN__M1_O0____klep_read_line (l  %v12, l  %v13)
+  %v6 =l copy %v5
+  %v14 =w loadub %v4
+  jnz %v14, @block_1, @block_2
+@block_1
+  %me_disc7 =w copy 0
+  storeb %me_disc7, %v7
+  %v8 =l copy %v7
+  ret %v8
+@block_2
+  %v15 =w loaduw %v2
+  storel %v6, %v9
+  %bi_0_len_ptr =l add %v9, 8
+  storew %v15, %bi_0_len_ptr
+  %bi_0_cap_ptr =l add %v9, 12
+  storew %v15, %bi_0_cap_ptr
+  %me_disc10 =w copy 1
+  storeb %me_disc10, %v10
+  %ei10off0 =l add %v10, 8
+  blit %v9, %ei10off0, 16
+  %v11 =l copy %v10
+  ret %v11
+}
+
+
+function $FN__M0_O0__printf_int(l %v1, l %v2) {
+@block_0
+  call $printf (l  %v1, ..., l  %v2)
+  ret
+}
+
+
+function $FN__M0_O0__printf_f64(l %v1, d %v2) {
+@block_0
+  call $printf (l  %v1, ..., d  %v2)
+  ret
+}
+
+
+function w $FN__M0_O0__printf_leading(l %v1) {
+@block_0
+  %v2 =w call $printf (..., l  %v1)
+  ret %v2
+}
+
+
+function w $FN__M0_O0__printf_trailing(l %v1) {
+@block_0
+  %v2 =w call $printf (l  %v1, ...)
+  ret %v2
+}
+
+
+function l $FN__M1_O0__stdout() {
+@block_0
+  %v1 =l call $__klep_stdout ()
+  ret %v1
+}
+
+
+function $FN__M1_O0____klep_write_str(l %v1, l %v2, w %v3) {
+@block_0
+  call $__klep_write_str (l  %v1, l  %v2, w  %v3)
+  ret
+}
+
+
+function $FN__M1_O0____klep_write_f64(l %v1, d %v2) {
+@block_0
+  call $__klep_write_f64 (l  %v1, d  %v2)
+  ret
+}
+
+
+function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
+@block_0
+  %v3 =l call $__klep_read_line (l  %v1, l  %v2)
+  ret %v3
+}
+
+
+data $str0 = { b 37 108 105 10 0, b 0 }
+data $str1 = { b 37 102 10 0, b 0 }
+data $str2 = { b 111 107 0, b 0 }
+data $str3 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 51 55 58 57, b 0 }
+data $str4 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 52 51 58 49 51, b 0 }
+data $str5 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 52 55 58 50 56, b 0 }
+data $str6 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 54 55 58 57, b 0 }
+data $str7 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 55 51 58 49 51, b 0 }
+data $str8 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 55 57 58 57, b 0 }
+data $str9 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 56 49 58 50 56, b 0 }
+data $str10 = { b 115 116 100 47 98 97 115 101 46 107 108 101 112 58 57 48 58 51 50, b 0 }
+data $str11 = { b 116 114 117 101, b 0 }
+data $str12 = { b 102 97 108 115 101, b 0 }

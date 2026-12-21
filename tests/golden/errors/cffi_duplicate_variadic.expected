@@ -1,0 +1,4 @@
+
+errors/cffi_duplicate_variadic.klep:3:38: error: duplicate '...' in extern function parameter list
+  extern void foo(char* s, ..., int x, ...)
+                                       ^^^

@@ -105,6 +105,12 @@ SVList p_tokenize(const SourceInfo source_info) {
             continue;
         }
 
+        if (c == '.' && i + 2 < text.len && text.start[i + 1] == '.' && text.start[i + 2] == '.') {
+            SVList_push(&ot, SV_lrslice_from_SV(&text, i, 3));
+            i += 3;
+            continue;
+        }
+
         if (p_is_single_char_token(c)) {
             if (i + 1 < text.len && p_is_double_char_token(c, text.start[i + 1])) {
                 SVList_push(&ot, SV_lrslice_from_SV(&text, i, 2));

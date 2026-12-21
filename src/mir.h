@@ -259,6 +259,8 @@ typedef struct {
             TC_typeid_LIST arg_types;
             bool_LIST arg_is_bound;
             TC_typeid ret_type;
+            bool is_variadic;
+            size_t variadic_start_idx;
         } call;
         struct {
             MIR_temporal_id dest;

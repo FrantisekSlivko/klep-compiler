@@ -1,0 +1,9 @@
+// TEST: error
+
+extern void foo(char* s, ..., int x, ...)
+    into
+    Void foo_dup(Ref<Char> s, Int32 x);
+
+Int main() {
+    return 0;
+}

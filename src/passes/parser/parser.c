@@ -3837,6 +3837,8 @@ void P_get_top_extern_fn(Parser* p) {
     const Identifier c_fn_name = P_to_identifier(p, raw_c_fn_name);
 
     CFFI_c_fn_arg_LIST c_args = CFFI_c_fn_arg_LIST_new();
+    bool is_variadic = false;
+    size_t variadic_start_idx = 0;
 
     P_require_next_be(p, TT_StartBracket, SV_from_str_len("(", 1));
 
@@ -3846,6 +3848,26 @@ void P_get_top_extern_fn(Parser* p) {
         if (Token_cmp(f1, ")")) {
             P_next_token(p);
             break;
+        }
+        if (Token_cmp(f1, "...")) {
+            const Token ellipsis_tok = P_next_token(p);
+            if (is_variadic) {
+                P_syntax_error(p, ellipsis_tok, SV_from_str("duplicate '...' in extern function parameter list"));
+                exit(1);
+            }
+            is_variadic = true;
+            variadic_start_idx = c_args.len;
+
+            P_require_having_next_token(p, TT_EndBracket);
+            const Token f2 = P_next_token(p);
+            if (Token_cmp(f2, ")")) {
+                break;
+            }
+            if (!Token_cmp(f2, ",")) {
+                P_syntax_error(p, f2, SV_from_str("expected either ')' or ','"));
+                exit(1);
+            }
+            continue;
         }
         const CFFI_c_typeuse t = P_get_c_typeuse(p, false);
         P_require_having_next_token(p, TT_Identifier);
@@ -3941,6 +3963,8 @@ void P_get_top_extern_fn(Parser* p) {
 
         ret,
         args,
+        is_variadic,
+        variadic_start_idx,
     };
 
     CFFI_IR_extern_fn_LIST_push(&p->external_functions, extern_fn);
