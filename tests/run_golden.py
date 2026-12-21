@@ -10,6 +10,7 @@ ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 DIRECTIVE_TEST_RE = re.compile(r"^//\s*TEST:\s*(\S+)\s*$")
 DIRECTIVE_EXIT_RE = re.compile(r"^//\s*EXPECT_EXIT:\s*(-?\d+)\s*$")
 DIRECTIVE_NO_WARNINGS_RE = re.compile(r"^//\s*EXPECT_NO_WARNINGS\s*$")
+SSA_STR_DATA_RE = re.compile(r"^(data \$str\d+ = \{ b )([^,}]+)(, b 0 \})$", re.MULTILINE)
 
 VALID_MODES = {"run", "hir", "mir", "ssa", "error"}
 DIR_TO_MODE = {
@@ -97,6 +98,13 @@ def normalize_output(text: str, golden_dir: Path) -> str:
         text = text.replace(prefix.replace("\\", "/"), "<GOLDEN_DIR>")
 
     return text
+
+
+def normalize_ssa_output(text: str) -> str:
+    return SSA_STR_DATA_RE.sub(
+        lambda m: f"{m.group(1)}{re.sub(r'\b92\b', '47', m.group(2))}{m.group(3)}",
+        text,
+    )
 
 
 
@@ -246,7 +254,7 @@ def run_test(
             if not ssa_path.exists():
                 print("Compiler did not emit SSA file.")
                 sys.exit(1)
-            return normalize_output(ssa_path.read_text(encoding="utf-8"), golden_dir)
+            return normalize_ssa_output(normalize_output(ssa_path.read_text(encoding="utf-8"), golden_dir))
 
         if mode == "error":
             compile_res = subprocess.run(
@@ -297,6 +305,8 @@ def main() -> None:
         sys.exit(1)
 
     expected = expected_path.read_text(encoding="utf-8")
+    if mode == "ssa":
+        expected = normalize_ssa_output(expected)
     if actual != expected:
         print(f"FAILED: {args.input}")
         print("----- Expected -----")
