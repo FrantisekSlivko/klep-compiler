@@ -17,7 +17,7 @@ bool is_operator(const char c) {
 
 
 static inline bool p_is_whitespace(const char c) {
-    return c == ' ' || c == '\n' || c == '\t';
+    return c == ' ' || c == '\n' || c == '\r' || c == '\t';
 }
 
 static inline bool p_is_single_char_token(const char c) {

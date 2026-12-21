@@ -142,6 +142,8 @@ def run_test(
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             if compile_res.returncode != 0:
                 print("Compiler exited with error:")
@@ -160,6 +162,8 @@ def run_test(
                 cwd=tmpdir,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             if exec_res.returncode != expect_exit:
                 print(f"Program exited with code {exec_res.returncode}, expected {expect_exit}:")
@@ -180,6 +184,8 @@ def run_test(
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             if compile_res.returncode != 0:
                 print("Compiler exited with error:")
@@ -200,6 +206,8 @@ def run_test(
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             if compile_res.returncode != 0:
                 print("Compiler exited with error:")
@@ -217,6 +225,8 @@ def run_test(
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             if compile_res.returncode == 0:
                 print("Expected compilation to fail, but it succeeded.")
@@ -227,6 +237,11 @@ def run_test(
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--compiler", required=True)
     parser.add_argument("--input", required=True)

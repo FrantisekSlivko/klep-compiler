@@ -127,6 +127,9 @@ TokenLocation locate_token(const SV* source, const SV* token) {
 
     size_t char_num_end = char_num;
     for (; i < source->len && source->start[i] != '\n'; i++) char_num_end++;
+    if (i > 0 && source->start[i - 1] == '\r' && char_num_end > char_num) {
+        char_num_end--;
+    }
 
     return (TokenLocation) {
         .line_start = r_line_start ? (size_t)(r_line_start - source->start) : i,
@@ -157,7 +160,8 @@ static void print_code_diagnostic(
         const size_t remaining = source->len - token_start;
         const size_t clamped_len = token->len < remaining ? token->len : remaining;
         size_t effective_end = token_start + clamped_len;
-        while (effective_end > token_start && source->start[effective_end - 1] == '\n') {
+        while (effective_end > token_start &&
+               (source->start[effective_end - 1] == '\n' || source->start[effective_end - 1] == '\r')) {
             effective_end--;
         }
 
@@ -173,7 +177,11 @@ static void print_code_diagnostic(
                 while (line_end < source->len && source->start[line_end] != '\n') {
                     line_end++;
                 }
-                const SV line = SV_from_str_len(source->start + line_start, line_end - line_start);
+                size_t print_end = line_end;
+                if (print_end > line_start && source->start[print_end - 1] == '\r') {
+                    print_end--;
+                }
+                const SV line = SV_from_str_len(source->start + line_start, print_end - line_start);
                 fprintf(stderr, "  ");
                 print_expanded_line(&line);
                 putc('\n', stderr);
