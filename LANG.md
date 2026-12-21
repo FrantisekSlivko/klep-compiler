@@ -132,7 +132,7 @@ Using a value whose state is not `init` is an ownership error. This includes `mo
 The diagnostic carries a hint pointing to the variable declaration.
 
 ```text
-List<Int> a = [1, 2, 3];
+mut List<Int> a = [1, 2, 3];
 List<Int> b = a;     // a is moved
 List<Int> c = a;     // error: use of moved value 'a'
 a = [4];             // a is initialized again; valid
@@ -206,14 +206,14 @@ A borrow refers to a *place*: a variable plus a path of projections (field, inde
 A borrow lasts from its creation until the last use of the reference (or of any value derived from it). Dropping a reference does not count as a use, and an unused `phi` result does not keep incoming borrows live. A borrow whose reference is never used afterwards conflicts with nothing.
 
 ```text
-List<Int> xs = [1, 2];
+mut List<Int> xs = [1, 2];
 Ref<List<Int>> r = xs;
 print(r.len);
 xs.push(3);          // valid: r is not used afterwards
 ```
 
 ```text
-List<Int> xs = [1, 2];
+mut List<Int> xs = [1, 2];
 Ref<List<Int>> r = xs;
 xs.push(3);          // error: cannot borrow value as mutable because it is already borrowed
 print(r.len);
@@ -509,7 +509,7 @@ struct Important {
 }
 
 @must_use
-generic enum Result<T> {
+generic enum Outcome<T> {
     Ok(T),
     Err
 }
@@ -518,13 +518,13 @@ Important make_important() {
     return new Important { value = 42 };
 }
 
-Result<Int> make_result() {
-    return new Result::Ok(1);
+Outcome<Int> make_outcome() {
+    return new Outcome::Ok(1);
 }
 
 Int main() {
     Important imp = make_important(); // valid: return value is consumed
-    make_result();                    // compile-time error: @must_use return value discarded
+    make_outcome();                   // compile-time error: @must_use return value discarded
     return 0;
 }
 ```
@@ -582,10 +582,10 @@ declaring that such function does not return any value.
 examples:
 ```text
 Int main(Slice<Slice<Char>> args) {
-    Uint n = 0;
+    mut Uint n = 0;
     while n < args.len {
         Slice<Char> arg = args[n];
-        print("arg ", n+1, " is '", arg, "'\n");
+        print!("arg ", n+1, " is '", arg, "'\n");
         n += 1;
     }
     return 0;
@@ -593,6 +593,43 @@ Int main(Slice<Slice<Char>> args) {
 
 Void exit_successfully() {
     exit(0);
+}
+```
+
+### program entry point (`main`)
+
+Every executable program must define a `main` function in the entry module. `main` cannot be overloaded.
+
+- **Valid return types**:
+  - `Void` — program implicitly exits with status `0`.
+  - `Int32` (or alias `Int`) — returned value is used as the process exit status.
+  - `Uint32` (or alias `Uint`) — returned value is used as the process exit status.
+- **Valid parameter lists**:
+  - `()` — no parameters.
+  - `(Slice<Slice<Char>> <name>)` — receives command-line arguments (`argc`/`argv` converted into a slice of string slices). The parameter cannot be marked `bound`.
+
+All valid `main` signatures:
+- `Void main()`
+- `Void main(Slice<Slice<Char>> args)`
+- `Int32 main()` / `Int main()`
+- `Int32 main(Slice<Slice<Char>> args)` / `Int main(Slice<Slice<Char>> args)`
+- `Uint32 main()` / `Uint main()`
+- `Uint32 main(Slice<Slice<Char>> args)` / `Uint main(Slice<Slice<Char>> args)`
+
+```text
+Void main() {
+    print("hello\n");
+}
+
+Int32 main(Slice<Slice<Char>> args) {
+    if args.len < 2 {
+        return 1;
+    }
+    return 0;
+}
+
+Uint main() {
+    return 0;
 }
 ```
 
@@ -660,7 +697,7 @@ Built-in functions are available in all modules without explicit imports and par
 - `generic Void reserve<T>(MutRef<List<T>> self, Uint32 min_cap)` — ensures the list has capacity for at least `min_cap` elements.
 
 ```text
-List<Int32> xs = [];
+mut List<Int32> xs = [];
 xs.reserve(8);
 xs.push(10);
 xs.push(20);
@@ -881,7 +918,7 @@ if a == 1 {
 } else if a == 3 {
     b = a + 3;
 } else {
-    print("error, a is ", a, "\n");
+    print!("error, a is ", a, "\n");
     exit(1);
 }
 ```
@@ -892,10 +929,10 @@ general syntax is `while <expr> { <stmts> }`
 
 example:
 ```text
-Uint i = 0;
+mut Uint i = 0;
 while i < 10 {
     i += 1;
-    print("i is ", i);
+    print!("i is ", i);
 }
 ```
 
@@ -938,11 +975,11 @@ match c {
     Color::Green => { print("Green"); }
     Color::Blue => { print("Blue"); }
     Color::Any(r, g, b) => {
-        print("Any color (", r, ", ", g, ", ", b, ")");
+        print!("Any color (", r, ", ", g, ", ", b, ")");
     }
 }
 
-Option<List<Char>> res = read_line();
+mut Option<List<Char>> res = read_line();
 match mut res {
     Option::Some(list) => {
         list.push('_');
