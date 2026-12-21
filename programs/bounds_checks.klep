@@ -1,5 +1,6 @@
 // upon execution of compiled executable from this program, it should exit with bound check error
 
+import std::io::{*};
 Int main() {
 	mut List<Int> n = [1,2,3];
 	print!("n[2]='", n[2], "'\n");

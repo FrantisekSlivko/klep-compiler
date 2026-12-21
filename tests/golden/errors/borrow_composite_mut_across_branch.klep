@@ -1,5 +1,6 @@
 // TEST: error
 
+import std::io::{*};
 struct MutHolder {
     MutRef<Int> m;
 }

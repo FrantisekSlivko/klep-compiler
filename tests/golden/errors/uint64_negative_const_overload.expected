@@ -1,5 +1,5 @@
 
-errors/uint64_negative_const_overload.klep:8:5: type error: no matching overload for function 'abc' with argument types (Int32)
+errors/uint64_negative_const_overload.klep:9:5: type error: no matching overload for function 'abc' with argument types (Int32)
       abc(-1);
       ^^^
 note: candidate: Void abc(Uint64 x)

@@ -1,0 +1,93 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::fs::{*};
+
+Void print_err(Ref<FsError> err) {
+    match err {
+        FsError::NotFound => { println("NotFound"); },
+        FsError::PermissionDenied => { println("PermissionDenied"); },
+        FsError::AlreadyExists => { println("AlreadyExists"); },
+        FsError::InvalidInput => { println("InvalidInput"); },
+        FsError::IsADirectory => { println("IsADirectory"); },
+        FsError::IoError => { println("IoError"); },
+    }
+}
+
+Int main() {
+    Slice<Char> path = "klep_test_whole_file.tmp";
+
+    if exists(path) {
+        remove_file(path);
+    }
+
+    println(exists(path));
+
+    Result<Unit, FsError> w1 = write_file(path, "hello");
+    match w1 {
+        Result::Ok(_) => { println("wrote"); },
+        Result::Err(e) => { print_err(e); },
+    }
+
+    println(exists(path));
+
+    Result<Unit, FsError> a1 = append_file(path, " world");
+    match a1 {
+        Result::Ok(_) => { println("appended"); },
+        Result::Err(e) => { print_err(e); },
+    }
+
+    Result<List<Char>, FsError> r1 = read_to_string(path);
+    match r1 {
+        Result::Ok(s) => { println(s); },
+        Result::Err(e) => { print_err(e); },
+    }
+
+    Array<Uint8, 4> raw = [65, 0, 255, 66];
+    Result<Unit, FsError> wb = write_bytes(path, raw);
+    match wb {
+        Result::Ok(_) => {},
+        Result::Err(e) => { print_err(e); },
+    }
+
+    Result<List<Uint8>, FsError> rb = read_bytes(path);
+    match rb {
+        Result::Ok(b) => {
+            println(b.len);
+            println(b[0]);
+            println(b[1]);
+            println(b[2]);
+            println(b[3]);
+        },
+        Result::Err(e) => { print_err(e); },
+    }
+
+    // Empty write and read
+    Result<Unit, FsError> w2 = write_file(path, "");
+    match w2 {
+        Result::Ok(_) => {},
+        Result::Err(e) => { print_err(e); },
+    }
+    Result<List<Char>, FsError> r2 = read_to_string(path);
+    match r2 {
+        Result::Ok(s) => { println(s.len); },
+        Result::Err(e) => { print_err(e); },
+    }
+
+    Result<Unit, FsError> rm = remove_file(path);
+    match rm {
+        Result::Ok(_) => { println("removed"); },
+        Result::Err(e) => { print_err(e); },
+    }
+
+    println(exists(path));
+
+    Result<List<Char>, FsError> r3 = read_to_string(path);
+    match r3 {
+        Result::Ok(s) => { println("unexpected"); },
+        Result::Err(e) => { print_err(e); },
+    }
+
+    return 0;
+}

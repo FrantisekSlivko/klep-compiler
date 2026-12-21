@@ -1,5 +1,6 @@
 // TEST: error
 
+import std::io::{*};
 Int main() {
 	List<List<Int>> lst = [[1,2], [3]];
 	List<Int> x = lst[0];

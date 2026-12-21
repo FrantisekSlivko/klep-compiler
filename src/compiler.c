@@ -43,19 +43,77 @@ static SV get_parent_dir(const SV file_path) {
     }
     return SV_from_str_len(".", 1);
 }
-static SV resolve_and_canonicalize_import_path(const SourceInfo* restrict importing_source_info, const IR_import* restrict import_stmt) {
-    const SV parent_dir = get_parent_dir(importing_source_info->source_filename);
+static SV resolve_and_canonicalize_import_path(
+    const SourceInfo* restrict importing_source_info,
+    const IR_import* restrict import_stmt,
+    bool* restrict out_is_std,
+    SV* restrict out_std_display_path
+) {
+    *out_is_std = false;
+    *out_std_display_path = (SV){0};
     const SpannedIdentifier_LIST segs = import_stmt->module_path;
     if (segs.len == 0) {
         fprintf(stderr, "Invalid empty import module_path\n");
         exit(1);
     }
+    const size_t ext_len = sizeof(".klep") - 1;
+    if (SV_pv_cmp_eq(&segs.array[0].span.sv, "std", 3)) {
+        // display_path: "std/std.klep" or "std/std/<seg_1>/.../<seg_n>.klep"
+        // rel_path (display_path + 4): "std.klep" or "std/<seg_1>/.../<seg_n>.klep"
+        size_t display_len = (sizeof("std/std") - 1) + ext_len;
+        for (size_t i = 1; i < segs.len; i++) {
+            display_len += 1 + segs.array[i].span.sv.len;
+        }
+        char* display_path = malloc(display_len + 1);
+        if (display_path == NULL) {
+            perror("malloc");
+            exit(1);
+        }
+        size_t pos = 0;
+        memcpy(display_path + pos, "std/std", sizeof("std/std") - 1);
+        pos += sizeof("std/std") - 1;
+        for (size_t i = 1; i < segs.len; i++) {
+            display_path[pos++] = '/';
+            const SV seg_sv = segs.array[i].span.sv;
+            memcpy(display_path + pos, seg_sv.start, seg_sv.len);
+            pos += seg_sv.len;
+        }
+        memcpy(display_path + pos, ".klep", ext_len);
+        pos += ext_len;
+        display_path[pos] = '\0';
+
+        const char* rel_path = display_path + (sizeof("std/") - 1);
+        char std_path_buf[1024];
+        const char* resolved = NULL;
+        if (try_resolve_std_file_path(rel_path, std_path_buf, sizeof(std_path_buf))) {
+            resolved = path_canonicalize(std_path_buf);
+        }
+        if (resolved == NULL) {
+            const size_t msg_cap = display_len + 64;
+            char* msg_buf = malloc(msg_cap);
+            if (msg_buf == NULL) {
+                perror("malloc");
+                free(display_path);
+                exit(1);
+            }
+            const int msg_len = snprintf(msg_buf, msg_cap, "failed to resolve import path '%s'", rel_path);
+            const SV msg_sv = SV_from_str_len(msg_buf, msg_len > 0 ? (size_t)msg_len : 0);
+            syntax_error(&importing_source_info->source, &importing_source_info->source_filename, &import_stmt->span.sv, &msg_sv);
+            free(msg_buf);
+            free(display_path);
+            exit(1);
+        }
+        *out_is_std = true;
+        *out_std_display_path = SV_from_str_len(display_path, display_len);
+        return SV_from_str(resolved);
+    }
+
+    const SV parent_dir = get_parent_dir(importing_source_info->source_filename);
     // "<parent_dir>/<seg_0>/<seg_1>...<seg_n>.klep\0"
     size_t total_len = parent_dir.len;
     for (size_t i = 0; i < segs.len; i++) {
         total_len += 1 + segs.array[i].span.sv.len; // '/' + segment
     }
-    const size_t ext_len = sizeof(".klep") - 1;
     total_len += ext_len;
     char* raw_path = malloc(total_len + 1);
     if (raw_path == NULL) {
@@ -154,7 +212,9 @@ static ModulePathId register_module_path(
         .source_info = {0},
         .parser = {0},
         .parsed = false,
-        .source_loaded = false
+        .source_loaded = false,
+        .is_std_module = false,
+        .std_display_path = {0}
     });
 
 #ifndef NDEBUG
@@ -340,9 +400,12 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         if (!modules.array[unparsed_idx].source_loaded) {
             const SV canon_path = modules.array[unparsed_idx].canonical_path;
             const SV file_source = load_file_contents(canon_path.start);
+            const SV display_filename = modules.array[unparsed_idx].is_std_module
+                ? modules.array[unparsed_idx].std_display_path
+                : path_relative_to_base(canon_path, canonical_cwd);
             modules.array[unparsed_idx].source_info = (SourceInfo) {
                 .source = file_source,
-                .source_filename = path_relative_to_base(canon_path, canonical_cwd),
+                .source_filename = display_filename,
                 .module_path_id = modules.array[unparsed_idx].id
             };
             modules.array[unparsed_idx].source_loaded = true;
@@ -355,12 +418,25 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         const SourceInfo current_source_info = modules.array[unparsed_idx].source_info;
         const IR_import_LIST imports = p.type_table.imports;
         for (size_t n = 0; n < imports.len; n++) {
+            bool import_is_std = false;
+            SV import_std_display_path = {0};
             const SV import_canon_path = resolve_and_canonicalize_import_path(
                 &current_source_info,
-                &imports.array[n]
+                &imports.array[n],
+                &import_is_std,
+                &import_std_display_path
             );
             // Note: register_module_path may push to `modules` and reallocate `modules.array`
-            imports.array[n].resolved_module_id = register_module_path(path_map, &modules, import_canon_path);
+            const ModulePathId resolved_id = register_module_path(path_map, &modules, import_canon_path);
+            imports.array[n].resolved_module_id = resolved_id;
+            if (import_is_std) {
+                if (!modules.array[resolved_id].is_std_module) {
+                    modules.array[resolved_id].is_std_module = true;
+                    modules.array[resolved_id].std_display_path = import_std_display_path;
+                } else {
+                    free((void*)import_std_display_path.start);
+                }
+            }
         }
     }
 
@@ -371,6 +447,8 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     }
     const SV base_klep_canon_path = canonicalize_path_or_die(base_klep_path_buf);
     const ModulePathId base_module_id = register_module_path(path_map, &modules, base_klep_canon_path);
+    modules.array[base_module_id].is_std_module = true;
+    modules.array[base_module_id].std_display_path = SV_from_str("std/base.klep");
     if (!modules.array[base_module_id].source_loaded) {
         const SV canon_path = modules.array[base_module_id].canonical_path;
         const SV file_source = load_file_contents(canon_path.start);
@@ -561,7 +639,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         if (!mod->parsed) continue;
         for (size_t f = 0; f < mod->parser.external_functions.len; f++) {
             const CFFI_IR_extern_fn fn = mod->parser.external_functions.array[f];
-            if (m == base_module_id) {
+            if (mod->is_std_module) {
                 const SV mangled_name = mangle_function_name(&fn.kelp_fn_name, mod->id, 0);
                 bool used = false;
                 for (size_t mf_idx = 0; mf_idx < user_mir_funcs_len && !used; mf_idx++) {

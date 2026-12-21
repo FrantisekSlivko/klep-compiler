@@ -1,4 +1,4 @@
 
-errors/move_field_init.klep:9:16: ownership error: cannot move out of a field; partial moves are not supported
+errors/move_field_init.klep:10:16: ownership error: cannot move out of a field; partial moves are not supported
       List<Int> x = h.items;
                     ^^^^^^^

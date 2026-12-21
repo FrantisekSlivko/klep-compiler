@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 Int main() {
     print(false);
     print('\n');

@@ -1,0 +1,11 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io;
+import std::io::{println};
+
+Int main() {
+    std::io::print("direct\n");
+    println(42);
+    return 0;
+}

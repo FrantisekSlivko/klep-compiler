@@ -1,3 +1,5 @@
+import std::io::{*};
+
 Int main() {
 	Array<Int, 3> arr = [1, 2, 3];
 	Int x = arr[1];

@@ -1,3 +1,5 @@
+import std::io::{*};
+
 struct Vec2 {
     Int32 x;
     Int32 y;

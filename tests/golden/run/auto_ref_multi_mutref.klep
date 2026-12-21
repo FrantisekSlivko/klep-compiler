@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 Void update_pair(MutRef<Uint64> count, MutRef<Bool> flag, Uint64 new_count, Bool new_flag) {
     count = new_count;
     flag = new_flag;

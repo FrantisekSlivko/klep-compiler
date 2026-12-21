@@ -209,7 +209,7 @@ static bool copy_path_checked(char* out_buf, size_t cap, const char* path) {
     return true;
 }
 
-bool resolve_std_file_path(const char* filename, char* out_buf, size_t cap) {
+static bool resolve_std_file_path_ex(const char* filename, char* out_buf, size_t cap, bool report_error) {
     char exe_path[1024];
     bool has_exe_path = false;
 
@@ -256,11 +256,23 @@ bool resolve_std_file_path(const char* filename, char* out_buf, size_t cap) {
     if (fb_written > 0 && (size_t)fb_written < sizeof(fallback) && file_is_readable(fallback)) {
         return copy_path_checked(out_buf, cap, fallback);
     }
-    fprintf(stderr, "Failed to locate std/%s (checked executable-relative path and '%s')\n", filename, fallback);
+    if (report_error) {
+        fprintf(stderr, "Failed to locate std/%s (checked executable-relative path and '%s')\n", filename, fallback);
+    }
 #else
-    fprintf(stderr, "Failed to locate std/%s\n", filename);
+    if (report_error) {
+        fprintf(stderr, "Failed to locate std/%s\n", filename);
+    }
 #endif
     return false;
+}
+
+bool resolve_std_file_path(const char* filename, char* out_buf, size_t cap) {
+    return resolve_std_file_path_ex(filename, out_buf, cap, true);
+}
+
+bool try_resolve_std_file_path(const char* filename, char* out_buf, size_t cap) {
+    return resolve_std_file_path_ex(filename, out_buf, cap, false);
 }
 
 static bool create_temp_obj_path(char* out_buf, size_t cap) {

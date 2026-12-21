@@ -1,6 +1,7 @@
 // Long-running Pi spigot heap stress & correctness test in Klep.
 // Uses base-10000 BigInt (List<Uint32>) and nested Boxed snapshot chains.
 
+import std::io::{*};
 struct BigInt {
     Bool neg;
     List<Uint32> limbs; // little-endian base-10000 limbs

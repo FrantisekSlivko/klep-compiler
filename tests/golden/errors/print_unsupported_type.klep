@@ -1,5 +1,6 @@
 // TEST: error
 
+import std::io::{*};
 struct Custom {
     Int32 x;
 }

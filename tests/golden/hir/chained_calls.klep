@@ -1,5 +1,6 @@
 // TEST: hir
 
+import std::io::{*};
 struct BoxVal {
     Int val;
 }

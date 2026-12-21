@@ -1,5 +1,6 @@
 // TEST: run
 
+import std::io::{*};
 @must_use
 struct Important {
     Int value;

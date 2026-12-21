@@ -1,4 +1,5 @@
 
+import std::io::{*};
 struct A {
 	Int v1;
 	Int v2;

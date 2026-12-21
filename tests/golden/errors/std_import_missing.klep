@@ -1,0 +1,7 @@
+// TEST: error
+
+import std::nonexistent;
+
+Int main() {
+    return 0;
+}

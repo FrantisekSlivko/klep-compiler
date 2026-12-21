@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 extern int abs(int x) into Bool c_ret_bool(Int32 x);
 extern int abs(int x) into Int8 c_ret_i8(Int32 x);
 extern int abs(int x) into Uint8 c_ret_u8(Int32 x);

@@ -1,5 +1,6 @@
 // TEST: error
 
+import std::io::{*};
 Int main() {
     mut Option<Int> opt = new Option::Some(10);
     match opt {

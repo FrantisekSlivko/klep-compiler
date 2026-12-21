@@ -1,8 +1,8 @@
 
-errors/borrow_phi_incoming_conflict.klep:15:5: borrow error: cannot borrow value as mutable because it is already borrowed
+errors/borrow_phi_incoming_conflict.klep:16:5: borrow error: cannot borrow value as mutable because it is already borrowed
       b.push(10);
       ^^^^^^^^^^
 
-errors/borrow_phi_incoming_conflict.klep:11:27: hint: previous borrow occurs here
+errors/borrow_phi_incoming_conflict.klep:12:27: hint: previous borrow occurs here
       mut SliceWrap w = new SliceWrap { s = a };
                             ^^^^^^^^^^^^^^^^^^^

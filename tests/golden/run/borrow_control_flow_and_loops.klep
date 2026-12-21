@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 Int main() {
     // 1. Branch-local borrows in if/else
     mut List<Int> nums = [1, 2, 3, 4];

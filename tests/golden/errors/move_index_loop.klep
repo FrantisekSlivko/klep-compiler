@@ -2,6 +2,7 @@
 
 // should be an ownership error
 
+import std::io::{*};
 Void consume(List<Int> l) {
 	print("list:[");
 	mut Uint n = 0;

@@ -2,6 +2,7 @@
 // EXPECT_EXIT: 0
 // EXPECT_NO_WARNINGS
 
+import std::io::{*};
 List<Int> make_list() {
     return [100, 200, 300];
 }

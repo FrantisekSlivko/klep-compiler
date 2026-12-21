@@ -1,4 +1,5 @@
 
+import std::io::{*};
 generic Void extend<T>(MutRef<List<T>> extended, Slice<T> data) {
 	mut Uint i = 0;
 	while i < data.len {

@@ -1,4 +1,4 @@
 
 errors/main_missing.klep:1:1: type error: missing 'main' function in entry module
-  Void helper() {
+  import std::io::{*};
   

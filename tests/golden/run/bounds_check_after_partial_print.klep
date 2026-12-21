@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 1
 
+import std::io::{*};
 Int read_array(Array<Int, 3> a, Uint idx) {
     return a[idx];
 }

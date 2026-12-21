@@ -1,4 +1,5 @@
 
+import std::io::{*};
 Void greet() {
     print("I'm STD. Your new friend.\n");
 }

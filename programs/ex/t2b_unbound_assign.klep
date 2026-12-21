@@ -1,3 +1,5 @@
+import std::io::{*};
+
 extern char* strchr(char* s, int c)
   into Ref<Char> c_strchr(Ref<Char> s, Int32 c);
 

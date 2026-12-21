@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 Void take_list(List<Int> xs) {
     print!(xs.len, "\n");
 }

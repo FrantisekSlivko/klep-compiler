@@ -1,5 +1,6 @@
 // TEST: error
 
+import std::io::{*};
 struct Holder {
     Ref<Int> r;
 }

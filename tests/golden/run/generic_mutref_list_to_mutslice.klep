@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 generic Void fill_first<T>(MutSlice<T> s, T val) {
     s[0] = val;
 }

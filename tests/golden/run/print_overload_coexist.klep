@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 struct MyPair {
     Int32 a;
     Int32 b;

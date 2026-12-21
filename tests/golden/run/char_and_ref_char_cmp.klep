@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 Int main() {
     Char a = 'a';
     Char a2 = 'a';

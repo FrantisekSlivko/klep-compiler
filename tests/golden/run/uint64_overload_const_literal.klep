@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 Void abc(Uint64 x) {
     print(x);
     print('\n');

@@ -26,6 +26,8 @@ typedef struct {
     Parser parser;          // populated once parsed == true
     bool parsed;
     bool source_loaded;
+    bool is_std_module;
+    SV std_display_path;
 } CompilationModule;
 
 init_prefixed_full_list_type(CompilationModule)

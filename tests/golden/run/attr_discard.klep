@@ -1,5 +1,6 @@
 // TEST: run
 
+import std::io::{*};
 @discard
 struct DiscardStruct {
     Int v;

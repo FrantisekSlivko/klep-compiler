@@ -1,6 +1,7 @@
 // TEST: run
 // EXPECT_EXIT: 0
 
+import std::io::{*};
 generic struct SpanView<T> {
     Slice<T> items;
     Uint32 offset;

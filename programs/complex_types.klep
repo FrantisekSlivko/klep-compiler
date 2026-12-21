@@ -1,5 +1,6 @@
 
 
+import std::io::{*};
 generic struct Node<T> {
     T value;
     Option<Box<Node<T>>> next;

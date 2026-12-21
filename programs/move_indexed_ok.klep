@@ -1,3 +1,5 @@
+import std::io::{*};
+
 Void show(Ref<List<Int>> l) {
 	print!(l.len, "\n");
 }

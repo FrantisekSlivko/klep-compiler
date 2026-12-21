@@ -1,3 +1,5 @@
+import std::io::{*};
+
 Int main() {
 	mut List<List<Int>> lst = [[1], [2]];
 	lst[0].push(5);

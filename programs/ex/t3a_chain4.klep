@@ -1,3 +1,5 @@
+import std::io::{*};
+
 Int32 main() {
     Int32 x = 1;
     Int32 y = 2;

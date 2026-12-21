@@ -1,5 +1,6 @@
 // TEST: hir
 
+import std::io::{*};
 Int main() {
     Bool b = true;
     Char c = '!';

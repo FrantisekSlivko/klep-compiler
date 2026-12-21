@@ -1,16 +1,16 @@
 
-errors/borrow_composite_mut_return_conflict.klep:14:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
+errors/borrow_composite_mut_return_conflict.klep:15:18: borrow error: cannot borrow value as immutable because it is also borrowed as mutable
       Ref<Int> r = x;
                    ^
 
-errors/borrow_composite_mut_return_conflict.klep:13:17: hint: previous borrow occurs here
+errors/borrow_composite_mut_return_conflict.klep:14:17: hint: previous borrow occurs here
       MutWrap w = make_mut(x);
                   ^^^^^^^^^^^
 
-errors/borrow_composite_mut_return_conflict.klep:16:5: borrow error: cannot mutate value because it is borrowed
+errors/borrow_composite_mut_return_conflict.klep:17:5: borrow error: cannot mutate value because it is borrowed
       m2 += 1;
       ^^
 
-errors/borrow_composite_mut_return_conflict.klep:14:18: hint: borrow of value occurs here
+errors/borrow_composite_mut_return_conflict.klep:15:18: hint: borrow of value occurs here
       Ref<Int> r = x;
                    ^
