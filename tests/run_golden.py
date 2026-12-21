@@ -59,24 +59,45 @@ def parse_directives(input_path: Path) -> tuple[str, int, bool]:
     return mode, expect_exit, expect_no_warnings
 
 
+# def normalize_output(text: str, golden_dir: Path) -> str:
+#     text = text.replace("\r\n", "\n")
+#     text = ANSI_ESCAPE_RE.sub("", text)
+#     golden_resolved = str(golden_dir.resolve())
+#     golden_real = os.path.realpath(golden_resolved)
+#     prefixes = [
+#         golden_resolved,
+#         golden_real,
+#         str(golden_dir),
+#         Path(golden_resolved).as_posix(),
+#         Path(golden_real).as_posix(),
+#         golden_dir.as_posix(),
+#     ]
+#     for prefix in dict.fromkeys(prefixes):
+#         text = text.replace(prefix, "<GOLDEN_DIR>")
+#     if sys.platform == "win32" or os.name == "nt":
+#         text = text.replace("\\", "/")
+#     return text
+
 def normalize_output(text: str, golden_dir: Path) -> str:
     text = text.replace("\r\n", "\n")
     text = ANSI_ESCAPE_RE.sub("", text)
-    golden_resolved = str(golden_dir.resolve())
-    golden_real = os.path.realpath(golden_resolved)
-    prefixes = [
-        golden_resolved,
-        golden_real,
-        str(golden_dir),
-        Path(golden_resolved).as_posix(),
-        Path(golden_real).as_posix(),
-        golden_dir.as_posix(),
-    ]
-    for prefix in dict.fromkeys(prefixes):
-        text = text.replace(prefix, "<GOLDEN_DIR>")
-    if sys.platform == "win32" or os.name == "nt":
-        text = text.replace("\\", "/")
+
+    golden_resolved = golden_dir.resolve()
+    prefixes = {
+        str(golden_resolved),
+        str(golden_resolved).replace("\\", "/"),
+        os.path.realpath(str(golden_resolved)),
+        os.path.realpath(str(golden_resolved)).replace("\\", "/"),
+    }
+
+    # Normalize path separators before replacing the prefix.
+    text = text.replace("\\", "/")
+
+    for prefix in sorted(prefixes, key=len, reverse=True):
+        text = text.replace(prefix.replace("\\", "/"), "<GOLDEN_DIR>")
+
     return text
+
 
 
 def extract_ir_block(stdout: str, mode: str) -> str | None:
