@@ -246,6 +246,7 @@ typedef struct {
             MIR_temporal_id cond;
             uint64_t branch_true;
             uint64_t branch_false;
+            bool false_is_unreachable;
         } branch;
         struct {
             uint64_t target_block;

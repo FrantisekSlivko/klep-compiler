@@ -1,0 +1,4 @@
+
+errors/eof_after_binary_op.klep:2:23: error: expected 'expression'
+  Int main() { return 1+
+                        ^

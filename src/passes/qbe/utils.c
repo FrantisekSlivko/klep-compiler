@@ -1,5 +1,6 @@
 #include "utils.h"
 
+#include "passes/type_utils.h"
 #include "typecompletion.h"
 
 // TC_primitive_classification tc_primitive_classification(const TC_Primitive_TY t);
@@ -274,10 +275,5 @@ TC_primitive_classification tc_primitive_classification(const TC_Primitive_TY t)
 }
 
 bool is_qbe_void_type(const TC_typeid* restrict t, const TC_TypeTable* restrict nct) {
-    if (t == NULL) return false;
-    if (t->ty == TC_TY_Void) return true;
-    if (t->ty == TC_TY_Struct && nct != NULL && t->info.type_id < nct->structs.len) {
-        return nct->structs.array[t->info.type_id].layout.size == 0;
-    }
-    return false;
+    return tc_is_void_or_empty_struct(t, nct);
 }

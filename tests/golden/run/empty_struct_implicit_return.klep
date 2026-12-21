@@ -1,0 +1,19 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Empty {}
+
+Empty make_empty() {
+    Int x = 1;
+}
+
+Empty explicit_empty() {
+    return;
+}
+
+Int main() {
+    Empty a = make_empty();
+    Empty b = explicit_empty();
+    print("ok\n");
+    return 0;
+}

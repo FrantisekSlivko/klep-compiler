@@ -56,6 +56,7 @@ export function w $main() {
   %v18 =w add %v17, %v15
   %v19 =w add %v18, %v16
   %v20 =w copy %v19
+  call $__klep_drop_0(l %v6)
   ret %v20
 }
 
@@ -863,6 +864,17 @@ function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
 @block_0
   %v3 =l call $__klep_read_line (l  %v1, l  %v2)
   ret %v3
+}
+
+function $__klep_drop_0(l %ptr) {
+@entry
+  %data_ptr =l loadl %ptr
+  jnz %data_ptr, @free_buf, @done
+@free_buf
+  call $free(l %data_ptr)
+  jmp @done
+@done
+  ret
 }
 
 

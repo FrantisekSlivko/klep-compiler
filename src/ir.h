@@ -402,6 +402,7 @@ typedef struct {
             IR_temporal cond;
             size_t branch_true;
             size_t branch_false;
+            bool false_is_unreachable;
         } branch;
         struct {
             size_t block;

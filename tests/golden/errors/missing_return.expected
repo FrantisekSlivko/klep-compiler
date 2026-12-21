@@ -1,0 +1,4 @@
+
+errors/missing_return.klep:5:1: type error: missing return value in function returning 'Int32'
+  }
+  ^

@@ -181,6 +181,8 @@ For `Box<T>`, the checker uses both the outer and inner states to reduce the dro
 
 Deref-contents drops (e.g. overwriting through a `MutRef<T>` or `Box<T>`) are kept whenever the contained type is non-copy and needs a destructor.
 
+The QBE backend (`qbe_drop.c`) lowers all remaining drops to QBE IR: drop-flag guards, shell-only `Box` frees, deref-contents drops, and generated per-type drop helpers for `Box<T>`, `List<T>`, `Array<T, const N>`, `struct`, and `enum` values.
+
 
 ## borrow checking
 

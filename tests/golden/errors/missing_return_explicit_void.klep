@@ -1,0 +1,12 @@
+// TEST: error
+
+Int foo(Bool cond) {
+    if cond {
+        return;
+    }
+    return 1;
+}
+
+Int main() {
+    return foo(true);
+}

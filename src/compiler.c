@@ -553,6 +553,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
         mir_fn_to_qbe(&mir_funcs.array[n], &nct, &qbe_type_table, identifier_map, qbe_in, &target_info, &global_string_const_table);
     }
     mir_emit_pending_builtin_helpers(qbe_in, &target_info);
+    mir_emit_drop_helpers(&type_needing_destructor, &nct, qbe_in, &target_info);
 
     // mir_emit_type_table(&qbe_type_table, &nct, qbe_type_out, &target_info, identifier_map);
     fprintf(qbe_in, "\n\n");

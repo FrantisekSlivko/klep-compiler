@@ -1,0 +1,4 @@
+
+errors/missing_return_explicit_void.klep:5:9: type error: missing return value in function returning 'Int32'
+          return;
+          ^^^^^^

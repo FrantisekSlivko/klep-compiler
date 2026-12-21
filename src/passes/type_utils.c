@@ -224,3 +224,12 @@ bool tc_type_contains_borrow(const TC_typeid* t, const TC_TypeTable* nct) {
     if (alloc_enums) free(visited_enums);
     return res;
 }
+
+bool tc_is_void_or_empty_struct(const TC_typeid* restrict t, const TC_TypeTable* restrict nct) {
+    if (t == NULL) return false;
+    if (t->ty == TC_TY_Void) return true;
+    if (t->ty == TC_TY_Struct && nct != NULL && t->info.type_id < nct->structs.len) {
+        return nct->structs.array[t->info.type_id].layout.size == 0;
+    }
+    return false;
+}

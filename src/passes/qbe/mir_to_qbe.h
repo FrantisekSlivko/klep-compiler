@@ -14,5 +14,6 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
 void mir_types_preregister(const TC_TypeTable* restrict nct, const MIR_func_LIST* restrict mir_funcs, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info);
 
 void mir_emit_pending_builtin_helpers(FILE* restrict qbe_out, const TargetInfo* restrict target_info);
+void mir_emit_drop_helpers(const TC_typeid_LIST* restrict type_needing_destructor, const TC_TypeTable* restrict nct, FILE* restrict qbe_out, const TargetInfo* restrict target_info);
 
 #endif //KLEPCOMPILER_MIR_TO_QBE_H

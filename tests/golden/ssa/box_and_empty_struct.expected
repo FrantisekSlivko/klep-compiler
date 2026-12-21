@@ -18,6 +18,7 @@ function w $FN__M0_O0__use_box(w %v1) {
   %v5 =w copy 1
   %v6 =w add %v4, %v5
   %v7 =w copy %v6
+  call $__klep_drop_0(l %v3)
   ret %v7
 }
 
@@ -835,6 +836,16 @@ function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
 @block_0
   %v3 =l call $__klep_read_line (l  %v1, l  %v2)
   ret %v3
+}
+
+function $__klep_drop_0(l %ptr) {
+@entry
+  jnz %ptr, @nonnull, @done
+@nonnull
+  call $free(l %ptr)
+  jmp @done
+@done
+  ret
 }
 
 

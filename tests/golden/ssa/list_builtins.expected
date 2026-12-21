@@ -35,6 +35,7 @@ export function w $main() {
   %bi_3_len_ptr =l add %v14, 8
   storew 0, %bi_3_len_ptr
   %v10 =w copy %v8
+  call $__klep_drop_0(l %v2)
   ret %v10
 }
 
@@ -890,6 +891,17 @@ function $__klep_list_push_w_w_4(l %list_ptr, w %val) {
   storew %val, %el
   %new_len =w add %len, 1
   storew %new_len, %len_ptr
+  ret
+}
+
+function $__klep_drop_0(l %ptr) {
+@entry
+  %data_ptr =l loadl %ptr
+  jnz %data_ptr, @free_buf, @done
+@free_buf
+  call $free(l %data_ptr)
+  jmp @done
+@done
   ret
 }
 

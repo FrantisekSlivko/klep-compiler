@@ -412,6 +412,15 @@ void P_parse_char_literal(const Parser* p, const Token t, int64_t* out_val) {
 /// handles NUM, VAR, (EXPR), [EXPR, EXPR, ...], FN_CALL(), MAKE_STRUCT {...}
 /// {VAR, (EXPR), FN_CALL()}.accessors
 IR_temporal_with_span P_get_expr_val(Parser* p) {
+    if (!P_has_next(p)) {
+        const Token last_token = p->positioner.pos > 0
+            ? &p->positioner.ref->array[p->positioner.pos - 1]
+            : NULL;
+        if (last_token != NULL) {
+            expected_token_error(&p->source, &p->source_filename, last_token, "expression");
+        }
+        exit(1);
+    }
     const Token t = P_next_token(p);
 
     if (Token_cmp(t, "true") || Token_cmp(t, "True") || Token_cmp(t, "false") || Token_cmp(t, "False")) {
@@ -1306,7 +1315,7 @@ IR_temporal_with_span P_get_expr(Parser* p);
 IR_temporal_with_span P_get_expr_and_base(Parser* p) {
     const IR_temporal_with_span first = P_get_expr_base(p);
     IR_temporal_with_span r_left = first;
-    while (Token_cmp(P_peek_token(p), "&&")) {
+    while (P_has_next(p) && Token_cmp(P_peek_token(p), "&&")) {
         const Token op_token = P_next_token(p); // &&
         const TokenSpan op_span = P_span(p, op_token);
 
@@ -1413,7 +1422,7 @@ IR_temporal_with_span P_get_expr_and_base(Parser* p) {
 IR_temporal_with_span P_get_expr(Parser* p) {
     const IR_temporal_with_span first = P_get_expr_and_base(p);
     IR_temporal_with_span r_left = first;
-    while (Token_cmp(P_peek_token(p), "||")) {
+    while (P_has_next(p) && Token_cmp(P_peek_token(p), "||")) {
         const Token op_token = P_next_token(p); // ||
         const TokenSpan op_span = P_span(p, op_token);
 

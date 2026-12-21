@@ -1,0 +1,58 @@
+// TEST: ssa
+
+struct FirstDrop {
+    Box<Int32> first;
+    Int32 tag;
+    List<Int32> second;
+}
+
+struct OffsetDrop {
+    Int32 tag;
+    Box<Int32> boxed;
+    List<Int32> items;
+}
+
+enum Payload {
+    Empty,
+    OneBox(Box<Int32>),
+    OneList(List<Int32>),
+    Multi(Int32, Box<Int32>, List<Int32>),
+}
+
+Void use_boxes() {
+    Box<Box<Int32>> bb = box(box(1));
+    Box<List<Int32>> bl = box([2, 3]);
+}
+
+Void use_lists() {
+    mut List<Box<Int32>> lb = [];
+    lb.push(box(4));
+    lb.push(box(5));
+    List<List<Int32>> ll = [[6, 7], [8]];
+}
+
+Void use_arrays() {
+    Array<Box<Int32>, 2> ab = [box(9), box(10)];
+    Array<List<Int32>, 2> al = [[11], [12, 13]];
+}
+
+Void use_structs() {
+    FirstDrop fd = new FirstDrop { first = box(14), tag = 1, second = [15, 16] };
+    OffsetDrop od = new OffsetDrop { tag = 2, boxed = box(17), items = [18, 19] };
+}
+
+Void use_enums() {
+    Payload e0 = new Payload::Empty;
+    Payload e1 = new Payload::OneBox(box(20));
+    Payload e2 = new Payload::OneList([21, 22]);
+    Payload e3 = new Payload::Multi(3, box(23), [24, 25]);
+}
+
+Int main() {
+    use_boxes();
+    use_lists();
+    use_arrays();
+    use_structs();
+    use_enums();
+    return 0;
+}

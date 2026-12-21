@@ -1,0 +1,65 @@
+// TEST: ssa
+
+Void consume_box(Box<List<Int32>> b) {
+}
+
+Void consume_list(List<Int32> xs) {
+}
+
+Void box_partial_uncond() {
+    Box<List<Int32>> b = box([1, 2, 3]);
+    List<Int32> x = b;
+    consume_list(x);
+}
+
+Void box_partial_cond(Int32 flag) {
+    Box<List<Int32>> b = box([1, 2, 3]);
+    if flag != 0 {
+        List<Int32> x = b;
+        consume_list(x);
+    }
+}
+
+Void box_slot_reassign() {
+    mut Box<List<Int32>> b = box([1, 2]);
+    b = box([3, 4, 5]);
+}
+
+Void deref_reassign_list() {
+    mut List<Int32> ml = [10, 20];
+    MutRef<List<Int32>> mr = ml;
+    mr = [30, 40];
+}
+
+struct BoxWrap {
+    Box<Int32> inner;
+}
+
+Void deref_reassign_box() {
+    mut BoxWrap bw = new BoxWrap { inner = box(10) };
+    MutRef<Box<Int32>> mr = bw.inner;
+    mr = box(20);
+}
+
+Int32 early_return_drop(Int32 c1, Int32 c2) {
+    Box<List<Int32>> b = box([7, 8]);
+    if c1 != 0 {
+        consume_box(b);
+        return 1;
+    }
+    if c2 != 0 {
+        List<Int32> xs = b;
+        consume_list(xs);
+        return 2;
+    }
+    return 0;
+}
+
+Int main() {
+    box_partial_uncond();
+    box_partial_cond(1);
+    box_slot_reassign();
+    deref_reassign_list();
+    deref_reassign_box();
+    return early_return_drop(0, 1);
+}

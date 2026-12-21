@@ -98,6 +98,7 @@ Implemented and tested:
 - Monomorphization
 - HIR generation
 - MIR generation
+- QBE IR generation (including RAII drop lowering)
 - Basic C FFI (`extern` functions for primitives/references and opaque `extern type` declarations)
 - Built-in `print` overloads and basic standard I/O (`std/base.klep`: `FILE`, `stdin`, `stdout`, `stderr`, `flush`)
 - Golden test suite covering runtime, diagnostics, and IR output
@@ -109,7 +110,6 @@ Implemented and tested:
 - Improved extern interoperability
 - Better diagnostics
 - More borrow checker testing
-- Lower RAII drops to QBE IR
 
 ## Building
 

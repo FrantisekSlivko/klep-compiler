@@ -1,0 +1,91 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+struct Bag {
+    Int tag;
+    Box<Int> boxed;
+    List<Int> items;
+}
+
+enum Item {
+    Empty,
+    Single(Box<Int>),
+    Many(List<Int>),
+}
+
+Int take_box(Box<Int> b) {
+    return b;
+}
+
+Uint32 take_list(List<Int> xs) {
+    return xs.len;
+}
+
+Int main() {
+    // 1. Basic Box<Int>, List<Int>, and empty List<Int>
+    Box<Int> b0 = box(10);
+    mut List<Int> l0 = [1, 2, 3];
+    l0.push(4);
+    List<Int> empty_l = [];
+    print!(b0, " ", l0.len, " ", empty_l.len, "\n");
+
+    // 2. Box<Box<Int>> and Box<List<Int>> and List<Box<Int>>
+    Box<Box<Int>> bb = box(box(42));
+    Box<List<Int>> bl = box([5, 6]);
+    mut List<Box<Int>> lb = [];
+    lb.push(box(7));
+    lb.push(box(8));
+    Ref<List<Int>> bl_ref = bl;
+    print!(bb, " ", bl_ref.len, " ", lb.len, "\n");
+
+    // 3. Struct with Box and List, and Array<Box<Int>, 3>
+    Bag bag = new Bag { tag = 9, boxed = box(11), items = [12, 13] };
+    Array<Box<Int>, 3> arr = [box(1), box(2), box(3)];
+    print!(bag.tag, " ", bag.boxed, " ", bag.items.len, " ", arr[1], "\n");
+
+    // 4. Enum with droppable payloads and empty variant
+    Item e1 = new Item::Empty;
+    Item e2 = new Item::Single(box(99));
+    Item e3 = new Item::Many([100, 200, 300]);
+    match e2 {
+        Item::Empty => { print!("0\n"); },
+        Item::Single(v) => { print!(v, "\n"); },
+        Item::Many(xs) => { print!(xs.len, "\n"); },
+    }
+    match e3 {
+        Item::Empty => { print!("0\n"); },
+        Item::Single(v) => { print!(v, "\n"); },
+        Item::Many(xs) => { print!(xs.len, "\n"); },
+    }
+    match e1 {
+        Item::Empty => { print!("empty\n"); },
+        Item::Single(v) => { print!(v, "\n"); },
+        Item::Many(xs) => { print!(xs.len, "\n"); },
+    }
+
+    // 5. Conditional move (drop flags)
+    Box<Int> cond_b1 = box(55);
+    if true {
+        print!(take_box(cond_b1), "\n");
+    }
+    Box<Int> cond_b2 = box(66);
+    if false {
+        print!(take_box(cond_b2), "\n");
+    }
+
+    // 6. Partial Box<List<Int>> move + reassignment (MIR_DROP_BOX_SHELL + DEREF_CONTENTS + SLOT_CONTENTS)
+    mut Box<List<Int>> pbox = box([1, 2]);
+    List<Int> extracted = pbox;
+    print!(take_list(extracted), "\n");
+    pbox = box([3, 4, 5]);
+    Ref<List<Int>> pbox_ref = pbox;
+    print!(pbox_ref.len, "\n");
+
+    // 7. Reassignment through MutRef (MIR_DROP_DEREF_CONTENTS)
+    mut List<Int> ml = [10, 20];
+    MutRef<List<Int>> mref = ml;
+    mref = [30, 40, 50, 60];
+    print!(ml.len, "\n");
+
+    return 0;
+}

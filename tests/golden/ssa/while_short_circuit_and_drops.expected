@@ -5,6 +5,7 @@ type :t2 = align 8 { l, w }
 
 function $FN__M0_O0__consume(:t1 %v1) {
 @block_0
+  call $__klep_drop_0(l %v1)
   ret
 }
 
@@ -78,6 +79,11 @@ function w $FN__M0_O0__logic_and_loop(w %v1, w %v2) {
 @block_9
   %v36 =w copy %v28
   %v41 =w loadub %v37
+  jnz %v41, @drop_run_1, @drop_end_1
+@drop_run_1
+  call $__klep_drop_0(l %v7)
+  jmp @drop_end_1
+@drop_end_1
   ret %v36
 }
 
@@ -895,6 +901,17 @@ function l $FN__M1_O0____klep_read_line(l %v1, l %v2) {
 @block_0
   %v3 =l call $__klep_read_line (l  %v1, l  %v2)
   ret %v3
+}
+
+function $__klep_drop_0(l %ptr) {
+@entry
+  %data_ptr =l loadl %ptr
+  jnz %data_ptr, @free_buf, @done
+@free_buf
+  call $free(l %data_ptr)
+  jmp @done
+@done
+  ret
 }
 
 

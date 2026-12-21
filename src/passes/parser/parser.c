@@ -2598,7 +2598,8 @@ void P_get_match_stmt(Parser* p) {
                                 .info.branch = {
                                     .cond = arms.array[i].cond_temp,
                                     .branch_true = arms.array[i].start_block,
-                                    .branch_false = false_target
+                                    .branch_false = false_target,
+                                    .false_is_unreachable = (i + 1 == arms.len),
                                 }
                             }, (IR_instr_error_info){.kind = IR_IEI_branch, .info.branch = {.cmp_expr = match_kw}});
         }
@@ -2614,6 +2615,7 @@ void P_get_match_stmt(Parser* p) {
                 .cond = pt.br_rs,
                 .branch_true = pt.true_block,
                 .branch_false = false_block,
+                .false_is_unreachable = (pt.case_nth + 1 == arms.len),
             }
         }, (IR_instr_error_info){});
     }

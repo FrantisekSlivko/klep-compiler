@@ -3201,7 +3201,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                         .info.branch = {
                             .cond = out.val,
                             .branch_true = instr.info.branch.branch_true,
-                            .branch_false = instr.info.branch.branch_false
+                            .branch_false = instr.info.branch.branch_false,
+                            .false_is_unreachable = instr.info.branch.false_is_unreachable,
                         }
                     });
                     break;
@@ -4483,6 +4484,101 @@ MIR_func lowering_and_emission_pass_over_fn(
         });
     }
 
+    const TC_typeid ret_type = resolve_tc_type(
+        &fn.fn_ret_t,
+        nct,
+        target_info,
+        source_info,
+        identifier_map,
+        current_module_id,
+        modules
+    );
+
+    if (!tc_is_void_or_empty_struct(&ret_type, nct) && mir_blocks.len > 0) {
+        bool* reachable = calloc(mir_blocks.len, sizeof(bool));
+        size_t* queue = malloc(mir_blocks.len * sizeof(size_t));
+        if (!reachable || !queue) abort();
+        size_t q_head = 0;
+        size_t q_tail = 0;
+        reachable[0] = true;
+        queue[q_tail++] = 0;
+
+        while (q_head < q_tail) {
+            const size_t b = queue[q_head++];
+            const MIR_instr_LIST* b_instrs = &mir_blocks.array[b].instructions;
+            if (b_instrs->len == 0) continue;
+            const MIR_instr* term = &b_instrs->array[b_instrs->len - 1];
+            if (term->type == MIR_TY__BRANCH) {
+                const size_t t_block = (size_t)term->info.branch.branch_true;
+                if (t_block < mir_blocks.len && !reachable[t_block]) {
+                    reachable[t_block] = true;
+                    queue[q_tail++] = t_block;
+                }
+                if (!term->info.branch.false_is_unreachable) {
+                    const size_t f_block = (size_t)term->info.branch.branch_false;
+                    if (f_block < mir_blocks.len && !reachable[f_block]) {
+                        reachable[f_block] = true;
+                        queue[q_tail++] = f_block;
+                    }
+                }
+            } else if (term->type == MIR_TY__JUMP) {
+                const size_t j_block = (size_t)term->info.jump.target_block;
+                if (j_block < mir_blocks.len && !reachable[j_block]) {
+                    reachable[j_block] = true;
+                    queue[q_tail++] = j_block;
+                }
+            }
+        }
+
+        for (size_t b = 0; b < mir_blocks.len; b++) {
+            if (!reachable[b]) continue;
+            const MIR_instr_LIST* instrs = &mir_blocks.array[b].instructions;
+            for (size_t i = 0; i < instrs->len; i++) {
+                const MIR_instr* instr = &instrs->array[i];
+                if (instr->type == MIR_TY__RETURN_VOID) {
+                    const SV span_sv = (instr->span.sv.start != NULL && instr->span.sv.len > 0)
+                        ? instr->span.sv
+                        : fn.fn_name.span.sv;
+                    const SV ret_t_sv = format_TC_typeid(&ret_type, identifier_map, nct);
+                    char r_msg[1024] = {0};
+                    const int len = snprintf(
+                        r_msg,
+                        sizeof(r_msg),
+                        "missing return value in function returning '"C_BOLD""SV_format""C_RESET"'",
+                        SV_v_args(ret_t_sv)
+                    );
+                    const SV msg = SV_from_str_len(r_msg, len);
+                    type_error(&source_info->source, &source_info->source_filename, &span_sv, &msg);
+                    exit(1);
+                }
+            }
+            bool has_terminator = false;
+            if (instrs->len > 0) {
+                const MIR_instr_ty last_ty = instrs->array[instrs->len - 1].type;
+                has_terminator = (last_ty == MIR_TY__RETURN ||
+                                  last_ty == MIR_TY__RETURN_VOID ||
+                                  last_ty == MIR_TY__JUMP ||
+                                  last_ty == MIR_TY__BRANCH);
+            }
+            if (!has_terminator) {
+                const SV ret_t_sv = format_TC_typeid(&ret_type, identifier_map, nct);
+                char r_msg[1024] = {0};
+                const int len = snprintf(
+                    r_msg,
+                    sizeof(r_msg),
+                    "missing return value in function returning '"C_BOLD""SV_format""C_RESET"'",
+                    SV_v_args(ret_t_sv)
+                );
+                const SV msg = SV_from_str_len(r_msg, len);
+                type_error(&source_info->source, &source_info->source_filename, &fn.fn_name.span.sv, &msg);
+                exit(1);
+            }
+        }
+
+        free(reachable);
+        free(queue);
+    }
+
     free(has_stack_slot);
     free(temporal_meta);
     IR_temporal_LIST_free(&promoted_temps);
@@ -4496,7 +4592,7 @@ MIR_func lowering_and_emission_pass_over_fn(
         .highest_temporal_number = highest_temporal,
         .temporals = mir_temporals,
         .has_ret = fn.fn_ret_t.tt_ty != IR_TY_Void,
-        .ret_type = resolve_tc_type(&fn.fn_ret_t, nct, target_info, source_info, identifier_map, current_module_id, modules),
+        .ret_type = ret_type,
         .module_id = current_module_id,
         .source_info = source_info,
         .is_cffi_wrapper = false,
