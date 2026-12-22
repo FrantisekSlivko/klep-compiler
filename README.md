@@ -15,6 +15,8 @@ The repository contains golden tests covering successful compilation, runtime ex
 
 See `LANG.md` for language specification.
 
+See [`docs/std/README.md`](docs/std/README.md) for standard library documentation.
+
 
 ## Architecture
 - Frontend & IR: Emits SSA HIR directly during parsing without building an AST or resolving types.
@@ -100,7 +102,7 @@ Implemented and tested:
 - MIR generation
 - QBE IR generation (including RAII drop lowering)
 - Basic C FFI (`extern` functions for primitives/references and opaque `extern type` declarations)
-- Built-in `print` overloads and basic standard I/O (`std/base.klep`: `FILE`, `stdin`, `stdout`, `stderr`, `flush`)
+- Built-in `print` overloads and basic standard I/O (`std/base.klep`: `FILE`, `stdin`, `stdout`, `stderr`, `flush`) — see [`docs/std/README.md`](docs/std/README.md)
 - Golden test suite covering runtime, diagnostics, and IR output
 
 ## Roadmap
