@@ -25,6 +25,130 @@ module 0 at '<GOLDEN_DIR>/hir/print_builtins.klep':
     ]
   }
 module 1 at '<STD_DIR>/std/io.klep':
+  function '__klep_io_err_from_code' (FN__M1_O0____klep_io_err_from_code) {
+    args: [
+      Int32 code
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'code' %1 }
+        VAR_DECL $code %1 {Int32}
+        %2 = CONST_INT 1
+        %3 = CMP_EQ %1, %2
+        BR %3, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'code' %1 }
+        %4 = MAKE_ENUM 'IoError'::'NotFound' ()
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        DROP $code %1 'Int32'
+        RETURN %5
+      block 2 {
+        binds: { 'code' %1 }
+        %6 = CONST_INT 2
+        %7 = CMP_EQ %1, %6
+        BR %7, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      block 3 {
+        binds: { 'code' %1 }
+        %8 = MAKE_ENUM 'IoError'::'PermissionDenied' ()
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP $code %1 'Int32'
+        RETURN %9
+      block 4 {
+        binds: { 'code' %1 }
+        %10 = CONST_INT 3
+        %11 = CMP_EQ %1, %10
+        BR %11, (TRUE)->BLOCK<5>, (FALSE)->BLOCK<6>
+      block 5 {
+        binds: { 'code' %1 }
+        %12 = MAKE_ENUM 'IoError'::'AlreadyExists' ()
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $code %1 'Int32'
+        RETURN %13
+      block 6 {
+        binds: { 'code' %1 }
+        %14 = CONST_INT 4
+        %15 = CMP_EQ %1, %14
+        BR %15, (TRUE)->BLOCK<7>, (FALSE)->BLOCK<8>
+      block 7 {
+        binds: { 'code' %1 }
+        %16 = MAKE_ENUM 'IoError'::'InvalidInput' ()
+        %17 = MOVE %16
+        DROP %16 <inferred>
+        DROP $code %1 'Int32'
+        RETURN %17
+      block 8 {
+        binds: { 'code' %1 }
+        %18 = CONST_INT 5
+        %19 = CMP_EQ %1, %18
+        BR %19, (TRUE)->BLOCK<9>, (FALSE)->BLOCK<10>
+      block 9 {
+        binds: { 'code' %1 }
+        %20 = MAKE_ENUM 'IoError'::'IsADirectory' ()
+        %21 = MOVE %20
+        DROP %20 <inferred>
+        DROP $code %1 'Int32'
+        RETURN %21
+      block 10 {
+        binds: { 'code' %1 }
+        %22 = CONST_INT 7
+        %23 = CMP_EQ %1, %22
+        BR %23, (TRUE)->BLOCK<11>, (FALSE)->BLOCK<12>
+      block 11 {
+        binds: { 'code' %1 }
+        %24 = MAKE_ENUM 'IoError'::'OutOfMemory' ()
+        %25 = MOVE %24
+        DROP %24 <inferred>
+        DROP $code %1 'Int32'
+        RETURN %25
+      block 12 {
+        binds: { 'code' %1 }
+        %26 = MAKE_ENUM 'IoError'::'IoError' ()
+        %27 = MOVE %26
+        DROP %26 <inferred>
+        DROP $code %1 'Int32'
+        RETURN %27
+    ]
+  }
+  function 'flush' (FN__M1_O0__flush) {
+    args: [
+      MutRef<FILE> file
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'file' %1, 'err' %3 }
+        VAR_DECL $file %1 {MutRef<FILE>}
+        %2 = CALL <__klep_flush> (%1)
+        VAR_DECL $err %3 {Int32}
+        %3 = MOVE %2
+        DROP %2 <inferred>
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'file' %1, 'err' %3 }
+        %6 = CALL <__klep_io_err_from_code> (%3)
+        %7 = MAKE_ENUM 'Result'::'Err' ( %6 )
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP %6 <inferred>
+        DROP $err %3 'Int32'
+        DROP $file %1 'MutRef<FILE>'
+        RETURN %8
+      block 2 {
+        binds: { 'file' %1, 'err' %3 }
+        %9 = MAKE_STRUCT 'Unit' {}
+        %10 = MAKE_ENUM 'Result'::'Ok' ( %9 )
+        %11 = MOVE %10
+        DROP %10 <inferred>
+        DROP %9 <inferred>
+        DROP $err %3 'Int32'
+        DROP $file %1 'MutRef<FILE>'
+        RETURN %11
+    ]
+  }
   function '__klep_write_u64' (FN__M1_O0____klep_write_u64) {
     args: [
       MutRef<FILE> file,
@@ -123,13 +247,15 @@ module 1 at '<STD_DIR>/std/io.klep':
         %65 = INDEX_PTR %28 [ %63 ]
         %66 = CONST_INT 24
         %67 = SUB %66, %63
-        CALL <__klep_write_str> (%1, %65, %67)
+        %68 = CALL <__klep_write_str> (%1, %65, %67)
+        %69 = MOVE %68
+        DROP %68 <inferred>
         DROP $n %64 'Uint64'
         DROP $pos %63 'Uint32'
         DROP $buf %28 'Array<Char, {24}>'
         DROP $val %2 'Uint64'
         DROP $file %1 'MutRef<FILE>'
-        RETURN VOID
+        RETURN %69
     ]
   }
   function '__klep_write_i64' (FN__M1_O0____klep_write_i64) {
@@ -272,66 +398,141 @@ module 1 at '<STD_DIR>/std/io.klep':
         %92 = INDEX_PTR %28 [ %91 ]
         %93 = CONST_INT 24
         %94 = SUB %93, %91
-        CALL <__klep_write_str> (%1, %92, %94)
+        %95 = CALL <__klep_write_str> (%1, %92, %94)
+        %96 = MOVE %95
+        DROP %95 <inferred>
         DROP $n %84 'Uint64'
         DROP $neg %49 'Bool'
         DROP $pos %91 'Uint32'
         DROP $buf %28 'Array<Char, {24}>'
         DROP $val %2 'Int64'
         DROP $file %1 'MutRef<FILE>'
-        RETURN VOID
+        RETURN %96
+    ]
+  }
+  function 'result' (FN__M1_O0__result) {
+    args: [
+      WriteToken token
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1 }
+        VAR_DECL $token %1 {WriteToken}
+        %2 = GET_FIELD_PTR %1, '._err'
+        %3 = CONST_INT 0
+        %4 = CMP_NOT_EQ %2, %3
+        BR %4, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1 }
+        %5 = GET_FIELD_PTR %1, '._err'
+        %6 = CALL <__klep_io_err_from_code> (%5)
+        %7 = MAKE_ENUM 'Result'::'Err' ( %6 )
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP %6 <inferred>
+        DROP $token %1 'WriteToken'
+        RETURN %8
+      block 2 {
+        binds: { 'token' %1 }
+        %9 = MAKE_STRUCT 'Unit' {}
+        %10 = MAKE_ENUM 'Result'::'Ok' ( %9 )
+        %11 = MOVE %10
+        DROP %10 <inferred>
+        DROP %9 <inferred>
+        DROP $token %1 'WriteToken'
+        RETURN %11
     ]
   }
   function 'write' (FN__M1_O0__write) {
     args: [
-      MutRef<FILE> file
+      bound MutRef<FILE> file
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1 }
+        binds: { 'file' %1, 'dummy' %4, 'err' %9 }
         VAR_DECL $file %1 {MutRef<FILE>}
-        %2 = MOVE %1
+        %2 = CONST_INT 0
+        %3 = MAKE_ARRAY [%2]
+        VAR_DECL $dummy %4 {Array<Char, {1}>}
+        %4 = MOVE %3
+        DROP %3 <inferred>
+        %5 = CONST_INT 0
+        %6 = INDEX_PTR %4 [ %5 ]
+        %7 = CONST_INT 0
+        %8 = CALL <__klep_write_str> (%1, %6, %7)
+        VAR_DECL $err %9 {Int32}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        %10 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %9}
+        %11 = MOVE %10
+        DROP %10 <inferred>
+        DROP $err %9 'Int32'
+        DROP $dummy %4 'Array<Char, {1}>'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %2
+        RETURN %11
     ]
   }
   function 'write' (FN__M1_O1__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Slice<Char> val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %4 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Slice<Char>}
-        %3 = GET_FIELD_PTR %2, '.len'
-        %4 = CONST_INT 0
-        %5 = CMP_GREATER %3, %4
-        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
-      block 1 {
-        binds: { 'file' %1, 'val' %2 }
+        %3 = CONST_INT 0
+        VAR_DECL $err %4 {Int32}
+        %4 = MOVE %3
+        %5 = GET_FIELD_PTR %2, '.len'
         %6 = CONST_INT 0
-        %7 = INDEX_PTR %2 [ %6 ]
-        %8 = GET_FIELD_PTR %2, '.len'
-        CALL <__klep_write_str> (%1, %7, %8)
-        JUMP BLOCK<2>
+        %7 = CMP_GREATER %5, %6
+        BR %7, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'file' %1, 'val' %2, 'err' %12 }
+        %8 = CONST_INT 0
+        %9 = INDEX_PTR %2 [ %8 ]
+        %10 = GET_FIELD_PTR %2, '.len'
+        %11 = CALL <__klep_write_str> (%1, %9, %10)
+        %12 = ASSIGN .old=%4, .new=%11
+        DROP %11 <inferred>
+        JUMP BLOCK<3>
       block 2 {
-        binds: { 'file' %1, 'val' %2 }
-        %9 = MOVE %1
+        binds: { 'file' %1, 'val' %2, 'err' %20, 'dummy' %15 }
+        %13 = CONST_INT 0
+        %14 = MAKE_ARRAY [%13]
+        VAR_DECL $dummy %15 {Array<Char, {1}>}
+        %15 = MOVE %14
+        DROP %14 <inferred>
+        %16 = CONST_INT 0
+        %17 = INDEX_PTR %15 [ %16 ]
+        %18 = CONST_INT 0
+        %19 = CALL <__klep_write_str> (%1, %17, %18)
+        %20 = ASSIGN .old=%4, .new=%19
+        DROP %19 <inferred>
+        DROP $dummy %15 'Array<Char, {1}>'
+        JUMP BLOCK<3>
+      block 3 {
+        binds: { 'file' %1, 'val' %2, 'err' %21 }
+        %21 = PHI { %12 BLOCK<1>, %20 BLOCK<2>}
+        %22 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %21}
+        %23 = MOVE %22
+        DROP %22 <inferred>
+        DROP $err %21 'Int32'
         DROP $val %2 'Slice<Char>'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %9
+        RETURN %23
     ]
   }
   function 'write' (FN__M1_O2__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Char val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2, 'buf' %4 }
+        binds: { 'file' %1, 'val' %2, 'buf' %4, 'err' %9 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Char}
         %3 = MAKE_ARRAY [%2]
@@ -341,232 +542,927 @@ module 1 at '<STD_DIR>/std/io.klep':
         %5 = CONST_INT 0
         %6 = INDEX_PTR %4 [ %5 ]
         %7 = CONST_INT 1
-        CALL <__klep_write_str> (%1, %6, %7)
-        %8 = MOVE %1
+        %8 = CALL <__klep_write_str> (%1, %6, %7)
+        VAR_DECL $err %9 {Int32}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        %10 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %9}
+        %11 = MOVE %10
+        DROP %10 <inferred>
+        DROP $err %9 'Int32'
         DROP $buf %4 'Array<Char, {1}>'
         DROP $val %2 'Char'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %8
+        RETURN %11
     ]
   }
   function 'write' (FN__M1_O3__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Bool val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %4 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Bool}
+        %3 = CONST_INT 0
+        VAR_DECL $err %4 {Int32}
+        %4 = MOVE %3
         BR %2, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
       block 1 {
-        binds: { 'file' %1, 'val' %2, 't' %4 }
-        %3 = CONST_STRING "true"
-        VAR_DECL $t %4 {Array<Char, {4}>}
-        %4 = MOVE %3
-        DROP %3 <inferred>
-        %5 = CONST_INT 0
-        %6 = INDEX_PTR %4 [ %5 ]
-        %7 = CONST_INT 4
-        CALL <__klep_write_str> (%1, %6, %7)
-        DROP $t %4 'Array<Char, {4}>'
+        binds: { 'file' %1, 'val' %2, 'err' %11, 't' %6 }
+        %5 = CONST_STRING "true"
+        VAR_DECL $t %6 {Array<Char, {4}>}
+        %6 = MOVE %5
+        DROP %5 <inferred>
+        %7 = CONST_INT 0
+        %8 = INDEX_PTR %6 [ %7 ]
+        %9 = CONST_INT 4
+        %10 = CALL <__klep_write_str> (%1, %8, %9)
+        %11 = ASSIGN .old=%4, .new=%10
+        DROP %10 <inferred>
+        DROP $t %6 'Array<Char, {4}>'
         JUMP BLOCK<3>
       block 2 {
-        binds: { 'file' %1, 'val' %2, 'f' %9 }
-        %8 = CONST_STRING "false"
-        VAR_DECL $f %9 {Array<Char, {5}>}
-        %9 = MOVE %8
-        DROP %8 <inferred>
-        %10 = CONST_INT 0
-        %11 = INDEX_PTR %9 [ %10 ]
-        %12 = CONST_INT 5
-        CALL <__klep_write_str> (%1, %11, %12)
-        DROP $f %9 'Array<Char, {5}>'
+        binds: { 'file' %1, 'val' %2, 'err' %18, 'f' %13 }
+        %12 = CONST_STRING "false"
+        VAR_DECL $f %13 {Array<Char, {5}>}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        %14 = CONST_INT 0
+        %15 = INDEX_PTR %13 [ %14 ]
+        %16 = CONST_INT 5
+        %17 = CALL <__klep_write_str> (%1, %15, %16)
+        %18 = ASSIGN .old=%4, .new=%17
+        DROP %17 <inferred>
+        DROP $f %13 'Array<Char, {5}>'
         JUMP BLOCK<3>
       block 3 {
-        binds: { 'file' %1, 'val' %2 }
-        %13 = MOVE %1
+        binds: { 'file' %1, 'val' %2, 'err' %19 }
+        %19 = PHI { %11 BLOCK<1>, %18 BLOCK<2>}
+        %20 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %19}
+        %21 = MOVE %20
+        DROP %20 <inferred>
+        DROP $err %19 'Int32'
         DROP $val %2 'Bool'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %13
+        RETURN %21
     ]
   }
   function 'write' (FN__M1_O4__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Int8 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %5 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Int8}
         %3 = CAST{Int64}(%2)
-        CALL <__klep_write_i64> (%1, %3)
-        %4 = MOVE %1
+        %4 = CALL <__klep_write_i64> (%1, %3)
+        VAR_DECL $err %5 {Int32}
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        %6 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %5}
+        %7 = MOVE %6
+        DROP %6 <inferred>
+        DROP $err %5 'Int32'
         DROP $val %2 'Int8'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %4
+        RETURN %7
     ]
   }
   function 'write' (FN__M1_O5__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Int16 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %5 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Int16}
         %3 = CAST{Int64}(%2)
-        CALL <__klep_write_i64> (%1, %3)
-        %4 = MOVE %1
+        %4 = CALL <__klep_write_i64> (%1, %3)
+        VAR_DECL $err %5 {Int32}
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        %6 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %5}
+        %7 = MOVE %6
+        DROP %6 <inferred>
+        DROP $err %5 'Int32'
         DROP $val %2 'Int16'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %4
+        RETURN %7
     ]
   }
   function 'write' (FN__M1_O6__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Int32 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %5 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Int32}
         %3 = CAST{Int64}(%2)
-        CALL <__klep_write_i64> (%1, %3)
-        %4 = MOVE %1
+        %4 = CALL <__klep_write_i64> (%1, %3)
+        VAR_DECL $err %5 {Int32}
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        %6 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %5}
+        %7 = MOVE %6
+        DROP %6 <inferred>
+        DROP $err %5 'Int32'
         DROP $val %2 'Int32'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %4
+        RETURN %7
     ]
   }
   function 'write' (FN__M1_O7__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Int64 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %4 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Int64}
-        CALL <__klep_write_i64> (%1, %2)
-        %3 = MOVE %1
+        %3 = CALL <__klep_write_i64> (%1, %2)
+        VAR_DECL $err %4 {Int32}
+        %4 = MOVE %3
+        DROP %3 <inferred>
+        %5 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %4}
+        %6 = MOVE %5
+        DROP %5 <inferred>
+        DROP $err %4 'Int32'
         DROP $val %2 'Int64'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %3
+        RETURN %6
     ]
   }
   function 'write' (FN__M1_O8__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Uint8 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %5 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Uint8}
         %3 = CAST{Uint64}(%2)
-        CALL <__klep_write_u64> (%1, %3)
-        %4 = MOVE %1
+        %4 = CALL <__klep_write_u64> (%1, %3)
+        VAR_DECL $err %5 {Int32}
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        %6 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %5}
+        %7 = MOVE %6
+        DROP %6 <inferred>
+        DROP $err %5 'Int32'
         DROP $val %2 'Uint8'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %4
+        RETURN %7
     ]
   }
   function 'write' (FN__M1_O9__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Uint16 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %5 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Uint16}
         %3 = CAST{Uint64}(%2)
-        CALL <__klep_write_u64> (%1, %3)
-        %4 = MOVE %1
+        %4 = CALL <__klep_write_u64> (%1, %3)
+        VAR_DECL $err %5 {Int32}
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        %6 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %5}
+        %7 = MOVE %6
+        DROP %6 <inferred>
+        DROP $err %5 'Int32'
         DROP $val %2 'Uint16'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %4
+        RETURN %7
     ]
   }
   function 'write' (FN__M1_O10__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Uint32 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %5 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Uint32}
         %3 = CAST{Uint64}(%2)
-        CALL <__klep_write_u64> (%1, %3)
-        %4 = MOVE %1
+        %4 = CALL <__klep_write_u64> (%1, %3)
+        VAR_DECL $err %5 {Int32}
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        %6 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %5}
+        %7 = MOVE %6
+        DROP %6 <inferred>
+        DROP $err %5 'Int32'
         DROP $val %2 'Uint32'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %4
+        RETURN %7
     ]
   }
   function 'write' (FN__M1_O11__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Uint64 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %4 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Uint64}
-        CALL <__klep_write_u64> (%1, %2)
-        %3 = MOVE %1
+        %3 = CALL <__klep_write_u64> (%1, %2)
+        VAR_DECL $err %4 {Int32}
+        %4 = MOVE %3
+        DROP %3 <inferred>
+        %5 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %4}
+        %6 = MOVE %5
+        DROP %5 <inferred>
+        DROP $err %4 'Int32'
         DROP $val %2 'Uint64'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %3
+        RETURN %6
     ]
   }
   function 'write' (FN__M1_O12__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Float32 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %5 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Float32}
         %3 = CAST{Float64}(%2)
-        CALL <__klep_write_f64> (%1, %3)
-        %4 = MOVE %1
+        %4 = CALL <__klep_write_f64> (%1, %3)
+        VAR_DECL $err %5 {Int32}
+        %5 = MOVE %4
+        DROP %4 <inferred>
+        %6 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %5}
+        %7 = MOVE %6
+        DROP %6 <inferred>
+        DROP $err %5 'Int32'
         DROP $val %2 'Float32'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %4
+        RETURN %7
     ]
   }
   function 'write' (FN__M1_O13__write) {
     args: [
-      MutRef<FILE> file,
+      bound MutRef<FILE> file,
       Float64 val
     ]
     blocks: [
       block 0 {
-        binds: { 'file' %1, 'val' %2 }
+        binds: { 'file' %1, 'val' %2, 'err' %4 }
         VAR_DECL $file %1 {MutRef<FILE>}
         VAR_DECL $val %2 {Float64}
-        CALL <__klep_write_f64> (%1, %2)
-        %3 = MOVE %1
+        %3 = CALL <__klep_write_f64> (%1, %2)
+        VAR_DECL $err %4 {Int32}
+        %4 = MOVE %3
+        DROP %3 <inferred>
+        %5 = MAKE_STRUCT 'WriteToken' {'._file' = %1, '._err' = %4}
+        %6 = MOVE %5
+        DROP %5 <inferred>
+        DROP $err %4 'Int32'
         DROP $val %2 'Float64'
         DROP $file %1 'MutRef<FILE>'
-        RETURN %3
+        RETURN %6
+    ]
+  }
+  function 'write' (FN__M1_O14__write) {
+    args: [
+      WriteToken token,
+      Slice<Char> val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Slice<Char>}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Slice<Char>'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %8 }
+        %7 = CONST_INT 0
+        VAR_DECL $err %8 {Int32}
+        %8 = MOVE %7
+        %9 = GET_FIELD_PTR %2, '.len'
+        %10 = CONST_INT 0
+        %11 = CMP_GREATER %9, %10
+        BR %11, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      block 3 {
+        binds: { 'token' %1, 'val' %2, 'err' %17 }
+        %12 = GET_FIELD_PTR %1, '._file'
+        %13 = CONST_INT 0
+        %14 = INDEX_PTR %2 [ %13 ]
+        %15 = GET_FIELD_PTR %2, '.len'
+        %16 = CALL <__klep_write_str> (%12, %14, %15)
+        %17 = ASSIGN .old=%8, .new=%16
+        DROP %16 <inferred>
+        JUMP BLOCK<5>
+      block 4 {
+        binds: { 'token' %1, 'val' %2, 'err' %26, 'dummy' %20 }
+        %18 = CONST_INT 0
+        %19 = MAKE_ARRAY [%18]
+        VAR_DECL $dummy %20 {Array<Char, {1}>}
+        %20 = MOVE %19
+        DROP %19 <inferred>
+        %21 = GET_FIELD_PTR %1, '._file'
+        %22 = CONST_INT 0
+        %23 = INDEX_PTR %20 [ %22 ]
+        %24 = CONST_INT 0
+        %25 = CALL <__klep_write_str> (%21, %23, %24)
+        %26 = ASSIGN .old=%8, .new=%25
+        DROP %25 <inferred>
+        DROP $dummy %20 'Array<Char, {1}>'
+        JUMP BLOCK<5>
+      block 5 {
+        binds: { 'token' %1, 'val' %2, 'err' %27, 'out' %28 }
+        %27 = PHI { %17 BLOCK<3>, %26 BLOCK<4>}
+        VAR_DECL $out %28 {WriteToken}
+        %28 = MOVE %1
+        %29 = GET_FIELD_PTR %28, '._err'
+        %30 = ASSIGN .old=%29, .new=%27
+        %31 = MOVE %28
+        DROP $out %28 'WriteToken'
+        DROP $err %27 'Int32'
+        DROP $val %2 'Slice<Char>'
+        DROP $token %1 'WriteToken'
+        RETURN %31
+    ]
+  }
+  function 'write' (FN__M1_O15__write) {
+    args: [
+      WriteToken token,
+      Char val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Char}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Char'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'buf' %8, 'err' %14, 'out' %15 }
+        %7 = MAKE_ARRAY [%2]
+        VAR_DECL $buf %8 {Array<Char, {1}>}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        %9 = GET_FIELD_PTR %1, '._file'
+        %10 = CONST_INT 0
+        %11 = INDEX_PTR %8 [ %10 ]
+        %12 = CONST_INT 1
+        %13 = CALL <__klep_write_str> (%9, %11, %12)
+        VAR_DECL $err %14 {Int32}
+        %14 = MOVE %13
+        DROP %13 <inferred>
+        VAR_DECL $out %15 {WriteToken}
+        %15 = MOVE %1
+        %16 = GET_FIELD_PTR %15, '._err'
+        %17 = ASSIGN .old=%16, .new=%14
+        %18 = MOVE %15
+        DROP $out %15 'WriteToken'
+        DROP $err %14 'Int32'
+        DROP $buf %8 'Array<Char, {1}>'
+        DROP $val %2 'Char'
+        DROP $token %1 'WriteToken'
+        RETURN %18
+    ]
+  }
+  function 'write' (FN__M1_O16__write) {
+    args: [
+      WriteToken token,
+      Bool val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Bool}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Bool'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %8 }
+        %7 = CONST_INT 0
+        VAR_DECL $err %8 {Int32}
+        %8 = MOVE %7
+        BR %2, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      block 3 {
+        binds: { 'token' %1, 'val' %2, 'err' %16, 't' %10 }
+        %9 = CONST_STRING "true"
+        VAR_DECL $t %10 {Array<Char, {4}>}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        %11 = GET_FIELD_PTR %1, '._file'
+        %12 = CONST_INT 0
+        %13 = INDEX_PTR %10 [ %12 ]
+        %14 = CONST_INT 4
+        %15 = CALL <__klep_write_str> (%11, %13, %14)
+        %16 = ASSIGN .old=%8, .new=%15
+        DROP %15 <inferred>
+        DROP $t %10 'Array<Char, {4}>'
+        JUMP BLOCK<5>
+      block 4 {
+        binds: { 'token' %1, 'val' %2, 'err' %24, 'f' %18 }
+        %17 = CONST_STRING "false"
+        VAR_DECL $f %18 {Array<Char, {5}>}
+        %18 = MOVE %17
+        DROP %17 <inferred>
+        %19 = GET_FIELD_PTR %1, '._file'
+        %20 = CONST_INT 0
+        %21 = INDEX_PTR %18 [ %20 ]
+        %22 = CONST_INT 5
+        %23 = CALL <__klep_write_str> (%19, %21, %22)
+        %24 = ASSIGN .old=%8, .new=%23
+        DROP %23 <inferred>
+        DROP $f %18 'Array<Char, {5}>'
+        JUMP BLOCK<5>
+      block 5 {
+        binds: { 'token' %1, 'val' %2, 'err' %25, 'out' %26 }
+        %25 = PHI { %16 BLOCK<3>, %24 BLOCK<4>}
+        VAR_DECL $out %26 {WriteToken}
+        %26 = MOVE %1
+        %27 = GET_FIELD_PTR %26, '._err'
+        %28 = ASSIGN .old=%27, .new=%25
+        %29 = MOVE %26
+        DROP $out %26 'WriteToken'
+        DROP $err %25 'Int32'
+        DROP $val %2 'Bool'
+        DROP $token %1 'WriteToken'
+        RETURN %29
+    ]
+  }
+  function 'write' (FN__M1_O17__write) {
+    args: [
+      WriteToken token,
+      Int8 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Int8}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Int8'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %10, 'out' %11 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CAST{Int64}(%2)
+        %9 = CALL <__klep_write_i64> (%7, %8)
+        VAR_DECL $err %10 {Int32}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        VAR_DECL $out %11 {WriteToken}
+        %11 = MOVE %1
+        %12 = GET_FIELD_PTR %11, '._err'
+        %13 = ASSIGN .old=%12, .new=%10
+        %14 = MOVE %11
+        DROP $out %11 'WriteToken'
+        DROP $err %10 'Int32'
+        DROP $val %2 'Int8'
+        DROP $token %1 'WriteToken'
+        RETURN %14
+    ]
+  }
+  function 'write' (FN__M1_O18__write) {
+    args: [
+      WriteToken token,
+      Int16 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Int16}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Int16'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %10, 'out' %11 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CAST{Int64}(%2)
+        %9 = CALL <__klep_write_i64> (%7, %8)
+        VAR_DECL $err %10 {Int32}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        VAR_DECL $out %11 {WriteToken}
+        %11 = MOVE %1
+        %12 = GET_FIELD_PTR %11, '._err'
+        %13 = ASSIGN .old=%12, .new=%10
+        %14 = MOVE %11
+        DROP $out %11 'WriteToken'
+        DROP $err %10 'Int32'
+        DROP $val %2 'Int16'
+        DROP $token %1 'WriteToken'
+        RETURN %14
+    ]
+  }
+  function 'write' (FN__M1_O19__write) {
+    args: [
+      WriteToken token,
+      Int32 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Int32}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Int32'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %10, 'out' %11 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CAST{Int64}(%2)
+        %9 = CALL <__klep_write_i64> (%7, %8)
+        VAR_DECL $err %10 {Int32}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        VAR_DECL $out %11 {WriteToken}
+        %11 = MOVE %1
+        %12 = GET_FIELD_PTR %11, '._err'
+        %13 = ASSIGN .old=%12, .new=%10
+        %14 = MOVE %11
+        DROP $out %11 'WriteToken'
+        DROP $err %10 'Int32'
+        DROP $val %2 'Int32'
+        DROP $token %1 'WriteToken'
+        RETURN %14
+    ]
+  }
+  function 'write' (FN__M1_O20__write) {
+    args: [
+      WriteToken token,
+      Int64 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Int64}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Int64'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %9, 'out' %10 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CALL <__klep_write_i64> (%7, %2)
+        VAR_DECL $err %9 {Int32}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        VAR_DECL $out %10 {WriteToken}
+        %10 = MOVE %1
+        %11 = GET_FIELD_PTR %10, '._err'
+        %12 = ASSIGN .old=%11, .new=%9
+        %13 = MOVE %10
+        DROP $out %10 'WriteToken'
+        DROP $err %9 'Int32'
+        DROP $val %2 'Int64'
+        DROP $token %1 'WriteToken'
+        RETURN %13
+    ]
+  }
+  function 'write' (FN__M1_O21__write) {
+    args: [
+      WriteToken token,
+      Uint8 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Uint8}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Uint8'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %10, 'out' %11 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CAST{Uint64}(%2)
+        %9 = CALL <__klep_write_u64> (%7, %8)
+        VAR_DECL $err %10 {Int32}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        VAR_DECL $out %11 {WriteToken}
+        %11 = MOVE %1
+        %12 = GET_FIELD_PTR %11, '._err'
+        %13 = ASSIGN .old=%12, .new=%10
+        %14 = MOVE %11
+        DROP $out %11 'WriteToken'
+        DROP $err %10 'Int32'
+        DROP $val %2 'Uint8'
+        DROP $token %1 'WriteToken'
+        RETURN %14
+    ]
+  }
+  function 'write' (FN__M1_O22__write) {
+    args: [
+      WriteToken token,
+      Uint16 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Uint16}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Uint16'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %10, 'out' %11 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CAST{Uint64}(%2)
+        %9 = CALL <__klep_write_u64> (%7, %8)
+        VAR_DECL $err %10 {Int32}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        VAR_DECL $out %11 {WriteToken}
+        %11 = MOVE %1
+        %12 = GET_FIELD_PTR %11, '._err'
+        %13 = ASSIGN .old=%12, .new=%10
+        %14 = MOVE %11
+        DROP $out %11 'WriteToken'
+        DROP $err %10 'Int32'
+        DROP $val %2 'Uint16'
+        DROP $token %1 'WriteToken'
+        RETURN %14
+    ]
+  }
+  function 'write' (FN__M1_O23__write) {
+    args: [
+      WriteToken token,
+      Uint32 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Uint32}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Uint32'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %10, 'out' %11 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CAST{Uint64}(%2)
+        %9 = CALL <__klep_write_u64> (%7, %8)
+        VAR_DECL $err %10 {Int32}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        VAR_DECL $out %11 {WriteToken}
+        %11 = MOVE %1
+        %12 = GET_FIELD_PTR %11, '._err'
+        %13 = ASSIGN .old=%12, .new=%10
+        %14 = MOVE %11
+        DROP $out %11 'WriteToken'
+        DROP $err %10 'Int32'
+        DROP $val %2 'Uint32'
+        DROP $token %1 'WriteToken'
+        RETURN %14
+    ]
+  }
+  function 'write' (FN__M1_O24__write) {
+    args: [
+      WriteToken token,
+      Uint64 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Uint64}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Uint64'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %9, 'out' %10 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CALL <__klep_write_u64> (%7, %2)
+        VAR_DECL $err %9 {Int32}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        VAR_DECL $out %10 {WriteToken}
+        %10 = MOVE %1
+        %11 = GET_FIELD_PTR %10, '._err'
+        %12 = ASSIGN .old=%11, .new=%9
+        %13 = MOVE %10
+        DROP $out %10 'WriteToken'
+        DROP $err %9 'Int32'
+        DROP $val %2 'Uint64'
+        DROP $token %1 'WriteToken'
+        RETURN %13
+    ]
+  }
+  function 'write' (FN__M1_O25__write) {
+    args: [
+      WriteToken token,
+      Float32 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Float32}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Float32'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %10, 'out' %11 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CAST{Float64}(%2)
+        %9 = CALL <__klep_write_f64> (%7, %8)
+        VAR_DECL $err %10 {Int32}
+        %10 = MOVE %9
+        DROP %9 <inferred>
+        VAR_DECL $out %11 {WriteToken}
+        %11 = MOVE %1
+        %12 = GET_FIELD_PTR %11, '._err'
+        %13 = ASSIGN .old=%12, .new=%10
+        %14 = MOVE %11
+        DROP $out %11 'WriteToken'
+        DROP $err %10 'Int32'
+        DROP $val %2 'Float32'
+        DROP $token %1 'WriteToken'
+        RETURN %14
+    ]
+  }
+  function 'write' (FN__M1_O26__write) {
+    args: [
+      WriteToken token,
+      Float64 val
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1, 'val' %2 }
+        VAR_DECL $token %1 {WriteToken}
+        VAR_DECL $val %2 {Float64}
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
+        DROP $val %2 'Float64'
+        DROP $token %1 'WriteToken'
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 'err' %9, 'out' %10 }
+        %7 = GET_FIELD_PTR %1, '._file'
+        %8 = CALL <__klep_write_f64> (%7, %2)
+        VAR_DECL $err %9 {Int32}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        VAR_DECL $out %10 {WriteToken}
+        %10 = MOVE %1
+        %11 = GET_FIELD_PTR %10, '._err'
+        %12 = ASSIGN .old=%11, .new=%9
+        %13 = MOVE %10
+        DROP $out %10 'WriteToken'
+        DROP $err %9 'Int32'
+        DROP $val %2 'Float64'
+        DROP $token %1 'WriteToken'
+        RETURN %13
+    ]
+  }
+  function 'result' (FN__M1_O1__result) {
+    args: [
+      PrintToken token
+    ]
+    blocks: [
+      block 0 {
+        binds: { 'token' %1 }
+        VAR_DECL $token %1 {PrintToken}
+        %2 = GET_FIELD_PTR %1, '._err'
+        %3 = CONST_INT 0
+        %4 = CMP_NOT_EQ %2, %3
+        BR %4, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1 }
+        %5 = GET_FIELD_PTR %1, '._err'
+        %6 = CALL <__klep_io_err_from_code> (%5)
+        %7 = MAKE_ENUM 'Result'::'Err' ( %6 )
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP %6 <inferred>
+        DROP $token %1 'PrintToken'
+        RETURN %8
+      block 2 {
+        binds: { 'token' %1 }
+        %9 = MAKE_STRUCT 'Unit' {}
+        %10 = MAKE_ENUM 'Result'::'Ok' ( %9 )
+        %11 = MOVE %10
+        DROP %10 <inferred>
+        DROP %9 <inferred>
+        DROP $token %1 'PrintToken'
+        RETURN %11
     ]
   }
   function 'print' (FN__M1_O0__print) {
@@ -575,16 +1471,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Slice<Char>}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Slice<Char>'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O1__print) {
@@ -593,16 +1497,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Char}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Char'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O2__print) {
@@ -611,16 +1523,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Bool}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Bool'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O3__print) {
@@ -629,16 +1549,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Int8}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Int8'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O4__print) {
@@ -647,16 +1575,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Int16}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Int16'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O5__print) {
@@ -665,16 +1601,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Int32}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Int32'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O6__print) {
@@ -683,16 +1627,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Int64}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Int64'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O7__print) {
@@ -701,16 +1653,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Uint8}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Uint8'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O8__print) {
@@ -719,16 +1679,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Uint16}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Uint16'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O9__print) {
@@ -737,16 +1705,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Uint32}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Uint32'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O10__print) {
@@ -755,16 +1731,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Uint64}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Uint64'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O11__print) {
@@ -773,16 +1757,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Float32}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Float32'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O12__print) {
@@ -791,16 +1783,24 @@ module 1 at '<STD_DIR>/std/io.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'val' %1 }
+        binds: { 'val' %1, 't' %4, 'err' %6 }
         VAR_DECL $val %1 {Float64}
         %2 = CALL <stdout> ()
-        CALL <write> (%2, %1)
-        DROP %2 <inferred>
-        %3 = MAKE_STRUCT 'PrintToken' {}
+        %3 = CALL <write> (%2, %1)
+        VAR_DECL $t %4 {WriteToken}
         %4 = MOVE %3
         DROP %3 <inferred>
+        DROP %2 <inferred>
+        %5 = GET_FIELD_PTR %4, '._err'
+        VAR_DECL $err %6 {Int32}
+        %6 = MOVE %5
+        %7 = MAKE_STRUCT 'PrintToken' {'._err' = %6}
+        %8 = MOVE %7
+        DROP %7 <inferred>
+        DROP $err %6 'Int32'
+        DROP $t %4 'WriteToken'
         DROP $val %1 'Float64'
-        RETURN %4
+        RETURN %8
     ]
   }
   function 'print' (FN__M1_O13__print) {
@@ -813,13 +1813,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Slice<Char>}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Slice<Char>'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Slice<Char>'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O14__print) {
@@ -832,13 +1854,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Char}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Char'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Char'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O15__print) {
@@ -851,13 +1895,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Bool}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Bool'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Bool'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O16__print) {
@@ -870,13 +1936,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Int8}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Int8'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Int8'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O17__print) {
@@ -889,13 +1977,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Int16}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Int16'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Int16'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O18__print) {
@@ -908,13 +2018,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Int32}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Int32'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Int32'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O19__print) {
@@ -927,13 +2059,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Int64}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Int64'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Int64'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O20__print) {
@@ -946,13 +2100,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Uint8}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Uint8'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Uint8'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O21__print) {
@@ -965,13 +2141,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Uint16}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Uint16'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Uint16'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O22__print) {
@@ -984,13 +2182,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Uint32}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Uint32'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Uint32'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O23__print) {
@@ -1003,13 +2223,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Uint64}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Uint64'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Uint64'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O24__print) {
@@ -1022,13 +2264,35 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Float32}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Float32'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Float32'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'print' (FN__M1_O25__print) {
@@ -1041,50 +2305,98 @@ module 1 at '<STD_DIR>/std/io.klep':
         binds: { 'token' %1, 'val' %2 }
         VAR_DECL $token %1 {PrintToken}
         VAR_DECL $val %2 {Float64}
-        %3 = CALL <stdout> ()
-        CALL <write> (%3, %2)
-        DROP %3 <inferred>
-        %4 = MOVE %1
+        %3 = GET_FIELD_PTR %1, '._err'
+        %4 = CONST_INT 0
+        %5 = CMP_NOT_EQ %3, %4
+        BR %5, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'token' %1, 'val' %2 }
+        %6 = MOVE %1
         DROP $val %2 'Float64'
         DROP $token %1 'PrintToken'
-        RETURN %4
+        RETURN %6
+      block 2 {
+        binds: { 'token' %1, 'val' %2, 't' %9, 'err' %11 }
+        %7 = CALL <stdout> ()
+        %8 = CALL <write> (%7, %2)
+        VAR_DECL $t %9 {WriteToken}
+        %9 = MOVE %8
+        DROP %8 <inferred>
+        DROP %7 <inferred>
+        %10 = GET_FIELD_PTR %9, '._err'
+        VAR_DECL $err %11 {Int32}
+        %11 = MOVE %10
+        %12 = MAKE_STRUCT 'PrintToken' {'._err' = %11}
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP $err %11 'Int32'
+        DROP $t %9 'WriteToken'
+        DROP $val %2 'Float64'
+        DROP $token %1 'PrintToken'
+        RETURN %13
     ]
   }
   function 'read_line' (FN__M1_O0__read_line) {
     args: []
     blocks: [
       block 0 {
-        binds: { 'len' %2, 'failed' %4, 'ptr' %6 }
+        binds: { 'len' %2, 'eof' %4, 'err' %6, 'ptr' %8 }
         %1 = CONST_INT 0
         VAR_DECL $len %2 {Uint32}
         %2 = MOVE %1
         %3 = CONST_INT 0
-        VAR_DECL $failed %4 {Bool}
+        VAR_DECL $eof %4 {Bool}
         %4 = MOVE %3
-        %5 = CALL <__klep_read_line> (%2, %4)
-        VAR_DECL $ptr %6 {MutRef<Char>}
+        %5 = CONST_INT 0
+        VAR_DECL $err %6 {Int32}
         %6 = MOVE %5
-        DROP %5 <inferred>
-        BR %4, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
-      block 1 {
-        binds: { 'len' %2, 'failed' %4, 'ptr' %6 }
-        %7 = MAKE_ENUM 'Option'::'None' ()
+        %7 = CALL <__klep_read_line> (%2, %4, %6)
+        VAR_DECL $ptr %8 {MutRef<Char>}
         %8 = MOVE %7
         DROP %7 <inferred>
-        DROP $ptr %6 'MutRef<Char>'
-        DROP $failed %4 'Bool'
+        %9 = CONST_INT 0
+        %10 = CMP_NOT_EQ %6, %9
+        BR %10, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
+      block 1 {
+        binds: { 'len' %2, 'eof' %4, 'err' %6, 'ptr' %8 }
+        %11 = CALL <__klep_io_err_from_code> (%6)
+        %12 = MAKE_ENUM 'Result'::'Err' ( %11 )
+        %13 = MOVE %12
+        DROP %12 <inferred>
+        DROP %11 <inferred>
+        DROP $ptr %8 'MutRef<Char>'
+        DROP $err %6 'Int32'
+        DROP $eof %4 'Bool'
         DROP $len %2 'Uint32'
-        RETURN %8
+        RETURN %13
       block 2 {
-        binds: { 'len' %2, 'failed' %4, 'ptr' %6 }
-        %9 = CALL <__klep_list_from_raw> (%6, %2)
-        %10 = MAKE_ENUM 'Option'::'Some' ( %9 )
-        %11 = MOVE %10
-        DROP %10 <inferred>
-        DROP %9 <inferred>
-        DROP $ptr %6 'MutRef<Char>'
-        DROP $failed %4 'Bool'
+        binds: { 'len' %2, 'eof' %4, 'err' %6, 'ptr' %8 }
+        BR %4, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
+      block 3 {
+        binds: { 'len' %2, 'eof' %4, 'err' %6, 'ptr' %8 }
+        %14 = MAKE_ENUM 'Option'::'None' ()
+        %15 = MAKE_ENUM 'Result'::'Ok' ( %14 )
+        %16 = MOVE %15
+        DROP %15 <inferred>
+        DROP %14 <inferred>
+        DROP $ptr %8 'MutRef<Char>'
+        DROP $err %6 'Int32'
+        DROP $eof %4 'Bool'
         DROP $len %2 'Uint32'
-        RETURN %11
+        RETURN %16
+      block 4 {
+        binds: { 'len' %2, 'eof' %4, 'err' %6, 'ptr' %8 }
+        %17 = CALL <__klep_list_from_raw> (%8, %2)
+        %18 = MAKE_ENUM 'Option'::'Some' ( %17 )
+        %19 = MAKE_ENUM 'Result'::'Ok' ( %18 )
+        %20 = MOVE %19
+        DROP %19 <inferred>
+        DROP %18 <inferred>
+        DROP %17 <inferred>
+        DROP $ptr %8 'MutRef<Char>'
+        DROP $err %6 'Int32'
+        DROP $eof %4 'Bool'
+        DROP $len %2 'Uint32'
+        RETURN %20
     ]
   }

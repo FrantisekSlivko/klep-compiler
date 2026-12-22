@@ -527,12 +527,26 @@ bool rb_verify_fn_borrows_and_drops(RB_fn_ctx* ctx) {
                             }
                         }
                     }
+                    MIR_temporal_id call_parent_ref = provs[dest].parent_ref;
+                    if (call_parent_ref == 0) {
+                        for (size_t a = 0; a < args->len && a < bound_flags->len; a++) {
+                            if (bound_flags->array[a]) {
+                                const MIR_temporal_id ba = args->array[a];
+                                if (ba > 0 && ba < orig_num_temps &&
+                                    tc_type_contains_borrow(&fn->temporals.array[ba].type, nct)) {
+                                    call_parent_ref = ba;
+                                    break;
+                                }
+                            }
+                        }
+                    }
                     remove_loans_for_temp(&active_loans, dest);
                     for (size_t pi = 0; pi < provs[dest].places_len; pi++) {
                         const RB_place* bp = &provs[dest].places[pi];
                         RB_loan_LIST_push(&active_loans, (RB_loan){
                             .borrowed_place = rb_place_clone(bp),
                             .ref_temp = dest,
+                            .parent_ref = call_parent_ref,
                             .is_mut = is_mut,
                             .origin_span = instr->span,
                             .is_active = true,

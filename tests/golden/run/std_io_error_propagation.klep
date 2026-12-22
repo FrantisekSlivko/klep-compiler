@@ -1,0 +1,66 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::fs::{*};
+
+Void print_res(Slice<Char> label, Result<Unit, IoError> res) {
+    print!(label, ": ");
+    match res {
+        Result::Ok(_) => { println("Ok"); },
+        Result::Err(e) => {
+            match e {
+                IoError::NotFound => { println("NotFound"); },
+                IoError::PermissionDenied => { println("PermissionDenied"); },
+                IoError::AlreadyExists => { println("AlreadyExists"); },
+                IoError::InvalidInput => { println("InvalidInput"); },
+                IoError::IsADirectory => { println("IsADirectory"); },
+                IoError::IoError => { println("IoError"); },
+                IoError::OutOfMemory => { println("OutOfMemory"); },
+            }
+        },
+    }
+}
+
+Int main() {
+    MutRef<FILE> out = stdout();
+
+    // Success paths
+    print_res("empty_write", write(out, "").result());
+    print_res("write_fold", write!(out, "hello ", 123, '\n').result());
+    print_res("print_fold", print!("p:", true, '\n').result());
+    print_res("println_ok", println("line").result());
+    print_res("flush_ok", flush(out));
+
+    // Create temp file, write, close, and test closed handle errors
+    Slice<Char> path = "klep_test_io_err.tmp";
+    mut Result<File, IoError> ow = open(path, new OpenMode::Write);
+    match mut ow {
+        Result::Ok(f) => {
+            print_res("file_write_chain", as_file(f).write("abc").write(7).result());
+            close(f);
+            print_res("closed_flush", flush(as_file(f)));
+            print_res("closed_write", write(as_file(f), "x").result());
+            print_res("closed_empty_write", write(as_file(f), "").result());
+            print_res("closed_write_fold", write!(as_file(f), "a", 1, 2).result());
+        },
+        Result::Err(_) => { println("open_write_failed"); },
+    }
+
+    // Write to read-only file should fail and preserve error across chain
+    mut Result<File, IoError> or = open(path, new OpenMode::Read);
+    match mut or {
+        Result::Ok(f) => {
+            Result<Unit, IoError> ro = as_file(f).write("x").write(42).write("y").result();
+            match ro {
+                Result::Ok(_) => { println("ro_unexpected_ok"); },
+                Result::Err(_) => { println("ro_write_err"); },
+            }
+            close(f);
+        },
+        Result::Err(_) => { println("open_read_failed"); },
+    }
+
+    remove_file(path);
+    return 0;
+}

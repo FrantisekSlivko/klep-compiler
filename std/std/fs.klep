@@ -1,13 +1,4 @@
-import std::io::{FILE};
-
-enum FsError {
-    NotFound,
-    PermissionDenied,
-    AlreadyExists,
-    InvalidInput,
-    IsADirectory,
-    IoError
-}
+import std::io::{FILE, IoError, __klep_io_err_from_code};
 
 enum OpenMode {
     Read,
@@ -15,8 +6,6 @@ enum OpenMode {
     Append,
     ReadWrite
 }
-
-struct Unit {}
 
 struct File {
     Uint64 _handle;
@@ -66,25 +55,6 @@ extern int32_t __klep_fs_remove(const char* path, uint32_t path_len)
     into
     Int32 __klep_fs_remove(Ref<Char> path, Uint32 path_len);
 
-FsError __klep_fs_err_from_code(Int32 code) {
-    if code == 1 {
-        return new FsError::NotFound;
-    }
-    if code == 2 {
-        return new FsError::PermissionDenied;
-    }
-    if code == 3 {
-        return new FsError::AlreadyExists;
-    }
-    if code == 4 {
-        return new FsError::InvalidInput;
-    }
-    if code == 5 {
-        return new FsError::IsADirectory;
-    }
-    return new FsError::IoError;
-}
-
 Int32 __klep_fs_mode_to_code(OpenMode mode) {
     match mode {
         OpenMode::Read => { return 0; },
@@ -94,28 +64,28 @@ Int32 __klep_fs_mode_to_code(OpenMode mode) {
     }
 }
 
-Result<List<Uint8>, FsError> read_bytes(Slice<Char> path) {
+Result<List<Uint8>, IoError> read_bytes(Slice<Char> path) {
     if path.len == 0 {
-        return new Result::Err(new FsError::InvalidInput);
+        return new Result::Err(new IoError::InvalidInput);
     }
     mut Uint32 len = 0;
     mut Int32 err = 0;
     MutRef<Uint8> ptr = __klep_fs_read_all(path[0], path.len, len, err);
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(__klep_list_from_raw(ptr, len));
 }
 
-Result<List<Char>, FsError> read_to_string(Slice<Char> path) {
+Result<List<Char>, IoError> read_to_string(Slice<Char> path) {
     if path.len == 0 {
-        return new Result::Err(new FsError::InvalidInput);
+        return new Result::Err(new IoError::InvalidInput);
     }
     mut Uint32 len = 0;
     mut Int32 err = 0;
     MutRef<Uint8> ptr = __klep_fs_read_all(path[0], path.len, len, err);
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     List<Uint8> bytes = __klep_list_from_raw(ptr, len);
     mut List<Char> chars = [];
@@ -127,9 +97,9 @@ Result<List<Char>, FsError> read_to_string(Slice<Char> path) {
     return new Result::Ok(chars);
 }
 
-Result<Unit, FsError> write_bytes(Slice<Char> path, Slice<Uint8> data) {
+Result<Unit, IoError> write_bytes(Slice<Char> path, Slice<Uint8> data) {
     if path.len == 0 {
-        return new Result::Err(new FsError::InvalidInput);
+        return new Result::Err(new IoError::InvalidInput);
     }
     mut Int32 err = 0;
     if data.len == 0 {
@@ -139,12 +109,12 @@ Result<Unit, FsError> write_bytes(Slice<Char> path, Slice<Uint8> data) {
         err = __klep_fs_write_all(path[0], path.len, data[0], data.len, false);
     }
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(new Unit {});
 }
 
-Result<Unit, FsError> write_file(Slice<Char> path, Slice<Char> content) {
+Result<Unit, IoError> write_file(Slice<Char> path, Slice<Char> content) {
     mut List<Uint8> bytes = [];
     mut Uint32 i = 0;
     while i < content.len {
@@ -154,9 +124,9 @@ Result<Unit, FsError> write_file(Slice<Char> path, Slice<Char> content) {
     return write_bytes(path, bytes);
 }
 
-Result<Unit, FsError> append_file(Slice<Char> path, Slice<Char> content) {
+Result<Unit, IoError> append_file(Slice<Char> path, Slice<Char> content) {
     if path.len == 0 {
-        return new Result::Err(new FsError::InvalidInput);
+        return new Result::Err(new IoError::InvalidInput);
     }
     mut List<Uint8> bytes = [];
     mut Uint32 i = 0;
@@ -172,7 +142,7 @@ Result<Unit, FsError> append_file(Slice<Char> path, Slice<Char> content) {
         err = __klep_fs_write_all(path[0], path.len, bytes[0], bytes.len, true);
     }
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(new Unit {});
 }
@@ -184,43 +154,43 @@ Bool exists(Slice<Char> path) {
     return __klep_fs_exists(path[0], path.len);
 }
 
-Result<Unit, FsError> remove_file(Slice<Char> path) {
+Result<Unit, IoError> remove_file(Slice<Char> path) {
     if path.len == 0 {
-        return new Result::Err(new FsError::InvalidInput);
+        return new Result::Err(new IoError::InvalidInput);
     }
     Int32 err = __klep_fs_remove(path[0], path.len);
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(new Unit {});
 }
 
-Result<File, FsError> open(Slice<Char> path, OpenMode mode) {
+Result<File, IoError> open(Slice<Char> path, OpenMode mode) {
     if path.len == 0 {
-        return new Result::Err(new FsError::InvalidInput);
+        return new Result::Err(new IoError::InvalidInput);
     }
     mut Int32 err = 0;
     Uint64 handle = __klep_fs_open(path[0], path.len, __klep_fs_mode_to_code(mode), err);
     if err != 0 || handle == 0 {
         if err == 0 {
-            return new Result::Err(new FsError::IoError);
+            return new Result::Err(new IoError::IoError);
         }
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(new File { _handle = handle });
 }
 
-Result<List<Uint8>, FsError> read_bytes(MutRef<File> file, Uint32 max_bytes) {
+Result<List<Uint8>, IoError> read_bytes(MutRef<File> file, Uint32 max_bytes) {
     mut Uint32 len = 0;
     mut Int32 err = 0;
     MutRef<Uint8> ptr = __klep_fs_read(file._handle, max_bytes, len, err);
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(__klep_list_from_raw(ptr, len));
 }
 
-Result<List<Char>, FsError> read_to_string(MutRef<File> file) {
+Result<List<Char>, IoError> read_to_string(MutRef<File> file) {
     mut List<Char> out = [];
     mut Bool done = false;
     while !done {
@@ -228,7 +198,7 @@ Result<List<Char>, FsError> read_to_string(MutRef<File> file) {
         mut Int32 err = 0;
         MutRef<Uint8> ptr = __klep_fs_read(file._handle, 4096, len, err);
         if err != 0 {
-            return new Result::Err(__klep_fs_err_from_code(err));
+            return new Result::Err(__klep_io_err_from_code(err));
         }
         List<Uint8> chunk = __klep_list_from_raw(ptr, len);
         if chunk.len == 0 {
@@ -244,13 +214,13 @@ Result<List<Char>, FsError> read_to_string(MutRef<File> file) {
     return new Result::Ok(out);
 }
 
-Result<Option<List<Char>>, FsError> read_line(MutRef<File> file) {
+Result<Option<List<Char>>, IoError> read_line(MutRef<File> file) {
     mut Uint32 len = 0;
     mut Bool eof = false;
     mut Int32 err = 0;
     MutRef<Char> ptr = __klep_fs_read_line(file._handle, len, eof, err);
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     if eof {
         return new Result::Ok(new Option::None);
@@ -258,7 +228,7 @@ Result<Option<List<Char>>, FsError> read_line(MutRef<File> file) {
     return new Result::Ok(new Option::Some(__klep_list_from_raw(ptr, len)));
 }
 
-Result<Uint32, FsError> write_bytes(MutRef<File> file, Slice<Uint8> data) {
+Result<Uint32, IoError> write_bytes(MutRef<File> file, Slice<Uint8> data) {
     mut Int32 err = 0;
     mut Uint32 written = 0;
     if data.len == 0 {
@@ -268,12 +238,12 @@ Result<Uint32, FsError> write_bytes(MutRef<File> file, Slice<Uint8> data) {
         written = __klep_fs_write(file._handle, data[0], data.len, err);
     }
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(written);
 }
 
-Result<Uint32, FsError> write_str(MutRef<File> file, Slice<Char> content) {
+Result<Uint32, IoError> write_str(MutRef<File> file, Slice<Char> content) {
     mut List<Uint8> bytes = [];
     mut Uint32 i = 0;
     while i < content.len {
@@ -283,19 +253,19 @@ Result<Uint32, FsError> write_str(MutRef<File> file, Slice<Char> content) {
     return write_bytes(file, bytes);
 }
 
-Result<Unit, FsError> flush(MutRef<File> file) {
+Result<Unit, IoError> flush(MutRef<File> file) {
     Int32 err = __klep_fs_flush(file._handle);
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(new Unit {});
 }
 
-Result<Unit, FsError> close(MutRef<File> file) {
+Result<Unit, IoError> close(MutRef<File> file) {
     Int32 err = __klep_fs_close(file._handle);
     file._handle = 0;
     if err != 0 {
-        return new Result::Err(__klep_fs_err_from_code(err));
+        return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(new Unit {});
 }

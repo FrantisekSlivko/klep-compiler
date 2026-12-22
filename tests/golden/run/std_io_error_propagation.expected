@@ -1,0 +1,14 @@
+empty_write: Ok
+hello 123
+write_fold: Ok
+p:true
+print_fold: Ok
+line
+println_ok: Ok
+flush_ok: Ok
+file_write_chain: Ok
+closed_flush: InvalidInput
+closed_write: InvalidInput
+closed_empty_write: InvalidInput
+closed_write_fold: InvalidInput
+ro_write_err

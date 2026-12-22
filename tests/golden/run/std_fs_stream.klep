@@ -4,24 +4,25 @@
 import std::io::{*};
 import std::fs::{*};
 
-Void print_err(Ref<FsError> err) {
+Void print_err(Ref<IoError> err) {
     match err {
-        FsError::NotFound => { println("NotFound"); },
-        FsError::PermissionDenied => { println("PermissionDenied"); },
-        FsError::AlreadyExists => { println("AlreadyExists"); },
-        FsError::InvalidInput => { println("InvalidInput"); },
-        FsError::IsADirectory => { println("IsADirectory"); },
-        FsError::IoError => { println("IoError"); },
+        IoError::NotFound => { println("NotFound"); },
+        IoError::PermissionDenied => { println("PermissionDenied"); },
+        IoError::AlreadyExists => { println("AlreadyExists"); },
+        IoError::InvalidInput => { println("InvalidInput"); },
+        IoError::IsADirectory => { println("IsADirectory"); },
+        IoError::IoError => { println("IoError"); },
+        IoError::OutOfMemory => { println("OutOfMemory"); },
     }
 }
 
 Int main() {
     Slice<Char> path = "klep_test_stream.tmp";
 
-    mut Result<File, FsError> o1 = open(path, new OpenMode::Write);
+    mut Result<File, IoError> o1 = open(path, new OpenMode::Write);
     match mut o1 {
         Result::Ok(f) => {
-            Result<Uint32, FsError> ws = write_str(f, "line1\n");
+            Result<Uint32, IoError> ws = write_str(f, "line1\n");
             match ws {
                 Result::Ok(n) => { println(n); },
                 Result::Err(e) => { print_err(e); },
@@ -33,7 +34,7 @@ Int main() {
             close(f);
 
             // Using closed handle should return InvalidInput
-            Result<Unit, FsError> fl = flush(f);
+            Result<Unit, IoError> fl = flush(f);
             match fl {
                 Result::Ok(_) => { println("unexpected"); },
                 Result::Err(e) => { print_err(e); },
@@ -42,12 +43,12 @@ Int main() {
         Result::Err(e) => { print_err(e); },
     }
 
-    mut Result<File, FsError> o2 = open(path, new OpenMode::Read);
+    mut Result<File, IoError> o2 = open(path, new OpenMode::Read);
     match mut o2 {
         Result::Ok(f) => {
             mut Bool reading = true;
             while reading {
-                Result<Option<List<Char>>, FsError> rl = read_line(f);
+                Result<Option<List<Char>>, IoError> rl = read_line(f);
                 match rl {
                     Result::Ok(opt) => {
                         match opt {
@@ -69,10 +70,10 @@ Int main() {
         Result::Err(e) => { print_err(e); },
     }
 
-    mut Result<File, FsError> o3 = open(path, new OpenMode::Read);
+    mut Result<File, IoError> o3 = open(path, new OpenMode::Read);
     match mut o3 {
         Result::Ok(f) => {
-            Result<List<Uint8>, FsError> rb = read_bytes(f, 5);
+            Result<List<Uint8>, IoError> rb = read_bytes(f, 5);
             match rb {
                 Result::Ok(b) => { println(b.len); },
                 Result::Err(e) => { print_err(e); },

@@ -36,7 +36,15 @@ generic enum Result<V, E> {
 }
 ```
 
-Represents either a successful value (`Result::Ok(V)`) or an error (`Result::Err(E)`). Used throughout `std::fs` for fallible operations.
+Represents either a successful value (`Result::Ok(V)`) or an error (`Result::Err(E)`). Used throughout `std::io` and `std::fs` for fallible operations.
+
+### `Unit`
+
+```klep
+struct Unit {}
+```
+
+Empty unit struct returned inside `Result<Unit, E>` by operations that produce no value on success.
 
 ## Built-in Functions
 

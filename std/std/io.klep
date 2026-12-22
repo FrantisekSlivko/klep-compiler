@@ -1,5 +1,37 @@
 extern type FILE;
 
+enum IoError {
+    NotFound,
+    PermissionDenied,
+    AlreadyExists,
+    InvalidInput,
+    IsADirectory,
+    IoError,
+    OutOfMemory
+}
+
+IoError __klep_io_err_from_code(Int32 code) {
+    if code == 1 {
+        return new IoError::NotFound;
+    }
+    if code == 2 {
+        return new IoError::PermissionDenied;
+    }
+    if code == 3 {
+        return new IoError::AlreadyExists;
+    }
+    if code == 4 {
+        return new IoError::InvalidInput;
+    }
+    if code == 5 {
+        return new IoError::IsADirectory;
+    }
+    if code == 7 {
+        return new IoError::OutOfMemory;
+    }
+    return new IoError::IoError;
+}
+
 extern FILE* __klep_stdin()
     into
     MutRef<FILE> stdin();
@@ -12,19 +44,27 @@ extern FILE* __klep_stderr()
     into
     MutRef<FILE> stderr();
 
-extern void __klep_flush(FILE* file)
+extern int32_t __klep_flush(FILE* file)
     into
-    Void flush(MutRef<FILE> file);
+    Int32 __klep_flush(MutRef<FILE> file);
 
-extern void __klep_write_str(FILE* file, const char* ptr, uint32_t len)
+extern int32_t __klep_write_str(FILE* file, const char* ptr, uint32_t len)
     into
-    Void __klep_write_str(MutRef<FILE> file, Ref<Char> ptr, Uint32 len);
+    Int32 __klep_write_str(MutRef<FILE> file, Ref<Char> ptr, Uint32 len);
 
-extern void __klep_write_f64(FILE* file, double val)
+extern int32_t __klep_write_f64(FILE* file, double val)
     into
-    Void __klep_write_f64(MutRef<FILE> file, Float64 val);
+    Int32 __klep_write_f64(MutRef<FILE> file, Float64 val);
 
-Void __klep_write_u64(MutRef<FILE> file, Uint64 val) {
+Result<Unit, IoError> flush(MutRef<FILE> file) {
+    Int32 err = __klep_flush(file);
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+    return new Result::Ok(new Unit {});
+}
+
+Int32 __klep_write_u64(MutRef<FILE> file, Uint64 val) {
     mut Array<Char, 24> buf = [
         '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0',
         '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0',
@@ -44,10 +84,10 @@ Void __klep_write_u64(MutRef<FILE> file, Uint64 val) {
             n = next;
         }
     }
-    __klep_write_str(file, buf[pos], 24 - pos);
+    return __klep_write_str(file, buf[pos], 24 - pos);
 }
 
-Void __klep_write_i64(MutRef<FILE> file, Int64 val) {
+Int32 __klep_write_i64(MutRef<FILE> file, Int64 val) {
     mut Array<Char, 24> buf = [
         '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0',
         '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0',
@@ -78,235 +118,476 @@ Void __klep_write_i64(MutRef<FILE> file, Int64 val) {
         pos = pos - 1;
         buf[pos] = '-';
     }
-    __klep_write_str(file, buf[pos], 24 - pos);
-}
-
-MutRef<FILE> write(MutRef<FILE> file) {
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Slice<Char> val) {
-    if val.len > 0 {
-        __klep_write_str(file, val[0], val.len);
-    }
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Char val) {
-    Array<Char, 1> buf = [val];
-    __klep_write_str(file, buf[0], 1);
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Bool val) {
-    if val {
-        Array<Char, 4> t = "true";
-        __klep_write_str(file, t[0], 4);
-    } else {
-        Array<Char, 5> f = "false";
-        __klep_write_str(file, f[0], 5);
-    }
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Int8 val) {
-    __klep_write_i64(file, cast<Int64>(val));
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Int16 val) {
-    __klep_write_i64(file, cast<Int64>(val));
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Int32 val) {
-    __klep_write_i64(file, cast<Int64>(val));
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Int64 val) {
-    __klep_write_i64(file, val);
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Uint8 val) {
-    __klep_write_u64(file, cast<Uint64>(val));
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Uint16 val) {
-    __klep_write_u64(file, cast<Uint64>(val));
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Uint32 val) {
-    __klep_write_u64(file, cast<Uint64>(val));
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Uint64 val) {
-    __klep_write_u64(file, val);
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Float32 val) {
-    __klep_write_f64(file, cast<Float64>(val));
-    return file;
-}
-
-MutRef<FILE> write(MutRef<FILE> file, Float64 val) {
-    __klep_write_f64(file, val);
-    return file;
+    return __klep_write_str(file, buf[pos], 24 - pos);
 }
 
 @discard
-struct PrintToken {}
+struct WriteToken {
+    MutRef<FILE> _file;
+    Int32 _err;
+}
+
+Result<Unit, IoError> result(WriteToken token) {
+    if token._err != 0 {
+        return new Result::Err(__klep_io_err_from_code(token._err));
+    }
+    return new Result::Ok(new Unit {});
+}
+
+WriteToken write(bound MutRef<FILE> file) {
+    Array<Char, 1> dummy = ['\0'];
+    Int32 err = __klep_write_str(file, dummy[0], 0);
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Slice<Char> val) {
+    mut Int32 err = 0;
+    if val.len > 0 {
+        err = __klep_write_str(file, val[0], val.len);
+    } else {
+        Array<Char, 1> dummy = ['\0'];
+        err = __klep_write_str(file, dummy[0], 0);
+    }
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Char val) {
+    Array<Char, 1> buf = [val];
+    Int32 err = __klep_write_str(file, buf[0], 1);
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Bool val) {
+    mut Int32 err = 0;
+    if val {
+        Array<Char, 4> t = "true";
+        err = __klep_write_str(file, t[0], 4);
+    } else {
+        Array<Char, 5> f = "false";
+        err = __klep_write_str(file, f[0], 5);
+    }
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Int8 val) {
+    Int32 err = __klep_write_i64(file, cast<Int64>(val));
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Int16 val) {
+    Int32 err = __klep_write_i64(file, cast<Int64>(val));
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Int32 val) {
+    Int32 err = __klep_write_i64(file, cast<Int64>(val));
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Int64 val) {
+    Int32 err = __klep_write_i64(file, val);
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Uint8 val) {
+    Int32 err = __klep_write_u64(file, cast<Uint64>(val));
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Uint16 val) {
+    Int32 err = __klep_write_u64(file, cast<Uint64>(val));
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Uint32 val) {
+    Int32 err = __klep_write_u64(file, cast<Uint64>(val));
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Uint64 val) {
+    Int32 err = __klep_write_u64(file, val);
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Float32 val) {
+    Int32 err = __klep_write_f64(file, cast<Float64>(val));
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(bound MutRef<FILE> file, Float64 val) {
+    Int32 err = __klep_write_f64(file, val);
+    return new WriteToken { _file = file, _err = err };
+}
+
+WriteToken write(WriteToken token, Slice<Char> val) {
+    if token._err != 0 {
+        return token;
+    }
+    mut Int32 err = 0;
+    if val.len > 0 {
+        err = __klep_write_str(token._file, val[0], val.len);
+    } else {
+        Array<Char, 1> dummy = ['\0'];
+        err = __klep_write_str(token._file, dummy[0], 0);
+    }
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Char val) {
+    if token._err != 0 {
+        return token;
+    }
+    Array<Char, 1> buf = [val];
+    Int32 err = __klep_write_str(token._file, buf[0], 1);
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Bool val) {
+    if token._err != 0 {
+        return token;
+    }
+    mut Int32 err = 0;
+    if val {
+        Array<Char, 4> t = "true";
+        err = __klep_write_str(token._file, t[0], 4);
+    } else {
+        Array<Char, 5> f = "false";
+        err = __klep_write_str(token._file, f[0], 5);
+    }
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Int8 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_i64(token._file, cast<Int64>(val));
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Int16 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_i64(token._file, cast<Int64>(val));
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Int32 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_i64(token._file, cast<Int64>(val));
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Int64 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_i64(token._file, val);
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Uint8 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_u64(token._file, cast<Uint64>(val));
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Uint16 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_u64(token._file, cast<Uint64>(val));
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Uint32 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_u64(token._file, cast<Uint64>(val));
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Uint64 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_u64(token._file, val);
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Float32 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_f64(token._file, cast<Float64>(val));
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+WriteToken write(WriteToken token, Float64 val) {
+    if token._err != 0 {
+        return token;
+    }
+    Int32 err = __klep_write_f64(token._file, val);
+    mut WriteToken out = token;
+    out._err = err;
+    return out;
+}
+
+@discard
+struct PrintToken {
+    Int32 _err;
+}
+
+Result<Unit, IoError> result(PrintToken token) {
+    if token._err != 0 {
+        return new Result::Err(__klep_io_err_from_code(token._err));
+    }
+    return new Result::Ok(new Unit {});
+}
 
 PrintToken print(Slice<Char> val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Char val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Bool val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Int8 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Int16 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Int32 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Int64 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Uint8 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Uint16 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Uint32 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Uint64 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Float32 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(Float64 val) {
-    write(stdout(), val);
-    return new PrintToken {};
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Slice<Char> val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Char val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Bool val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Int8 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Int16 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Int32 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Int64 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Uint8 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Uint16 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Uint32 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Uint64 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Float32 val) {
-    write(stdout(), val);
-    return token;
+    if token._err != 0 {
+        return token;
+    }
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
 }
 
 PrintToken print(PrintToken token, Float64 val) {
-    write(stdout(), val);
-    return token;
-}
-
-generic void println<T>(T v) {
-    print(v);
-    print('\n');
-}
-
-extern char* __klep_read_line(uint32_t* out_len, bool* failed)
-    into
-    MutRef<Char> __klep_read_line(MutRef<Uint32> out_len, MutRef<Bool> failed);
-
-Option<List<Char>> read_line() {
-    mut Uint32 len = 0;
-    mut Bool failed = false;
-    MutRef<Char> ptr = __klep_read_line(len, failed);
-    if failed {
-        return new Option::None;
+    if token._err != 0 {
+        return token;
     }
-    return new Option::Some(__klep_list_from_raw(ptr, len));
+    WriteToken t = write(stdout(), val);
+    Int32 err = t._err;
+    return new PrintToken { _err = err };
+}
+
+generic PrintToken println<T>(T v) {
+    return print(print(v), '\n');
+}
+
+extern char* __klep_read_line(uint32_t* out_len, bool* out_eof, int32_t* out_err)
+    into
+    MutRef<Char> __klep_read_line(MutRef<Uint32> out_len, MutRef<Bool> out_eof, MutRef<Int32> out_err);
+
+Result<Option<List<Char>>, IoError> read_line() {
+    mut Uint32 len = 0;
+    mut Bool eof = false;
+    mut Int32 err = 0;
+    MutRef<Char> ptr = __klep_read_line(len, eof, err);
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+    if eof {
+        return new Result::Ok(new Option::None);
+    }
+    return new Result::Ok(new Option::Some(__klep_list_from_raw(ptr, len)));
 }

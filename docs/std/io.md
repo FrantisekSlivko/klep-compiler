@@ -5,7 +5,7 @@ Standard input/output streams, formatted writing and printing, and line input (`
 ```klep
 import std::io;
 // or selectively:
-import std::io::{stdout, stderr, write, print, println, flush, read_line};
+import std::io::{IoError, WriteToken, PrintToken, stdout, stderr, write, print, println, flush, read_line, result};
 // or wildcard:
 import std::io::{*};
 ```
@@ -20,14 +20,54 @@ extern type FILE;
 
 Opaque C `FILE` stream handle. Standard stream handles (`stdin()`, `stdout()`, `stderr()`) are borrowed as `MutRef<FILE>`.
 
+### `IoError`
+
+```klep
+enum IoError {
+    NotFound,
+    PermissionDenied,
+    AlreadyExists,
+    InvalidInput,
+    IsADirectory,
+    IoError,
+    OutOfMemory
+}
+```
+
+Unified I/O error enum shared across `std::io` and `std::fs`:
+
+| Variant | Mapped From / Condition |
+| --- | --- |
+| `NotFound` | `ENOENT`, `ENOTDIR` |
+| `PermissionDenied` | `EACCES`, `EPERM` |
+| `AlreadyExists` | `EEXIST` |
+| `InvalidInput` | `EINVAL`, `ENAMETOOLONG`, empty path, interior NUL byte in path, invalid UTF-8 path (Windows), or null/closed `FILE` handle |
+| `IsADirectory` | `EISDIR` or opening a directory |
+| `IoError` | Other I/O or stream errors |
+| `OutOfMemory` | `ENOMEM` or `malloc`/`realloc` allocation failure |
+
+### `WriteToken`
+
+```klep
+@discard
+struct WriteToken {
+    MutRef<FILE> _file;
+    Int32 _err;
+}
+```
+
+Sticky-error token returned by `write` overloads to enable method chaining and `write!(...)` fold calls while preserving the first non-zero error code. Because it is marked `@discard`, callers do not need to bind or consume the return value of `write(...)` or `write!(...)`, or they can call `.result()` (`Result<Unit, IoError> result(WriteToken token)`) at the end of a chain.
+
 ### `PrintToken`
 
 ```klep
 @discard
-struct PrintToken {}
+struct PrintToken {
+    Int32 _err;
+}
 ```
 
-Zero-sized token returned by `print` overloads to enable method chaining and `print!(...)` fold calls. Because it is marked `@discard`, callers do not need to bind or consume the return value of `print(...)` or `print!(...)`.
+Sticky-error token returned by `print` and `println` overloads to enable method chaining and `print!(...)` fold calls while preserving the first non-zero error code. Because it is marked `@discard`, callers do not need to bind or consume the return value, or they can call `.result()` (`Result<Unit, IoError> result(PrintToken token)`) to inspect errors.
 
 ## Stream Accessors & Flushing
 
@@ -36,39 +76,30 @@ Zero-sized token returned by `print` overloads to enable method chaining and `pr
 | `stdin` | `MutRef<FILE> stdin()` | Returns a mutable reference to standard input. |
 | `stdout` | `MutRef<FILE> stdout()` | Returns a mutable reference to standard output. |
 | `stderr` | `MutRef<FILE> stderr()` | Returns a mutable reference to standard error. |
-| `flush` | `Void flush(MutRef<FILE> file)` | Flushes buffered output on `file` (no-op if underlying `FILE*` is null). |
+| `flush` | `Result<Unit, IoError> flush(MutRef<FILE> file)` | Flushes buffered output on `file`, returning `IoError::InvalidInput` if the underlying `FILE*` is null. |
 
 ## Writing to a Stream (`write` / `write!`)
 
-`write` formats values to an arbitrary `MutRef<FILE>` stream and returns the same `MutRef<FILE>` so calls can be chained or used with Klep's fold-call syntax `write!(stream, ...)`.
+`write` formats values to an arbitrary `MutRef<FILE>` stream and returns a `WriteToken` so calls can be chained or used with Klep's fold-call syntax `write!(stream, ...)`. Any write error (`fwrite` short write, `ferror`, `fprintf < 0`, or null `FILE*`) is stored in `WriteToken`; subsequent chained calls short-circuit and preserve the first error. Call `.result()` on the final `WriteToken` to obtain `Result<Unit, IoError>`.
 
 ### Overloads
 
-- `MutRef<FILE> write(MutRef<FILE> file)` (no-op identity overload)
-- `MutRef<FILE> write(MutRef<FILE> file, Slice<Char> val)` (empty slices are a safe no-op)
-- `MutRef<FILE> write(MutRef<FILE> file, Char val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Bool val)` (writes `"true"` or `"false"`)
-- `MutRef<FILE> write(MutRef<FILE> file, Int8 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Int16 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Int32 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Int64 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Uint8 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Uint16 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Uint32 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Uint64 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Float32 val)`
-- `MutRef<FILE> write(MutRef<FILE> file, Float64 val)`
+Two sets of overloads exist for every supported type `T` (`Slice<Char>`, `Char`, `Bool`, `Int8`, `Int16`, `Int32`, `Int64`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Float32`, `Float64`), plus a 0-argument `WriteToken write(bound MutRef<FILE> file)` identity overload:
 
-Note: `Array<Char, N>` and `List<Char>` implicitly convert to `Slice<Char>`, so they can be passed directly to `write` and `write!`. Floating-point values are formatted using C `fprintf(file, "%f", val)`.
+- `WriteToken write(bound MutRef<FILE> file, T val)` — writes `val` to `file` and returns a `WriteToken`.
+- `WriteToken write(WriteToken token, T val)` — writes `val` if `token._err == 0`, or short-circuits and returns `token` preserving the first error.
+- `Result<Unit, IoError> result(WriteToken token)` — converts `token` into `Result::Ok(Unit)` or `Result::Err(IoError)`.
+
+Note: `Array<Char, N>` and `List<Char>` implicitly convert to `Slice<Char>`, so they can be passed directly to `write` and `write!`. Empty slices are a safe no-op on valid streams, and return `IoError::InvalidInput` on a null `FILE*`. Floating-point values are formatted using C `fprintf(file, "%f", val)`.
 
 ```klep
-import std::io::{stdout, stderr, write, flush, FILE};
+import std::io::{stdout, stderr, write, flush, result, FILE};
 
 Int main() {
     MutRef<FILE> out = stdout();
     MutRef<FILE> err = stderr();
 
-    write!(out, "x = ", 42, ", ok = ", true, '\n');
+    write!(out, "x = ", 42, ", ok = ", true, '\n').result();
     flush(out);
 
     write!(err, "err:", 99, '\n');
@@ -82,21 +113,22 @@ Int main() {
 `print` writes to `stdout()` and returns a `PrintToken`. Two sets of overloads exist for every supported type `T` (`Slice<Char>`, `Char`, `Bool`, `Int8`, `Int16`, `Int32`, `Int64`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Float32`, `Float64`):
 
 - `PrintToken print(T val)` — writes `val` to `stdout()` and returns a new `PrintToken`.
-- `PrintToken print(PrintToken token, T val)` — writes `val` to `stdout()` and returns `token` (used by `print!(...)` fold calls and chaining).
+- `PrintToken print(PrintToken token, T val)` — writes `val` to `stdout()` if `token._err == 0`, or short-circuits and returns `token` (used by `print!(...)` fold calls and chaining).
+- `Result<Unit, IoError> result(PrintToken token)` — converts `token` into `Result::Ok(Unit)` or `Result::Err(IoError)`.
 
 ### `println`
 
 ```klep
-generic Void println<T>(T v)
+generic PrintToken println<T>(T v)
 ```
 
-Writes `v` to `stdout()` via `print(v)` followed by `'\n'`. Works for any type `T` supported by a `print` overload.
+Writes `v` to `stdout()` via `print(v)` followed by `'\n'`, returning a `PrintToken` (which can be discarded or inspected with `.result()`). Works for any type `T` supported by a `print` overload.
 
 ```klep
-import std::io::{print, println};
+import std::io::{print, println, result};
 
 Int main() {
-    print!("value: ", 42, '\n');
+    print!("value: ", 42, '\n').result();
     println(42);
     return 0;
 }
@@ -107,26 +139,34 @@ Int main() {
 ### `read_line`
 
 ```klep
-Option<List<Char>> read_line()
+Result<Option<List<Char>>, IoError> read_line()
 ```
 
 Reads a single line from `stdin`:
 
 - Reads characters up to and including `'\n'` or `EOF`.
 - Strips a trailing `\r\n` or `\n` if present.
-- Returns `Option::None` if `EOF` is reached with zero bytes read, if a stream read error (`ferror(stdin)`) occurs, or on allocation failure.
-- Returns `Option::Some(List<Char>)` containing the line contents otherwise (an empty `List<Char>` for a blank line containing only `'\n'`).
+- Returns `Result::Ok(Option::None)` if `EOF` is reached with zero bytes read.
+- Returns `Result::Err(IoError::OutOfMemory)` on allocation failure, or `Result::Err(IoError)` on a stream read error (`ferror(stdin)`).
+- Returns `Result::Ok(Option::Some(List<Char>))` containing the line contents otherwise (an empty `List<Char>` for a blank line containing only `'\n'`).
 
 ```klep
 import std::io::{read_line, println};
 
 Int main() {
     match read_line() {
-        Option::Some(line) => {
-            println(line);
+        Result::Ok(opt) => {
+            match opt {
+                Option::Some(line) => {
+                    println(line);
+                }
+                Option::None => {
+                    println("EOF");
+                }
+            }
         }
-        Option::None => {
-            println("EOF");
+        Result::Err(_) => {
+            println("read error");
         }
     }
     return 0;

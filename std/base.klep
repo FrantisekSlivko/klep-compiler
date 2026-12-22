@@ -12,6 +12,8 @@ generic enum Result<V, E> {
     Err(E)
 }
 
+struct Unit {}
+
 generic Bool is_empty<T>(Slice<T> list) {
     return list.len == 0;
 }
