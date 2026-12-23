@@ -138,6 +138,8 @@ ctest --test-dir build --output-on-failure
 ## usage
 
 ```text
+Klep compiler 0.1.0
+
 Usage: klep [options] <input.klep>
 
 Options:
@@ -145,9 +147,11 @@ Options:
   --cc-bin <path>       C compiler binary (default: gcc)
   --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)
   --qbe-bin <path>      QBE binary (default: qbe)
-  --qbe-target <name>   QBE target, see 'qbe -h' (default: amd64_win on Windows x64; otherwise platform default)
+  --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)
   --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)
   --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)
+  --std-path <dir>      Standard library directory (default: exe-relative / KLEP_STD_DIR)
+  --stop-after <stage>  Halt compilation after stage: hir, mir, ssa, asm
   -h, --help            Show this help and exit
   -v, --version         Show version and exit
 
