@@ -22,9 +22,11 @@ add_executable(klep ${PROJECT_SOURCES})
 target_compile_definitions(klep PRIVATE KLEP_STD_DIR="${PROJECT_SOURCE_DIR}/std")
 
 
-enable_testing()
+include(CTest)
 
-add_subdirectory(tests)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
 
 
 if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID MATCHES "Clang")

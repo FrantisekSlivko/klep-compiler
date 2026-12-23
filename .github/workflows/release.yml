@@ -108,6 +108,7 @@ jobs:
             -B build
             -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_C_COMPILER=clang
+            -DBUILD_TESTING=OFF
           )
           if [ "${RUNNER_OS}" = "Windows" ]; then
             CMAKE_ARGS+=(-G Ninja)
