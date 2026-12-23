@@ -38,7 +38,7 @@ jobs:
             os: macos-latest
             archive_ext: tar.gz
           - platform: macos-x64
-            os: macos-15-intel
+            os: macos-26-intel
             archive_ext: tar.gz
           - platform: windows-x64
             os: windows-latest
