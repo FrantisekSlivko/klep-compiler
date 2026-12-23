@@ -30,9 +30,6 @@ jobs:
           - name: macOS ARM64 (Release)
             os: macos-latest
             build_type: Release
-          - name: macOS x64 (Release)
-            os: macos-26-intel
-            build_type: Release
           - name: Windows x64 (Release)
             os: windows-latest
             build_type: Release
