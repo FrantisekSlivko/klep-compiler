@@ -44,6 +44,7 @@ static SV get_parent_dir(const SV file_path) {
     return SV_from_str_len(".", 1);
 }
 static SV resolve_and_canonicalize_import_path(
+    const CompilerArgs* restrict compiler_args,
     const SourceInfo* restrict importing_source_info,
     const IR_import* restrict import_stmt,
     bool* restrict out_is_std,
@@ -85,7 +86,7 @@ static SV resolve_and_canonicalize_import_path(
         const char* rel_path = display_path + (sizeof("std/") - 1);
         char std_path_buf[1024];
         const char* resolved = NULL;
-        if (try_resolve_std_file_path(rel_path, std_path_buf, sizeof(std_path_buf))) {
+        if (try_resolve_std_file_path(compiler_args, rel_path, std_path_buf, sizeof(std_path_buf))) {
             resolved = path_canonicalize(std_path_buf);
         }
         if (resolved == NULL) {
@@ -357,6 +358,9 @@ static void validate_main_function(
 }
 
 void main_compile(const TargetInfo target_info, const SourceInfo source_info, const CompilerArgs* restrict compiler_args) {
+    if (!backend_verify_tools(compiler_args)) {
+        exit(1);
+    }
 
     khash_t(sv_u64_map)* identifier_map = kh_init(sv_u64_map);
     khash_t(sv_u64_map)* path_map = kh_init(sv_u64_map);
@@ -421,6 +425,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             bool import_is_std = false;
             SV import_std_display_path = {0};
             const SV import_canon_path = resolve_and_canonicalize_import_path(
+                compiler_args,
                 &current_source_info,
                 &imports.array[n],
                 &import_is_std,
@@ -441,7 +446,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
     }
 
     char base_klep_path_buf[1024];
-    if (!resolve_std_file_path("base.klep", base_klep_path_buf, sizeof(base_klep_path_buf))) {
+    if (!resolve_std_file_path(compiler_args, "base.klep", base_klep_path_buf, sizeof(base_klep_path_buf))) {
         free(canonical_cwd_cstr);
         exit(1);
     }
@@ -542,6 +547,11 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             }
         }
         printf("HIR EMISSION END\n");
+    }
+
+    if (compiler_args->stop_after == STOP_STAGE_HIR) {
+        free(canonical_cwd_cstr);
+        return;
     }
 
     //     if (nct.structs.len > 0) {
@@ -723,6 +733,11 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             }
         }
         printf("MIR EMISSION END\n");
+    }
+
+    if (compiler_args->stop_after == STOP_STAGE_MIR) {
+        free(canonical_cwd_cstr);
+        return;
     }
 
 

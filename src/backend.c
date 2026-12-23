@@ -209,7 +209,32 @@ static bool copy_path_checked(char* out_buf, size_t cap, const char* path) {
     return true;
 }
 
-static bool resolve_std_file_path_ex(const char* filename, char* out_buf, size_t cap, bool report_error) {
+static bool resolve_std_file_path_ex(const CompilerArgs* restrict args, const char* filename, char* out_buf, size_t cap, bool report_error) {
+    if (args != NULL && args->std_path_provided) {
+        const char* dir = args->std_path.start;
+        size_t dir_len = args->std_path.len;
+        while (dir_len > 1 && (dir[dir_len - 1] == '/' || dir[dir_len - 1] == '\\')) {
+            dir_len--;
+        }
+        char candidate[1024];
+        const bool has_sep = (dir_len > 0 && (dir[dir_len - 1] == '/' || dir[dir_len - 1] == '\\'));
+        const int written = snprintf(
+            candidate,
+            sizeof(candidate),
+            has_sep ? "%.*s%s" : "%.*s/%s",
+            (int)dir_len,
+            dir,
+            filename
+        );
+        if (written > 0 && (size_t)written < sizeof(candidate) && file_is_readable(candidate)) {
+            return copy_path_checked(out_buf, cap, candidate);
+        }
+        if (report_error) {
+            fprintf(stderr, "Failed to locate std/%s in --std-path '%.*s'\n", filename, (int)dir_len, dir);
+        }
+        return false;
+    }
+
     char exe_path[1024];
     bool has_exe_path = false;
 
@@ -267,12 +292,60 @@ static bool resolve_std_file_path_ex(const char* filename, char* out_buf, size_t
     return false;
 }
 
-bool resolve_std_file_path(const char* filename, char* out_buf, size_t cap) {
-    return resolve_std_file_path_ex(filename, out_buf, cap, true);
+bool resolve_std_file_path(const CompilerArgs* restrict args, const char* filename, char* out_buf, size_t cap) {
+    return resolve_std_file_path_ex(args, filename, out_buf, cap, true);
 }
 
-bool try_resolve_std_file_path(const char* filename, char* out_buf, size_t cap) {
-    return resolve_std_file_path_ex(filename, out_buf, cap, false);
+bool try_resolve_std_file_path(const CompilerArgs* restrict args, const char* filename, char* out_buf, size_t cap) {
+    return resolve_std_file_path_ex(args, filename, out_buf, cap, false);
+}
+
+static bool verify_tool_command(const char* tool_name, SV tool_bin, const char* check_flag) {
+    char command[BACKEND_COMMAND_MAX_SIZE];
+    command[0] = '\0';
+    size_t len = 0;
+
+    if (!cmd_append_quoted_sv(command, BACKEND_COMMAND_MAX_SIZE, &len, tool_bin)) {
+        return false;
+    }
+#ifdef _WIN32
+    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " %s >NUL 2>&1", check_flag)) {
+        return false;
+    }
+#else
+    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " %s >/dev/null 2>&1", check_flag)) {
+        return false;
+    }
+#endif
+
+    const int status = run_command(command);
+    char context_buf[128];
+    snprintf(context_buf, sizeof(context_buf), "%s check", tool_name);
+    if (!report_command_status(status, context_buf, command)) {
+        fprintf(stderr, "Error: %s '" SV_format "' is not working or could not be executed.\n", tool_name, SV_v_args(tool_bin));
+        return false;
+    }
+    return true;
+}
+
+bool backend_verify_tools(const CompilerArgs* restrict args) {
+    if (args == NULL) {
+        return false;
+    }
+    if (args->stop_after == STOP_STAGE_HIR ||
+        args->stop_after == STOP_STAGE_MIR ||
+        args->stop_after == STOP_STAGE_SSA) {
+        return true;
+    }
+    if (args->stop_after == STOP_STAGE_NONE) {
+        if (!verify_tool_command("C compiler", args->cc_bin, "--version")) {
+            return false;
+        }
+    }
+    if (!verify_tool_command("QBE", args->qbe_bin, "-h")) {
+        return false;
+    }
+    return true;
 }
 
 static bool create_temp_obj_path(char* out_buf, size_t cap) {
@@ -355,8 +428,75 @@ static void cleanup_temp_base_obj(BackendHandle* restrict handle) {
 bool backend_open(BackendHandle* restrict out, const CompilerArgs* restrict args) {
     *out = (BackendHandle){0};
 
+    char command[BACKEND_COMMAND_MAX_SIZE];
+    command[0] = '\0';
+    size_t len = 0;
+
+    if (args->stop_after == STOP_STAGE_SSA) {
+        if (!args->emit_ssa_provided) {
+            out->file = stdout;
+            return true;
+        }
+        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->emit_ssa_path))) {
+            return false;
+        }
+        FILE* file = fopen(command, "w+");
+        if (file == NULL) {
+            const int saved_errno = errno;
+            if (saved_errno != 0) {
+                fprintf(stderr, "Backend fopen failed for '%s': %s\n", command, strerror(saved_errno));
+            } else {
+                fprintf(stderr, "Backend fopen failed for '%s'\n", command);
+            }
+            errno = saved_errno;
+            return false;
+        }
+        out->file = file;
+        return true;
+    }
+
+    if (args->stop_after == STOP_STAGE_ASM) {
+        if (args->emit_ssa_provided) {
+            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->emit_ssa_path))) {
+                return false;
+            }
+            FILE* file = fopen(command, "w+");
+            if (file == NULL) {
+                const int saved_errno = errno;
+                if (saved_errno != 0) {
+                    fprintf(stderr, "Backend fopen failed for '%s': %s\n", command, strerror(saved_errno));
+                } else {
+                    fprintf(stderr, "Backend fopen failed for '%s'\n", command);
+                }
+                errno = saved_errno;
+                return false;
+            }
+            out->file = file;
+            return true;
+        }
+
+        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+            return false;
+        }
+        if (args->qbe_target.len != 0) {
+            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+                return false;
+            }
+        }
+        if (args->emit_asm_provided) {
+            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
+                return false;
+            }
+        }
+        out->file = open_pipe(command);
+        if (out->file == NULL) {
+            return false;
+        }
+        return true;
+    }
+
     char base_c_path[1024];
-    if (!resolve_std_file_path("base.c", base_c_path, sizeof(base_c_path))) {
+    if (!resolve_std_file_path(args, "base.c", base_c_path, sizeof(base_c_path))) {
         return false;
     }
     if (!create_temp_obj_path(out->temp_base_obj, sizeof(out->temp_base_obj))) {
@@ -368,10 +508,6 @@ bool backend_open(BackendHandle* restrict out, const CompilerArgs* restrict args
         cleanup_temp_base_obj(out);
         return false;
     }
-
-    char command[BACKEND_COMMAND_MAX_SIZE];
-    command[0] = '\0';
-    size_t len = 0;
 
     // pipe all
     if (!args->emit_ssa_provided && !args->emit_asm_provided) {
@@ -468,6 +604,22 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
     FILE* file = handle->file;
     bool ok = false;
 
+    if (args->stop_after == STOP_STAGE_SSA) {
+        if (args->emit_ssa_provided) {
+            if (fclose(file) != 0) {
+                perror("fclose");
+                goto cleanup;
+            }
+        } else {
+            if (fflush(file) != 0) {
+                perror("fflush");
+                goto cleanup;
+            }
+        }
+        ok = true;
+        goto cleanup;
+    }
+
     if (args->emit_ssa_provided) {
         if (fclose(file) != 0) {
             perror("fclose");
@@ -478,6 +630,37 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
         if (!report_command_status(pipe_status, "pclose", NULL)) {
             goto cleanup;
         }
+    }
+
+    if (args->stop_after == STOP_STAGE_ASM) {
+        if (args->emit_ssa_provided) {
+            char command[BACKEND_COMMAND_MAX_SIZE];
+            command[0] = '\0';
+            size_t len = 0;
+
+            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+                goto cleanup;
+            }
+            if (args->qbe_target.len != 0) {
+                if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+                    goto cleanup;
+                }
+            }
+            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " \""SV_format"\" ", SV_v_args(args->emit_ssa_path))) {
+                goto cleanup;
+            }
+            if (args->emit_asm_provided) {
+                if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
+                    goto cleanup;
+                }
+            }
+            const int cmd_status = run_command(command);
+            if (!report_command_status(cmd_status, "command", command)) {
+                goto cleanup;
+            }
+        }
+        ok = true;
+        goto cleanup;
     }
 
     // run additional commands based on args

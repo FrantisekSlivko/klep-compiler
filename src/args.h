@@ -3,6 +3,14 @@
 #include "string_view.h"
 
 
+typedef enum {
+    STOP_STAGE_NONE = 0,
+    STOP_STAGE_HIR,
+    STOP_STAGE_MIR,
+    STOP_STAGE_SSA,
+    STOP_STAGE_ASM,
+} StopStage;
+
 typedef struct {
     SV input_filename;
     const char* raw_input_filename;
@@ -18,6 +26,10 @@ typedef struct {
 
     bool emit_hir;
     bool emit_mir;
+
+    SV std_path;
+    bool std_path_provided;
+    StopStage stop_after;
 
     SV qbe_bin;
     SV cc_bin;

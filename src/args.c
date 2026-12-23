@@ -27,6 +27,8 @@ static void print_usage(FILE* out, const SV program_name) {
 #endif
         "  --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)\n"
         "  --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)\n"
+        "  --std-path <dir>      Standard library directory (default: exe-relative / KLEP_STD_DIR)\n"
+        "  --stop-after <stage>  Halt compilation after stage: hir, mir, ssa, asm\n"
         "  -h, --help            Show this help and exit\n"
         "  -v, --version         Show version and exit\n"
         "\n"
@@ -186,6 +188,36 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
 
         // --cc-args <args> / --cc-args=<args>
         if (match_long_opt(args_list, &i, "--cc-args", 9, program_name, &args.cc_args)) {
+            continue;
+        }
+
+        // --std-path <dir> / --std-path=<dir>
+        if (match_long_opt(args_list, &i, "--std-path", 10, program_name, &args.std_path)) {
+            if (args.std_path.len == 0) {
+                fprintf(stderr, "Error: --std-path requires a non-empty directory path.\n");
+                print_try_help(program_name);
+                exit(1);
+            }
+            args.std_path_provided = true;
+            continue;
+        }
+
+        // --stop-after <stage> / --stop-after=<stage>
+        SV stop_stage_sv = {0};
+        if (match_long_opt(args_list, &i, "--stop-after", 12, program_name, &stop_stage_sv)) {
+            if (SV_pv_cmp_eq(&stop_stage_sv, "hir", 3)) {
+                args.stop_after = STOP_STAGE_HIR;
+            } else if (SV_pv_cmp_eq(&stop_stage_sv, "mir", 3)) {
+                args.stop_after = STOP_STAGE_MIR;
+            } else if (SV_pv_cmp_eq(&stop_stage_sv, "ssa", 3)) {
+                args.stop_after = STOP_STAGE_SSA;
+            } else if (SV_pv_cmp_eq(&stop_stage_sv, "asm", 3)) {
+                args.stop_after = STOP_STAGE_ASM;
+            } else {
+                fprintf(stderr, "Error: Unknown --stop-after stage '" SV_format "'. Expected hir, mir, ssa, or asm.\n", SV_v_args(stop_stage_sv));
+                print_try_help(program_name);
+                exit(1);
+            }
             continue;
         }
 
