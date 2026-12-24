@@ -1,5 +1,6 @@
 #ifndef KLEPCOMPILER_TARGET_H
 #define KLEPCOMPILER_TARGET_H
+#include <stdbool.h>
 #include <stdint.h>
 
 
@@ -10,6 +11,7 @@ typedef struct {
     uint8_t f64_align;
     /// bytes size of biggest common reg
     uint8_t reg_size;
+    bool is_win64_abi;
 } TargetInfo;
 
 

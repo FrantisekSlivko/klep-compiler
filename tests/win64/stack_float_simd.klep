@@ -1,0 +1,61 @@
+struct Empty {}
+
+struct Small {
+    Int32 a;
+}
+
+struct Pair {
+    Int32 a;
+    Int32 b;
+}
+
+struct Big {
+    Int64 a;
+    Int64 b;
+    Int64 c;
+}
+
+Int32 helper_call(Int32 x) {
+    return x + 1;
+}
+
+Float32 fifth_float(Int32 a, Int32 b, Int32 c, Int32 d, Float32 e) {
+    Int32 k = helper_call(a + b + c + d);
+    return e + cast<Float32>(k);
+}
+
+Float64 fifth_double(Int32 a, Int32 b, Int32 c, Int32 d, Float64 e) {
+    Int32 k = helper_call(a + b + c + d);
+    return e + cast<Float64>(k);
+}
+
+Float32 void_before_fifth_float(Empty v, Int32 a, Int32 b, Int32 c, Int32 d, Float32 e) {
+    Int32 k = helper_call(a + b + c + d);
+    return e + cast<Float32>(k);
+}
+
+Big sret_and_fourth_float(Int32 a, Int32 b, Int32 c, Float32 d) {
+    Int32 k = helper_call(a + b + c);
+    Float32 total = d + cast<Float32>(k);
+    return new Big { a = cast<Int64>(total), b = 2, c = 3 };
+}
+
+Float32 small_and_large_struct_before_float(Small s1, Pair s2, Big s3, Int32 d, Float32 e) {
+    Int32 k = helper_call(s1.a + s2.a + s2.b + cast<Int32>(s3.a) + d);
+    return e + cast<Float32>(k);
+}
+
+Int main() {
+    Float32 r1 = fifth_float(1, 2, 3, 4, 5.5);
+    Float64 r2 = fifth_double(1, 2, 3, 4, 6.5);
+    Float32 r3 = void_before_fifth_float(new Empty {}, 1, 2, 3, 4, 7.5);
+    Big r4 = sret_and_fourth_float(1, 2, 3, 8.5);
+    Float32 r5 = small_and_large_struct_before_float(
+        new Small { a = 1 },
+        new Pair { a = 2, b = 3 },
+        new Big { a = 4, b = 5, c = 6 },
+        7,
+        9.5
+    );
+    return cast<Int>(r1) + cast<Int>(r2) + cast<Int>(r3) + cast<Int>(r4.a) + cast<Int>(r5);
+}

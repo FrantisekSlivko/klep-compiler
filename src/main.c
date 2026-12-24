@@ -58,9 +58,10 @@ int main(const int argc, char* argv[]) {
     const SV source = SV_from_str_len(raw_source, source_size);
 
     const TargetInfo target_info = (TargetInfo) {
-        8,
-        8,
-        8
+        .ptr_size = 8,
+        .f64_align = 8,
+        .reg_size = 8,
+        .is_win64_abi = SV_pv_cmp_eq(&args.qbe_target, "amd64_win", 9),
     };
 
     const SourceInfo source_info = (SourceInfo) {

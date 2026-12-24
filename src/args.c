@@ -19,6 +19,9 @@ static void print_usage(FILE* out, const SV program_name) {
         "  -o, --output <file>   Output executable path (default: a.out)\n"
         "  --cc-bin <path>       C compiler binary (default: %s)\n"
         "  --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)\n"
+        "  --ld-args <args>      Extra linker args, shell-split at end of link; repeating overwrites (default: none)\n"
+        "  --keep-temps          Keep temporary stdlib object file and print its path\n"
+        "  --verbose             Print all executed commands\n"
         "  --qbe-bin <path>      QBE binary (default: qbe)\n"
 #if defined(_WIN64)
         "  --qbe-target <name>   QBE target, see 'qbe -h' (default: amd64_win)\n"
@@ -188,6 +191,23 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
 
         // --cc-args <args> / --cc-args=<args>
         if (match_long_opt(args_list, &i, "--cc-args", 9, program_name, &args.cc_args)) {
+            continue;
+        }
+
+        // --ld-args <args> / --ld-args=<args>
+        if (match_long_opt(args_list, &i, "--ld-args", 9, program_name, &args.ld_args)) {
+            continue;
+        }
+
+        // --keep-temps
+        if (SV_pv_cmp_eq(&arg, "--keep-temps", 12)) {
+            args.keep_temps = true;
+            continue;
+        }
+
+        // --verbose
+        if (SV_pv_cmp_eq(&arg, "--verbose", 9)) {
+            args.verbose = true;
             continue;
         }
 

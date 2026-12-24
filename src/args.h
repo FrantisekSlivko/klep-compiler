@@ -35,6 +35,9 @@ typedef struct {
     SV cc_bin;
     SV qbe_target;
     SV cc_args;
+    SV ld_args;
+    bool keep_temps;
+    bool verbose;
 } CompilerArgs;
 
 CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name);

@@ -35,6 +35,38 @@ static bool qbe_subword_ext_op(const TC_typeid* restrict t, const TC_TypeTable* 
     }
 }
 
+static char win64_stack_float_param_type(
+    const MIR_func* restrict fn,
+    const size_t arg_idx,
+    size_t* restrict abi_slot,
+    const TC_TypeTable* restrict nct,
+    const TargetInfo* restrict target_info
+) {
+    if (!target_info->is_win64_abi) {
+        return '\0';
+    }
+    if (arg_idx == 0) {
+        *abi_slot = 0;
+        if (fn->has_ret && !is_qbe_void_type(&fn->ret_type, nct)) {
+            const SizeAlign ret_sa = calc_size_of(&fn->ret_type, nct, target_info);
+            if (is_aggregate(&fn->ret_type, ret_sa.size, nct) &&
+                ret_sa.size != 1 && ret_sa.size != 2 && ret_sa.size != 4 && ret_sa.size != 8) {
+                *abi_slot = 1;
+            }
+        }
+    }
+    const TC_typeid* param_type = &fn->args.array[arg_idx].type;
+    if (is_qbe_void_type(param_type, nct)) {
+        return '\0';
+    }
+    const size_t slot = (*abi_slot)++;
+    if (slot < 4) {
+        return '\0';
+    }
+    const char vt = qbe_val_type(param_type, nct, target_info);
+    return (vt == 's' || vt == 'd') ? vt : '\0';
+}
+
 void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict global_string_const_table) {
 
 
@@ -46,7 +78,9 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
 
 
     bool first_arg = true;
+    size_t abi_slot = 0;
     for (size_t n = 0; n < fn->args.len; n++) {
+        const char win64_float = win64_stack_float_param_type(fn, n, &abi_slot, nct, target_info);
         if (is_qbe_void_type(&fn->args.array[n].type, nct)) {
             continue;
         }
@@ -54,25 +88,33 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
             fprintf(qbe_out, ", ");
         }
         first_arg = false;
-        write_type(&fn->args.array[n].type, nct, qbe_mat_needing_types, qbe_out, target_info);
-        char ext_op[6];
-        if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
-            fprintf(qbe_out, "%%v%zu_raw", n+1);
+        if (win64_float != '\0') {
+            fprintf(qbe_out, "%c %%v%zu_bits", win64_float == 's' ? 'w' : 'l', n+1);
         } else {
-            fprintf(qbe_out, "%%v%zu", n+1);
+            write_type(&fn->args.array[n].type, nct, qbe_mat_needing_types, qbe_out, target_info);
+            char ext_op[6];
+            if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
+                fprintf(qbe_out, "%%v%zu_raw", n+1);
+            } else {
+                fprintf(qbe_out, "%%v%zu", n+1);
+            }
         }
     }
     fprintf(qbe_out, ") {\n");
 
     if (fn->blocks.len > 0) {
         fprintf(qbe_out, "@block_0\n");
+        abi_slot = 0;
         for (size_t n = 0; n < fn->args.len; n++) {
+            const char win64_float = win64_stack_float_param_type(fn, n, &abi_slot, nct, target_info);
             if (is_qbe_void_type(&fn->args.array[n].type, nct)) {
                 continue;
             }
             char ext_op[6];
             if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
                 fprintf(qbe_out, "  %%v%zu =w %s %%v%zu_raw\n", n+1, ext_op, n+1);
+            } else if (win64_float != '\0') {
+                fprintf(qbe_out, "  %%v%zu =%c cast %%v%zu_bits\n", n+1, win64_float, n+1);
             }
         }
         for (size_t block_id = 0; block_id < fn->blocks.len; block_id++) {
