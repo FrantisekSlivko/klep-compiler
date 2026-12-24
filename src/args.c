@@ -18,7 +18,7 @@ static void print_usage(FILE* out, const SV program_name) {
         "Options:\n"
         "  -o, --output <file>   Output executable path (default: a.out)\n"
         "  --cc-bin <path>       C compiler binary (default: %s)\n"
-        "  --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)\n"
+        "  --cc-args <args>      Extra C compiler args, shell-split at end; repeating overwrites (default: none)\n"
         "  --ld-args <args>      Extra linker args, shell-split at end of link; repeating overwrites (default: none)\n"
         "  --keep-temps          Keep temporary stdlib object file and print its path\n"
         "  --verbose             Print all executed commands\n"

@@ -145,7 +145,10 @@ Usage: klep [options] <input.klep>
 Options:
   -o, --output <file>   Output executable path (default: a.out)
   --cc-bin <path>       C compiler binary (default: gcc)
-  --cc-args <args>      Extra C compiler args, shell-split before -o; repeating overwrites (default: none)
+  --cc-args <args>      Extra C compiler args, shell-split at end; repeating overwrites (default: none)
+  --ld-args <args>      Extra linker args, shell-split at end of link; repeating overwrites (default: none)
+  --keep-temps          Keep temporary stdlib object file and print its path
+  --verbose             Print all executed commands
   --qbe-bin <path>      QBE binary (default: qbe)
   --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)
   --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)

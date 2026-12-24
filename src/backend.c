@@ -412,13 +412,13 @@ static bool compile_std_base(const CompilerArgs* restrict args, const char* base
     if (!cmd_append_quoted_sv(command, BACKEND_COMMAND_MAX_SIZE, &len, args->cc_bin)) {
         return false;
     }
+    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -c \"%s\" -o \"%s\"", base_c_path, temp_obj_path)) {
+        return false;
+    }
     if (args->cc_args.len != 0) {
         if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " "SV_format, SV_v_args(args->cc_args))) {
             return false;
         }
-    }
-    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -c \"%s\" -o \"%s\"", base_c_path, temp_obj_path)) {
-        return false;
     }
 
     const int cmd_status = run_command(command, args->verbose);
@@ -447,11 +447,6 @@ static bool append_final_cc_cmd(
         !cmd_append(command, cap, len, " \"%s\"", temp_base_obj)) {
         return false;
     }
-    if (args->cc_args.len != 0) {
-        if (!cmd_append(command, cap, len, " "SV_format, SV_v_args(args->cc_args))) {
-            return false;
-        }
-    }
     if (args->output_provided) {
         if (!cmd_append(command, cap, len, " -o \""SV_format"\"", SV_v_args(args->output_filename))) {
             return false;
@@ -463,6 +458,11 @@ static bool append_final_cc_cmd(
         }
     } else {
         if (!cmd_append(command, cap, len, " -x assembler \""SV_format"\"", SV_v_args(args->emit_asm_path))) {
+            return false;
+        }
+    }
+    if (args->cc_args.len != 0) {
+        if (!cmd_append(command, cap, len, " "SV_format, SV_v_args(args->cc_args))) {
             return false;
         }
     }
