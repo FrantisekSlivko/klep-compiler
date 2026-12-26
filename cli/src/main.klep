@@ -1,0 +1,120 @@
+import std::io::{*};
+import toml::{
+    TomlDoc, TomlDatum, TomlType,
+    parse, free_doc, ok, errmsg,
+    root, get, seek, free_datum,
+    datum_type, as_str, as_int, as_float, as_bool,
+    arr_len, arr_get, tab_len, tab_key, tab_val
+};
+
+Int32 main() {
+    Slice<Char> sample = "title = \"Klep CLI\"\nversion = 1\npi = 3.14\nenabled = true\ntags = [\"fast\", \"toml\"]\n\n[server]\nhost = \"localhost\"\nport = 8080\n";
+
+    TomlDoc doc = parse(sample);
+    if !ok(doc) {
+        List<Char> err = errmsg(doc);
+        print!("Parse error: ", err, "\n");
+        free_doc(doc);
+        return 1;
+    }
+
+    TomlDatum r = root(doc);
+
+    TomlDatum title_d = get(r, "title");
+    Option<List<Char>> title_opt = as_str(title_d);
+    match title_opt {
+        Option::Some(s) => { print!("title = ", s, "\n"); }
+        Option::None => { print!("title missing\n"); }
+    }
+    free_datum(title_d);
+
+    TomlDatum ver_d = get(r, "version");
+    Option<Int64> ver_opt = as_int(ver_d);
+    match ver_opt {
+        Option::Some(v) => { print!("version = ", v, "\n"); }
+        Option::None => { print!("version missing\n"); }
+    }
+    free_datum(ver_d);
+
+    TomlDatum pi_d = get(r, "pi");
+    Option<Float64> pi_opt = as_float(pi_d);
+    match pi_opt {
+        Option::Some(f) => { print!("pi = ", f, "\n"); }
+        Option::None => { print!("pi missing\n"); }
+    }
+    free_datum(pi_d);
+
+    TomlDatum en_d = get(r, "enabled");
+    Option<Bool> en_opt = as_bool(en_d);
+    match en_opt {
+        Option::Some(b) => { print!("enabled = ", b, "\n"); }
+        Option::None => { print!("enabled missing\n"); }
+    }
+    free_datum(en_d);
+
+    TomlDatum tags_d = get(r, "tags");
+    Int32 n_tags = arr_len(tags_d);
+    print!("tags len = ", n_tags, "\n");
+    mut Int32 i = 0;
+    while i < n_tags {
+        TomlDatum elem = arr_get(tags_d, i);
+        Option<List<Char>> tag_opt = as_str(elem);
+        match tag_opt {
+            Option::Some(tag) => { print!("  tag[", i, "] = ", tag, "\n"); }
+            Option::None => {}
+        }
+        free_datum(elem);
+        i = i + 1;
+    }
+    free_datum(tags_d);
+
+    TomlDatum host_d = seek(r, "server.host");
+    Option<List<Char>> host_opt = as_str(host_d);
+    match host_opt {
+        Option::Some(h) => { print!("server.host = ", h, "\n"); }
+        Option::None => { print!("server.host missing\n"); }
+    }
+    free_datum(host_d);
+
+    TomlDatum server_d = get(r, "server");
+    Int32 n_keys = tab_len(server_d);
+    print!("server keys = ", n_keys, "\n");
+    mut Int32 k = 0;
+    while k < n_keys {
+        List<Char> key = tab_key(server_d, k);
+        TomlDatum val = tab_val(server_d, k);
+        TomlType dt = datum_type(val);
+        match dt {
+            TomlType::String => {
+                Option<List<Char>> sv_opt = as_str(val);
+                match sv_opt {
+                    Option::Some(sv) => { print!("  ", key, " = ", sv, "\n"); }
+                    Option::None => {}
+                }
+            }
+            TomlType::Int64 => {
+                Option<Int64> iv_opt = as_int(val);
+                match iv_opt {
+                    Option::Some(iv) => { print!("  ", key, " = ", iv, "\n"); }
+                    Option::None => {}
+                }
+            }
+            _ => { print!("  ", key, " = <other>\n"); }
+        }
+        free_datum(val);
+        k = k + 1;
+    }
+    free_datum(server_d);
+
+    free_datum(r);
+    free_doc(doc);
+
+    TomlDoc bad = parse("invalid = [1, 2");
+    if !ok(bad) {
+        List<Char> bad_err = errmsg(bad);
+        print!("expected error ok=false: ", bad_err, "\n");
+    }
+    free_doc(bad);
+
+    return 0;
+}

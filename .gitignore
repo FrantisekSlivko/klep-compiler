@@ -5,6 +5,8 @@
 .aider*
 *.html
 /.junie
+*/.junie
+**/.junie
 *.ssa
 tests/__pycache__/
 */__pycache__/

@@ -1,0 +1,3 @@
+[submodule "cli/deps/tomlc17"]
+	path = cli/deps/tomlc17
+	url = https://github.com/cktan/tomlc17.git

@@ -108,6 +108,14 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      - name: Configure CLI CMake
+        run: cmake ${{ runner.os == 'Windows' && '-G Ninja' || '' }} -S cli -B build-cli -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_C_COMPILER=clang
+
+      - name: Build CLI
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: cmake --build build-cli --parallel
+
       - name: Verify QBE (Windows)
         if: runner.os == 'Windows'
         run: |

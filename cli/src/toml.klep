@@ -1,0 +1,218 @@
+struct TomlDoc {
+    Uint64 _handle;
+}
+
+struct TomlDatum {
+    Uint64 _handle;
+}
+
+enum TomlType {
+    Unknown,
+    String,
+    Int64,
+    Float64,
+    Boolean,
+    Date,
+    Time,
+    DateTime,
+    DateTimeTz,
+    Array,
+    Table
+}
+
+extern uint64_t __klep_toml_parse(const char* src, uint32_t len)
+    into
+    Uint64 __klep_toml_parse(Ref<Char> src, Uint32 len);
+
+extern uint64_t __klep_toml_parse_file(const char* path, uint32_t len)
+    into
+    Uint64 __klep_toml_parse_file(Ref<Char> path, Uint32 len);
+
+extern void __klep_toml_free(uint64_t doc)
+    into
+    Void __klep_toml_free(Uint64 doc);
+
+extern bool __klep_toml_ok(uint64_t doc)
+    into
+    Bool __klep_toml_ok(Uint64 doc);
+
+extern char* __klep_toml_errmsg(uint64_t doc, uint32_t* out_len)
+    into
+    MutRef<Char> __klep_toml_errmsg(Uint64 doc, MutRef<Uint32> out_len);
+
+extern uint64_t __klep_toml_root(uint64_t doc)
+    into
+    Uint64 __klep_toml_root(Uint64 doc);
+
+extern uint64_t __klep_toml_get(uint64_t tab, const char* key, uint32_t len)
+    into
+    Uint64 __klep_toml_get(Uint64 tab, Ref<Char> key, Uint32 len);
+
+extern uint64_t __klep_toml_seek(uint64_t tab, const char* path, uint32_t len)
+    into
+    Uint64 __klep_toml_seek(Uint64 tab, Ref<Char> path, Uint32 len);
+
+extern void __klep_toml_datum_free(uint64_t d)
+    into
+    Void __klep_toml_datum_free(Uint64 d);
+
+extern int32_t __klep_toml_type(uint64_t d)
+    into
+    Int32 __klep_toml_type(Uint64 d);
+
+extern char* __klep_toml_as_str(uint64_t d, uint32_t* out_len)
+    into
+    MutRef<Char> __klep_toml_as_str(Uint64 d, MutRef<Uint32> out_len);
+
+extern int64_t __klep_toml_as_int(uint64_t d)
+    into
+    Int64 __klep_toml_as_int(Uint64 d);
+
+extern double __klep_toml_as_fp(uint64_t d)
+    into
+    Float64 __klep_toml_as_fp(Uint64 d);
+
+extern bool __klep_toml_as_bool(uint64_t d)
+    into
+    Bool __klep_toml_as_bool(Uint64 d);
+
+extern int32_t __klep_toml_arr_len(uint64_t d)
+    into
+    Int32 __klep_toml_arr_len(Uint64 d);
+
+extern uint64_t __klep_toml_arr_get(uint64_t d, int32_t idx)
+    into
+    Uint64 __klep_toml_arr_get(Uint64 d, Int32 idx);
+
+extern int32_t __klep_toml_tab_len(uint64_t d)
+    into
+    Int32 __klep_toml_tab_len(Uint64 d);
+
+extern char* __klep_toml_tab_key(uint64_t d, int32_t idx, uint32_t* out_len)
+    into
+    MutRef<Char> __klep_toml_tab_key(Uint64 d, Int32 idx, MutRef<Uint32> out_len);
+
+extern uint64_t __klep_toml_tab_val(uint64_t d, int32_t idx)
+    into
+    Uint64 __klep_toml_tab_val(Uint64 d, Int32 idx);
+
+TomlDoc parse(Slice<Char> src) {
+    if src.len == 0 {
+        Array<Char, 1> dummy = ['\0'];
+        return new TomlDoc { _handle = __klep_toml_parse(dummy[0], 0) };
+    }
+    return new TomlDoc { _handle = __klep_toml_parse(src[0], src.len) };
+}
+
+TomlDoc parse_file(Slice<Char> path) {
+    if path.len == 0 {
+        Array<Char, 1> dummy = ['\0'];
+        return new TomlDoc { _handle = __klep_toml_parse_file(dummy[0], 0) };
+    }
+    return new TomlDoc { _handle = __klep_toml_parse_file(path[0], path.len) };
+}
+
+Void free_doc(TomlDoc doc) {
+    __klep_toml_free(doc._handle);
+}
+
+Bool ok(TomlDoc doc) {
+    return __klep_toml_ok(doc._handle);
+}
+
+List<Char> errmsg(TomlDoc doc) {
+    mut Uint32 len = 0;
+    MutRef<Char> ptr = __klep_toml_errmsg(doc._handle, len);
+    return __klep_list_from_raw(ptr, len);
+}
+
+TomlDatum root(TomlDoc doc) {
+    return new TomlDatum { _handle = __klep_toml_root(doc._handle) };
+}
+
+TomlDatum get(TomlDatum tab, Slice<Char> key) {
+    if key.len == 0 {
+        Array<Char, 1> dummy = ['\0'];
+        return new TomlDatum { _handle = __klep_toml_get(tab._handle, dummy[0], 0) };
+    }
+    return new TomlDatum { _handle = __klep_toml_get(tab._handle, key[0], key.len) };
+}
+
+TomlDatum seek(TomlDatum tab, Slice<Char> path) {
+    if path.len == 0 {
+        Array<Char, 1> dummy = ['\0'];
+        return new TomlDatum { _handle = __klep_toml_seek(tab._handle, dummy[0], 0) };
+    }
+    return new TomlDatum { _handle = __klep_toml_seek(tab._handle, path[0], path.len) };
+}
+
+Void free_datum(TomlDatum d) {
+    __klep_toml_datum_free(d._handle);
+}
+
+TomlType datum_type(TomlDatum d) {
+    Int32 t = __klep_toml_type(d._handle);
+    if t == 1 { return new TomlType::String; }
+    if t == 2 { return new TomlType::Int64; }
+    if t == 3 { return new TomlType::Float64; }
+    if t == 4 { return new TomlType::Boolean; }
+    if t == 5 { return new TomlType::Date; }
+    if t == 6 { return new TomlType::Time; }
+    if t == 7 { return new TomlType::DateTime; }
+    if t == 8 { return new TomlType::DateTimeTz; }
+    if t == 9 { return new TomlType::Array; }
+    if t == 10 { return new TomlType::Table; }
+    return new TomlType::Unknown;
+}
+
+Option<List<Char>> as_str(TomlDatum d) {
+    if __klep_toml_type(d._handle) != 1 {
+        return new Option::None;
+    }
+    mut Uint32 len = 0;
+    MutRef<Char> ptr = __klep_toml_as_str(d._handle, len);
+    return new Option::Some(__klep_list_from_raw(ptr, len));
+}
+
+Option<Int64> as_int(TomlDatum d) {
+    if __klep_toml_type(d._handle) != 2 {
+        return new Option::None;
+    }
+    return new Option::Some(__klep_toml_as_int(d._handle));
+}
+
+Option<Float64> as_float(TomlDatum d) {
+    if __klep_toml_type(d._handle) != 3 {
+        return new Option::None;
+    }
+    return new Option::Some(__klep_toml_as_fp(d._handle));
+}
+
+Option<Bool> as_bool(TomlDatum d) {
+    if __klep_toml_type(d._handle) != 4 {
+        return new Option::None;
+    }
+    return new Option::Some(__klep_toml_as_bool(d._handle));
+}
+
+Int32 arr_len(TomlDatum d) {
+    return __klep_toml_arr_len(d._handle);
+}
+
+TomlDatum arr_get(TomlDatum d, Int32 idx) {
+    return new TomlDatum { _handle = __klep_toml_arr_get(d._handle, idx) };
+}
+
+Int32 tab_len(TomlDatum d) {
+    return __klep_toml_tab_len(d._handle);
+}
+
+List<Char> tab_key(TomlDatum d, Int32 idx) {
+    mut Uint32 len = 0;
+    MutRef<Char> ptr = __klep_toml_tab_key(d._handle, idx, len);
+    return __klep_list_from_raw(ptr, len);
+}
+
+TomlDatum tab_val(TomlDatum d, Int32 idx) {
+    return new TomlDatum { _handle = __klep_toml_tab_val(d._handle, idx) };
+}
