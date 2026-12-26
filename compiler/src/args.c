@@ -8,6 +8,7 @@ static const uint32_t COMPILER_VERSIONING[3] = {0,1,0};
 
 
 static const char* default_cc(void);
+static const char* default_qbe(void);
 
 static void print_usage(FILE* out, const SV program_name) {
     fprintf(out,
@@ -22,7 +23,7 @@ static void print_usage(FILE* out, const SV program_name) {
         "  --ld-args <args>      Extra linker args, shell-split at end of link; repeating overwrites (default: none)\n"
         "  --keep-temps          Keep temporary stdlib object file and print its path\n"
         "  --verbose             Print all executed commands\n"
-        "  --qbe-bin <path>      QBE binary (default: qbe)\n"
+        "  --qbe-bin <path>      QBE binary (default: %s)\n"
 #if defined(_WIN64)
         "  --qbe-target <name>   QBE target, see 'qbe -h' (default: amd64_win)\n"
 #else
@@ -44,7 +45,7 @@ static void print_usage(FILE* out, const SV program_name) {
         "Arguments:\n"
         "  <input.klep>          Klep source file to compile (required)\n",
         COMPILER_VERSIONING[0], COMPILER_VERSIONING[1], COMPILER_VERSIONING[2],
-        SV_v_args(program_name), default_cc()
+        SV_v_args(program_name), default_cc(), default_qbe()
     );
 }
 
@@ -62,6 +63,12 @@ static void print_version(void) {
 static const char* default_cc(void) {
     const char* cc = getenv("CC");
     return (cc && *cc) ? cc : "gcc";
+}
+
+
+static const char* default_qbe(void) {
+    const char* qbe = getenv("QBE_BIN");
+    return (qbe && *qbe) ? qbe : "qbe";
 }
 
 
@@ -102,8 +109,9 @@ static bool match_long_opt(
 
 CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name) {
     const char* cc = default_cc();
+    const char* qbe = default_qbe();
     CompilerArgs args = (CompilerArgs){
-        .qbe_bin = SV_from_str_len("qbe", 3),
+        .qbe_bin = SV_from_str(qbe),
 #if defined(_WIN64)
         .qbe_target = SV_from_str_len("amd64_win", 9),
 #endif
