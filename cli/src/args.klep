@@ -1,0 +1,149 @@
+import std::io::{*};
+
+enum Command {
+    Help,
+    Version,
+    New(Slice<Char>),
+    Init,
+    Build,
+    Run
+}
+
+Bool str_eq(Slice<Char> a, Slice<Char> b) {
+    if a.len != b.len {
+        return false;
+    }
+    mut Uint32 i = 0;
+    while i < a.len {
+        if a[i] != b[i] {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+Bool starts_with(Slice<Char> s, Slice<Char> prefix) {
+    if s.len < prefix.len {
+        return false;
+    }
+    mut Uint32 i = 0;
+    while i < prefix.len {
+        if s[i] != prefix[i] {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+Void print_help(Slice<Char> program_name) {
+    mut Slice<Char> prog = "klep";
+    if program_name.len > 0 {
+        prog = program_name;
+    }
+    print!("Usage: ", prog, " [options] <command> [args]\n\n");
+    print!("Commands:\n");
+    print!("  new <name>    Create a new empty project in directory <name>\n");
+    print!("  init          Create a new empty project inside the current directory\n");
+    print!("  build         Build and compile the current project\n");
+    print!("  run           Build if needed, and run the generated executable\n\n");
+    print!("Options:\n");
+    print!("  -h, --help    Show this help message and exit\n");
+    print!("  -v, --version Show version information and exit\n");
+}
+
+Void print_version() {
+    print!("Klep CLI 0.1.0\n");
+}
+
+Void print_try_help(Slice<Char> program_name) {
+    write!(stderr(), "Try '", program_name, " --help' for more information.\n");
+}
+
+Result<Command, Int32> parse_args(bound Slice<Slice<Char>> args) {
+    mut Slice<Char> prog = "klep";
+    if args.len > 0 && args[0].len > 0 {
+        prog = args[0];
+    }
+
+    if args.len <= 1 {
+        return new Result::Ok(new Command::Help);
+    }
+
+    Slice<Char> arg1 = args[1];
+
+    if str_eq(arg1, "-h") || str_eq(arg1, "--help") {
+        return new Result::Ok(new Command::Help);
+    }
+
+    if str_eq(arg1, "-v") || str_eq(arg1, "--version") {
+        return new Result::Ok(new Command::Version);
+    }
+
+    if str_eq(arg1, "new") {
+        if args.len < 3 {
+            write!(stderr(), prog, ": missing project name for 'new'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        }
+        if str_eq(args[2], "-h") || str_eq(args[2], "--help") {
+            return new Result::Ok(new Command::Help);
+        }
+        if starts_with(args[2], "-") {
+            write!(stderr(), prog, ": unexpected option '", args[2], "' for 'new'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        }
+        if args.len > 3 {
+            write!(stderr(), prog, ": unexpected argument '", args[3], "' for 'new'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        }
+        return new Result::Ok(new Command::New(args[2]));
+    }
+
+    if str_eq(arg1, "init") {
+        if args.len == 3 && (str_eq(args[2], "-h") || str_eq(args[2], "--help")) {
+            return new Result::Ok(new Command::Help);
+        }
+        if args.len > 2 {
+            write!(stderr(), prog, ": unexpected argument '", args[2], "' for 'init'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        }
+        return new Result::Ok(new Command::Init);
+    }
+
+    if str_eq(arg1, "build") {
+        if args.len == 3 && (str_eq(args[2], "-h") || str_eq(args[2], "--help")) {
+            return new Result::Ok(new Command::Help);
+        }
+        if args.len > 2 {
+            write!(stderr(), prog, ": unexpected argument '", args[2], "' for 'build'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        }
+        return new Result::Ok(new Command::Build);
+    }
+
+    if str_eq(arg1, "run") {
+        if args.len == 3 && (str_eq(args[2], "-h") || str_eq(args[2], "--help")) {
+            return new Result::Ok(new Command::Help);
+        }
+        if args.len > 2 {
+            write!(stderr(), prog, ": unexpected argument '", args[2], "' for 'run'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        }
+        return new Result::Ok(new Command::Run);
+    }
+
+    if starts_with(arg1, "-") {
+        write!(stderr(), prog, ": unknown option '", arg1, "'\n");
+    } else {
+        write!(stderr(), prog, ": unknown command '", arg1, "'\n");
+    }
+    print_try_help(prog);
+    return new Result::Err(1);
+}

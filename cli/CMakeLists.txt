@@ -46,6 +46,7 @@ add_custom_command(
     tomlc17
     $<TARGET_OBJECTS:tomlc17>
     "${CMAKE_CURRENT_SOURCE_DIR}/src/main.klep"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/args.klep"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/toml.klep"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Compiling Klep CLI executable with klepc"

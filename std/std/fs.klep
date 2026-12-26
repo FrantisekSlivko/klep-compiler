@@ -55,6 +55,30 @@ extern int32_t __klep_fs_remove(const char* path, uint32_t path_len)
     into
     Int32 __klep_fs_remove(Ref<Char> path, Uint32 path_len);
 
+extern int32_t __klep_fs_create_dir(const char* path, uint32_t path_len)
+    into
+    Int32 __klep_fs_create_dir(Ref<Char> path, Uint32 path_len);
+
+extern bool __klep_fs_is_dir(const char* path, uint32_t path_len)
+    into
+    Bool __klep_fs_is_dir(Ref<Char> path, Uint32 path_len);
+
+extern bool __klep_fs_is_file(const char* path, uint32_t path_len)
+    into
+    Bool __klep_fs_is_file(Ref<Char> path, Uint32 path_len);
+
+extern char* __klep_fs_read_dir(const char* path, uint32_t path_len, uint32_t* out_len, int32_t* out_err)
+    into
+    MutRef<Char> __klep_fs_read_dir(Ref<Char> path, Uint32 path_len, MutRef<Uint32> out_len, MutRef<Int32> out_err);
+
+extern char* __klep_fs_current_dir(uint32_t* out_len, int32_t* out_err)
+    into
+    MutRef<Char> __klep_fs_current_dir(MutRef<Uint32> out_len, MutRef<Int32> out_err);
+
+extern uint64_t __klep_fs_modified_time(const char* path, uint32_t path_len, int32_t* out_err)
+    into
+    Uint64 __klep_fs_modified_time(Ref<Char> path, Uint32 path_len, MutRef<Int32> out_err);
+
 Int32 __klep_fs_mode_to_code(OpenMode mode) {
     match mode {
         OpenMode::Read => { return 0; },
@@ -272,4 +296,110 @@ Result<Unit, IoError> close(MutRef<File> file) {
 
 MutRef<FILE> as_file(bound MutRef<File> file) {
     return __klep_fs_as_file(file._handle);
+}
+
+Result<Unit, IoError> create_dir(Slice<Char> path) {
+    if path.len == 0 {
+        return new Result::Err(new IoError::InvalidInput);
+    }
+    Int32 err = __klep_fs_create_dir(path[0], path.len);
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+    return new Result::Ok(new Unit {});
+}
+
+Result<Unit, IoError> create_dir_all(Slice<Char> path) {
+    if path.len == 0 {
+        return new Result::Err(new IoError::InvalidInput);
+    }
+    if __klep_fs_is_dir(path[0], path.len) {
+        return new Result::Ok(new Unit {});
+    }
+    mut List<Char> prefix = [];
+    prefix.reserve(path.len);
+    mut Uint32 i = 0;
+    while i < path.len {
+        Char c = path[i];
+        if (c == '/' || c == '\\') && prefix.len > 0 {
+            Bool is_win_drive = prefix.len == 2 && prefix[1] == ':';
+            if !is_win_drive && !__klep_fs_is_dir(prefix[0], prefix.len) {
+                Int32 err = __klep_fs_create_dir(prefix[0], prefix.len);
+                if err != 0 && !__klep_fs_is_dir(prefix[0], prefix.len) {
+                    return new Result::Err(__klep_io_err_from_code(err));
+                }
+            }
+        }
+        prefix.push(c);
+        i = i + 1;
+    }
+    if !__klep_fs_is_dir(prefix[0], prefix.len) {
+        Int32 err = __klep_fs_create_dir(prefix[0], prefix.len);
+        if err != 0 && !__klep_fs_is_dir(prefix[0], prefix.len) {
+            return new Result::Err(__klep_io_err_from_code(err));
+        }
+    }
+    return new Result::Ok(new Unit {});
+}
+
+Bool is_dir(Slice<Char> path) {
+    if path.len == 0 {
+        return false;
+    }
+    return __klep_fs_is_dir(path[0], path.len);
+}
+
+Bool is_file(Slice<Char> path) {
+    if path.len == 0 {
+        return false;
+    }
+    return __klep_fs_is_file(path[0], path.len);
+}
+
+Result<List<List<Char>>, IoError> read_dir(Slice<Char> path) {
+    if path.len == 0 {
+        return new Result::Err(new IoError::InvalidInput);
+    }
+    mut Uint32 len = 0;
+    mut Int32 err = 0;
+    MutRef<Char> ptr = __klep_fs_read_dir(path[0], path.len, len, err);
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+    List<Char> raw = __klep_list_from_raw(ptr, len);
+    mut List<List<Char>> entries = [];
+    mut List<Char> cur = [];
+    mut Uint32 i = 0;
+    while i < raw.len {
+        if raw[i] == '\0' {
+            entries.push(cur);
+            cur = [];
+        } else {
+            cur.push(raw[i]);
+        }
+        i = i + 1;
+    }
+    return new Result::Ok(entries);
+}
+
+Result<List<Char>, IoError> current_dir() {
+    mut Uint32 len = 0;
+    mut Int32 err = 0;
+    MutRef<Char> ptr = __klep_fs_current_dir(len, err);
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+    return new Result::Ok(__klep_list_from_raw(ptr, len));
+}
+
+Result<Uint64, IoError> modified_time(Slice<Char> path) {
+    if path.len == 0 {
+        return new Result::Err(new IoError::InvalidInput);
+    }
+    mut Int32 err = 0;
+    Uint64 ts = __klep_fs_modified_time(path[0], path.len, err);
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+    return new Result::Ok(ts);
 }

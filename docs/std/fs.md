@@ -59,6 +59,18 @@ All path-taking functions accept `Slice<Char>` (which `Array<Char, N>` and `List
 | `exists` | `Bool exists(Slice<Char> path)` | Returns `true` if `stat` succeeds on `path`, `false` otherwise (including empty paths). |
 | `remove_file` | `Result<Unit, IoError> remove_file(Slice<Char> path)` | Deletes the file at `path`. |
 
+## Directory & Metadata Operations
+
+| Function | Signature | Description |
+| --- | --- | --- |
+| `create_dir` | `Result<Unit, IoError> create_dir(Slice<Char> path)` | Creates a single directory at `path`. |
+| `create_dir_all` | `Result<Unit, IoError> create_dir_all(Slice<Char> path)` | Recursively creates `path` and all missing parent directories; succeeds if `path` is already a directory. |
+| `is_dir` | `Bool is_dir(Slice<Char> path)` | Returns `true` if `path` exists and is a directory. |
+| `is_file` | `Bool is_file(Slice<Char> path)` | Returns `true` if `path` exists and is a regular file. |
+| `read_dir` | `Result<List<List<Char>>, IoError> read_dir(Slice<Char> path)` | Lists entry names inside directory `path` (excluding `.` and `..`). |
+| `current_dir` | `Result<List<Char>, IoError> current_dir()` | Returns the current working directory. |
+| `modified_time` | `Result<Uint64, IoError> modified_time(Slice<Char> path)` | Returns the last modification timestamp of `path` in Unix epoch seconds. |
+
 ### Whole-File Example
 
 ```klep

@@ -1,3 +1,9 @@
+#ifndef _WIN32
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#endif
+
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -10,9 +16,14 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <direct.h>
 #include <sys/stat.h>
 #else
+#include <dirent.h>
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 FILE* __klep_stdin(void) {
@@ -656,5 +667,733 @@ int32_t __klep_fs_remove(const char* path, uint32_t path_len) {
     }
     free(cpath);
     return 0;
+#endif
+}
+
+int32_t __klep_fs_create_dir(const char* path, uint32_t path_len) {
+    int32_t err = 0;
+#ifdef _WIN32
+    wchar_t* wpath = __klep_fs_to_wpath(path, path_len, &err);
+    if (wpath == NULL) {
+        return err;
+    }
+    errno = 0;
+    if (_wmkdir(wpath) != 0) {
+        int saved = errno ? errno : EIO;
+        free(wpath);
+        return __klep_io_map_errno(saved);
+    }
+    free(wpath);
+    return 0;
+#else
+    char* cpath = __klep_fs_to_cpath(path, path_len, &err);
+    if (cpath == NULL) {
+        return err;
+    }
+    errno = 0;
+    if (mkdir(cpath, 0755) != 0) {
+        int saved = errno ? errno : EIO;
+        free(cpath);
+        return __klep_io_map_errno(saved);
+    }
+    free(cpath);
+    return 0;
+#endif
+}
+
+bool __klep_fs_is_dir(const char* path, uint32_t path_len) {
+    int32_t dummy_err = 0;
+#ifdef _WIN32
+    wchar_t* wpath = __klep_fs_to_wpath(path, path_len, &dummy_err);
+    if (wpath == NULL) {
+        return false;
+    }
+    struct _stat64 st;
+    bool ok = (_wstat64(wpath, &st) == 0 && (st.st_mode & _S_IFDIR) != 0);
+    free(wpath);
+    return ok;
+#else
+    char* cpath = __klep_fs_to_cpath(path, path_len, &dummy_err);
+    if (cpath == NULL) {
+        return false;
+    }
+    struct stat st;
+    bool ok = (stat(cpath, &st) == 0 && S_ISDIR(st.st_mode));
+    free(cpath);
+    return ok;
+#endif
+}
+
+bool __klep_fs_is_file(const char* path, uint32_t path_len) {
+    int32_t dummy_err = 0;
+#ifdef _WIN32
+    wchar_t* wpath = __klep_fs_to_wpath(path, path_len, &dummy_err);
+    if (wpath == NULL) {
+        return false;
+    }
+    struct _stat64 st;
+    bool ok = (_wstat64(wpath, &st) == 0 && (st.st_mode & _S_IFREG) != 0);
+    free(wpath);
+    return ok;
+#else
+    char* cpath = __klep_fs_to_cpath(path, path_len, &dummy_err);
+    if (cpath == NULL) {
+        return false;
+    }
+    struct stat st;
+    bool ok = (stat(cpath, &st) == 0 && S_ISREG(st.st_mode));
+    free(cpath);
+    return ok;
+#endif
+}
+
+char* __klep_fs_read_dir(const char* path, uint32_t path_len, uint32_t* out_len, int32_t* out_err) {
+    if (out_len != NULL) {
+        *out_len = 0;
+    }
+    if (out_len == NULL) {
+        __klep_io_set_err(out_err, 4);
+        return NULL;
+    }
+
+    size_t cap = 256;
+    size_t total = 0;
+    char* buf = (char*)malloc(cap);
+    if (buf == NULL) {
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+
+#ifdef _WIN32
+    wchar_t* wpath = __klep_fs_to_wpath(path, path_len, out_err);
+    if (wpath == NULL) {
+        free(buf);
+        return NULL;
+    }
+    size_t wlen = wcslen(wpath);
+    wchar_t* pattern = (wchar_t*)malloc((wlen + 3) * sizeof(wchar_t));
+    if (pattern == NULL) {
+        free(wpath);
+        free(buf);
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+    memcpy(pattern, wpath, wlen * sizeof(wchar_t));
+    if (wlen > 0 && wpath[wlen - 1] != L'/' && wpath[wlen - 1] != L'\\') {
+        pattern[wlen] = L'\\';
+        pattern[wlen + 1] = L'*';
+        pattern[wlen + 2] = L'\0';
+    } else {
+        pattern[wlen] = L'*';
+        pattern[wlen + 1] = L'\0';
+    }
+    free(wpath);
+
+    WIN32_FIND_DATAW ffd;
+    HANDLE hFind = FindFirstFileW(pattern, &ffd);
+    free(pattern);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        DWORD dw = GetLastError();
+        free(buf);
+        if (dw == ERROR_FILE_NOT_FOUND || dw == ERROR_PATH_NOT_FOUND) {
+            __klep_io_set_err(out_err, 1);
+        } else if (dw == ERROR_ACCESS_DENIED) {
+            __klep_io_set_err(out_err, 2);
+        } else {
+            __klep_io_set_err(out_err, 6);
+        }
+        return NULL;
+    }
+
+    do {
+        if (wcscmp(ffd.cFileName, L".") == 0 || wcscmp(ffd.cFileName, L"..") == 0) {
+            continue;
+        }
+        int utf8_len = WideCharToMultiByte(CP_UTF8, 0, ffd.cFileName, -1, NULL, 0, NULL, NULL);
+        if (utf8_len <= 0) {
+            continue;
+        }
+        if (total + (size_t)utf8_len > cap) {
+            size_t new_cap = cap * 2;
+            while (new_cap < total + (size_t)utf8_len) {
+                new_cap *= 2;
+            }
+            char* nb = (char*)realloc(buf, new_cap);
+            if (nb == NULL) {
+                FindClose(hFind);
+                free(buf);
+                __klep_io_set_err(out_err, 7);
+                return NULL;
+            }
+            buf = nb;
+            cap = new_cap;
+        }
+        WideCharToMultiByte(CP_UTF8, 0, ffd.cFileName, -1, buf + total, utf8_len, NULL, NULL);
+        total += (size_t)utf8_len;
+    } while (FindNextFileW(hFind, &ffd) != 0);
+
+    FindClose(hFind);
+    *out_len = (uint32_t)total;
+    __klep_io_set_err(out_err, 0);
+    return buf;
+#else
+    char* cpath = __klep_fs_to_cpath(path, path_len, out_err);
+    if (cpath == NULL) {
+        free(buf);
+        return NULL;
+    }
+    errno = 0;
+    DIR* dir = opendir(cpath);
+    int saved = errno;
+    free(cpath);
+    if (dir == NULL) {
+        free(buf);
+        __klep_io_set_err(out_err, __klep_io_map_errno(saved ? saved : EIO));
+        return NULL;
+    }
+
+    struct dirent* ent;
+    while ((ent = readdir(dir)) != NULL) {
+        if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+            continue;
+        }
+        size_t nlen = strlen(ent->d_name) + 1; /* include '\0' separator */
+        if (total + nlen > cap) {
+            size_t new_cap = cap * 2;
+            while (new_cap < total + nlen) {
+                new_cap *= 2;
+            }
+            char* nb = (char*)realloc(buf, new_cap);
+            if (nb == NULL) {
+                closedir(dir);
+                free(buf);
+                __klep_io_set_err(out_err, 7);
+                return NULL;
+            }
+            buf = nb;
+            cap = new_cap;
+        }
+        memcpy(buf + total, ent->d_name, nlen);
+        total += nlen;
+    }
+    closedir(dir);
+    *out_len = (uint32_t)total;
+    __klep_io_set_err(out_err, 0);
+    return buf;
+#endif
+}
+
+char* __klep_fs_current_dir(uint32_t* out_len, int32_t* out_err) {
+    if (out_len != NULL) {
+        *out_len = 0;
+    }
+    if (out_len == NULL) {
+        __klep_io_set_err(out_err, 4);
+        return NULL;
+    }
+
+#ifdef _WIN32
+    DWORD wlen = GetCurrentDirectoryW(0, NULL);
+    if (wlen == 0) {
+        __klep_io_set_err(out_err, 6);
+        return NULL;
+    }
+    wchar_t* wbuf = (wchar_t*)malloc((size_t)wlen * sizeof(wchar_t));
+    if (wbuf == NULL) {
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+    if (GetCurrentDirectoryW(wlen, wbuf) == 0) {
+        free(wbuf);
+        __klep_io_set_err(out_err, 6);
+        return NULL;
+    }
+    int utf8_len = WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, NULL, 0, NULL, NULL);
+    if (utf8_len <= 0) {
+        free(wbuf);
+        __klep_io_set_err(out_err, 6);
+        return NULL;
+    }
+    char* buf = (char*)malloc((size_t)utf8_len);
+    if (buf == NULL) {
+        free(wbuf);
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+    WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, buf, utf8_len, NULL, NULL);
+    free(wbuf);
+    *out_len = (uint32_t)(utf8_len - 1);
+    __klep_io_set_err(out_err, 0);
+    return buf;
+#else
+    size_t cap = 256;
+    char* buf = (char*)malloc(cap);
+    if (buf == NULL) {
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+    for (;;) {
+        errno = 0;
+        if (getcwd(buf, cap) != NULL) {
+            *out_len = (uint32_t)strlen(buf);
+            __klep_io_set_err(out_err, 0);
+            return buf;
+        }
+        if (errno != ERANGE) {
+            int saved = errno ? errno : EIO;
+            free(buf);
+            __klep_io_set_err(out_err, __klep_io_map_errno(saved));
+            return NULL;
+        }
+        if (cap > SIZE_MAX / 2) {
+            free(buf);
+            __klep_io_set_err(out_err, 7);
+            return NULL;
+        }
+        cap *= 2;
+        char* nb = (char*)realloc(buf, cap);
+        if (nb == NULL) {
+            free(buf);
+            __klep_io_set_err(out_err, 7);
+            return NULL;
+        }
+        buf = nb;
+    }
+#endif
+}
+
+uint64_t __klep_fs_modified_time(const char* path, uint32_t path_len, int32_t* out_err) {
+    __klep_io_set_err(out_err, 0);
+#ifdef _WIN32
+    wchar_t* wpath = __klep_fs_to_wpath(path, path_len, out_err);
+    if (wpath == NULL) {
+        return 0;
+    }
+    struct _stat64 st;
+    errno = 0;
+    if (_wstat64(wpath, &st) != 0) {
+        int saved = errno ? errno : EIO;
+        free(wpath);
+        __klep_io_set_err(out_err, __klep_io_map_errno(saved));
+        return 0;
+    }
+    free(wpath);
+    return st.st_mtime < 0 ? 0 : (uint64_t)st.st_mtime;
+#else
+    char* cpath = __klep_fs_to_cpath(path, path_len, out_err);
+    if (cpath == NULL) {
+        return 0;
+    }
+    struct stat st;
+    errno = 0;
+    if (stat(cpath, &st) != 0) {
+        int saved = errno ? errno : EIO;
+        free(cpath);
+        __klep_io_set_err(out_err, __klep_io_map_errno(saved));
+        return 0;
+    }
+    free(cpath);
+    return st.st_mtime < 0 ? 0 : (uint64_t)st.st_mtime;
+#endif
+}
+
+char* __klep_env_var(const char* name, uint32_t name_len, uint32_t* out_len, bool* out_found) {
+    if (out_len != NULL) {
+        *out_len = 0;
+    }
+    if (out_found != NULL) {
+        *out_found = false;
+    }
+    if (name == NULL || name_len == 0 || memchr(name, '\0', name_len) != NULL) {
+        return NULL;
+    }
+
+#ifdef _WIN32
+    int32_t dummy_err = 0;
+    wchar_t* wname = __klep_fs_to_wpath(name, name_len, &dummy_err);
+    if (wname == NULL) {
+        return NULL;
+    }
+    const wchar_t* wval = _wgetenv(wname);
+    free(wname);
+    if (wval == NULL) {
+        return NULL;
+    }
+    int utf8_len = WideCharToMultiByte(CP_UTF8, 0, wval, -1, NULL, 0, NULL, NULL);
+    if (utf8_len <= 0) {
+        return NULL;
+    }
+    size_t slen = (size_t)(utf8_len - 1);
+    char* buf = (char*)malloc(slen > 0 ? slen : 1);
+    if (buf == NULL) {
+        return NULL;
+    }
+    if (slen > 0) {
+        WideCharToMultiByte(CP_UTF8, 0, wval, -1, buf, utf8_len, NULL, NULL);
+    }
+    if (out_len != NULL) {
+        *out_len = (uint32_t)slen;
+    }
+    if (out_found != NULL) {
+        *out_found = true;
+    }
+    return buf;
+#else
+    int32_t dummy_err = 0;
+    char* cname = __klep_fs_to_cpath(name, name_len, &dummy_err);
+    if (cname == NULL) {
+        return NULL;
+    }
+    const char* val = getenv(cname);
+    free(cname);
+    if (val == NULL) {
+        return NULL;
+    }
+    size_t slen = strlen(val);
+    char* buf = (char*)malloc(slen > 0 ? slen : 1);
+    if (buf == NULL) {
+        return NULL;
+    }
+    if (slen > 0) {
+        memcpy(buf, val, slen);
+    }
+    if (out_len != NULL) {
+        *out_len = (uint32_t)slen;
+    }
+    if (out_found != NULL) {
+        *out_found = true;
+    }
+    return buf;
+#endif
+}
+
+char* __klep_env_current_exe(uint32_t* out_len, int32_t* out_err) {
+    if (out_len != NULL) {
+        *out_len = 0;
+    }
+    if (out_len == NULL) {
+        __klep_io_set_err(out_err, 4);
+        return NULL;
+    }
+
+#ifdef _WIN32
+    DWORD cap = 260;
+    wchar_t* wbuf = (wchar_t*)malloc((size_t)cap * sizeof(wchar_t));
+    if (wbuf == NULL) {
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+    for (;;) {
+        DWORD n = GetModuleFileNameW(NULL, wbuf, cap);
+        if (n == 0) {
+            free(wbuf);
+            __klep_io_set_err(out_err, 6);
+            return NULL;
+        }
+        if (n < cap) {
+            int utf8_len = WideCharToMultiByte(CP_UTF8, 0, wbuf, (int)n, NULL, 0, NULL, NULL);
+            if (utf8_len <= 0) {
+                free(wbuf);
+                __klep_io_set_err(out_err, 6);
+                return NULL;
+            }
+            char* buf = (char*)malloc((size_t)utf8_len);
+            if (buf == NULL) {
+                free(wbuf);
+                __klep_io_set_err(out_err, 7);
+                return NULL;
+            }
+            WideCharToMultiByte(CP_UTF8, 0, wbuf, (int)n, buf, utf8_len, NULL, NULL);
+            free(wbuf);
+            *out_len = (uint32_t)utf8_len;
+            __klep_io_set_err(out_err, 0);
+            return buf;
+        }
+        if (cap > 65536) {
+            free(wbuf);
+            __klep_io_set_err(out_err, 4);
+            return NULL;
+        }
+        cap *= 2;
+        wchar_t* nw = (wchar_t*)realloc(wbuf, (size_t)cap * sizeof(wchar_t));
+        if (nw == NULL) {
+            free(wbuf);
+            __klep_io_set_err(out_err, 7);
+            return NULL;
+        }
+        wbuf = nw;
+    }
+#else
+    size_t cap = 256;
+    char* buf = (char*)malloc(cap);
+    if (buf == NULL) {
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+    for (;;) {
+        errno = 0;
+        ssize_t n = readlink("/proc/self/exe", buf, cap);
+        if (n < 0) {
+            int saved = errno ? errno : EIO;
+            free(buf);
+            __klep_io_set_err(out_err, __klep_io_map_errno(saved));
+            return NULL;
+        }
+        if ((size_t)n < cap) {
+            *out_len = (uint32_t)n;
+            __klep_io_set_err(out_err, 0);
+            return buf;
+        }
+        if (cap > SIZE_MAX / 2) {
+            free(buf);
+            __klep_io_set_err(out_err, 7);
+            return NULL;
+        }
+        cap *= 2;
+        char* nb = (char*)realloc(buf, cap);
+        if (nb == NULL) {
+            free(buf);
+            __klep_io_set_err(out_err, 7);
+            return NULL;
+        }
+        buf = nb;
+    }
+#endif
+}
+
+#ifdef _WIN32
+static void __klep_win_append_arg(wchar_t** out, size_t* len, size_t* cap, const wchar_t* arg) {
+    size_t alen = wcslen(arg);
+    bool need_quotes = (alen == 0);
+    for (size_t i = 0; i < alen; i++) {
+        if (arg[i] == L' ' || arg[i] == L'\t' || arg[i] == L'\n' || arg[i] == L'\v' || arg[i] == L'"') {
+            need_quotes = true;
+            break;
+        }
+    }
+    size_t worst = alen * 2 + 4;
+    if (*len + worst > *cap) {
+        size_t new_cap = (*cap == 0) ? 256 : *cap;
+        while (new_cap < *len + worst) {
+            new_cap *= 2;
+        }
+        wchar_t* nb = (wchar_t*)realloc(*out, new_cap * sizeof(wchar_t));
+        if (nb == NULL) {
+            return;
+        }
+        *out = nb;
+        *cap = new_cap;
+    }
+    if (!need_quotes) {
+        memcpy(*out + *len, arg, alen * sizeof(wchar_t));
+        *len += alen;
+        return;
+    }
+    (*out)[(*len)++] = L'"';
+    for (size_t i = 0; i < alen; i++) {
+        size_t backslashes = 0;
+        while (i < alen && arg[i] == L'\\') {
+            backslashes++;
+            i++;
+        }
+        if (i == alen) {
+            for (size_t b = 0; b < backslashes * 2; b++) {
+                (*out)[(*len)++] = L'\\';
+            }
+            break;
+        } else if (arg[i] == L'"') {
+            for (size_t b = 0; b < backslashes * 2 + 1; b++) {
+                (*out)[(*len)++] = L'\\';
+            }
+            (*out)[(*len)++] = L'"';
+        } else {
+            for (size_t b = 0; b < backslashes; b++) {
+                (*out)[(*len)++] = L'\\';
+            }
+            (*out)[(*len)++] = arg[i];
+        }
+    }
+    (*out)[(*len)++] = L'"';
+}
+#endif
+
+int32_t __klep_process_run(
+    const char* program,
+    uint32_t prog_len,
+    const char* args_packed,
+    uint32_t args_packed_len,
+    uint32_t argc,
+    int32_t* out_err
+) {
+    __klep_io_set_err(out_err, 0);
+    if (program == NULL || prog_len == 0 || memchr(program, '\0', prog_len) != NULL) {
+        __klep_io_set_err(out_err, 4);
+        return -1;
+    }
+
+#ifdef _WIN32
+    wchar_t* wprog = __klep_fs_to_wpath(program, prog_len, out_err);
+    if (wprog == NULL) {
+        return -1;
+    }
+    wchar_t* cmdline = NULL;
+    size_t clen = 0;
+    size_t ccap = 0;
+    __klep_win_append_arg(&cmdline, &clen, &ccap, wprog);
+    free(wprog);
+
+    uint32_t offset = 0;
+    for (uint32_t i = 0; i < argc; i++) {
+        if (offset > args_packed_len) {
+            break;
+        }
+        const char* a = args_packed + offset;
+        size_t alen = strnlen(a, args_packed_len - offset);
+        if (clen + 2 > ccap) {
+            size_t ncap = ccap * 2 + 16;
+            wchar_t* nb = (wchar_t*)realloc(cmdline, ncap * sizeof(wchar_t));
+            if (nb == NULL) {
+                free(cmdline);
+                __klep_io_set_err(out_err, 7);
+                return -1;
+            }
+            cmdline = nb;
+            ccap = ncap;
+        }
+        cmdline[clen++] = L' ';
+        int wlen = MultiByteToWideChar(CP_UTF8, 0, a, (int)alen, NULL, 0);
+        wchar_t* warg = (wchar_t*)malloc(((size_t)wlen + 1) * sizeof(wchar_t));
+        if (warg == NULL) {
+            free(cmdline);
+            __klep_io_set_err(out_err, 7);
+            return -1;
+        }
+        if (wlen > 0) {
+            MultiByteToWideChar(CP_UTF8, 0, a, (int)alen, warg, wlen);
+        }
+        warg[wlen] = L'\0';
+        __klep_win_append_arg(&cmdline, &clen, &ccap, warg);
+        free(warg);
+        offset += (uint32_t)alen + 1;
+    }
+    if (cmdline == NULL) {
+        __klep_io_set_err(out_err, 7);
+        return -1;
+    }
+    cmdline[clen] = L'\0';
+
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    ZeroMemory(&pi, sizeof(pi));
+
+    if (!CreateProcessW(NULL, cmdline, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
+        DWORD dw = GetLastError();
+        free(cmdline);
+        if (dw == ERROR_FILE_NOT_FOUND || dw == ERROR_PATH_NOT_FOUND) {
+            __klep_io_set_err(out_err, 1);
+        } else if (dw == ERROR_ACCESS_DENIED) {
+            __klep_io_set_err(out_err, 2);
+        } else {
+            __klep_io_set_err(out_err, 6);
+        }
+        return -1;
+    }
+    free(cmdline);
+
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD exit_code = 0;
+    GetExitCodeProcess(pi.hProcess, &exit_code);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    return (int32_t)exit_code;
+#else
+    char* cprog = __klep_fs_to_cpath(program, prog_len, out_err);
+    if (cprog == NULL) {
+        return -1;
+    }
+    char** argv = (char**)malloc(((size_t)argc + 2) * sizeof(char*));
+    if (argv == NULL) {
+        free(cprog);
+        __klep_io_set_err(out_err, 7);
+        return -1;
+    }
+    argv[0] = cprog;
+
+    uint32_t offset = 0;
+    for (uint32_t i = 0; i < argc; i++) {
+        if (offset >= args_packed_len) {
+            argv[i + 1] = (char*)"";
+        } else {
+            const char* a = args_packed + offset;
+            size_t alen = strnlen(a, args_packed_len - offset);
+            argv[i + 1] = (char*)a;
+            offset += (uint32_t)alen + 1;
+        }
+    }
+    argv[argc + 1] = NULL;
+
+    int err_pipe[2];
+    if (pipe(err_pipe) != 0) {
+        int saved = errno ? errno : EIO;
+        free(argv);
+        free(cprog);
+        __klep_io_set_err(out_err, __klep_io_map_errno(saved));
+        return -1;
+    }
+    fcntl(err_pipe[0], F_SETFD, FD_CLOEXEC);
+    fcntl(err_pipe[1], F_SETFD, FD_CLOEXEC);
+
+    fflush(stdout);
+    fflush(stderr);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        int saved = errno ? errno : EIO;
+        close(err_pipe[0]);
+        close(err_pipe[1]);
+        free(argv);
+        free(cprog);
+        __klep_io_set_err(out_err, __klep_io_map_errno(saved));
+        return -1;
+    }
+    if (pid == 0) {
+        close(err_pipe[0]);
+        execvp(cprog, argv);
+        int child_errno = errno ? errno : EIO;
+        ssize_t ignored = write(err_pipe[1], &child_errno, sizeof(child_errno));
+        (void)ignored;
+        close(err_pipe[1]);
+        _exit(127);
+    }
+
+    close(err_pipe[1]);
+    int child_errno = 0;
+    ssize_t nread = read(err_pipe[0], &child_errno, sizeof(child_errno));
+    close(err_pipe[0]);
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) {
+            break;
+        }
+    }
+
+    free(argv);
+    free(cprog);
+
+    if (nread == (ssize_t)sizeof(child_errno)) {
+        __klep_io_set_err(out_err, __klep_io_map_errno(child_errno));
+        return -1;
+    }
+
+    if (WIFEXITED(status)) {
+        return (int32_t)WEXITSTATUS(status);
+    }
+    if (WIFSIGNALED(status)) {
+        return (int32_t)(128 + WTERMSIG(status));
+    }
+    return 1;
 #endif
 }

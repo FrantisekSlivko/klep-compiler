@@ -1,0 +1,114 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::fs::{*};
+import std::string::{eq};
+
+Void print_err_code(Ref<IoError> err) {
+    match err {
+        IoError::NotFound => { println("NotFound"); },
+        IoError::PermissionDenied => { println("PermissionDenied"); },
+        IoError::AlreadyExists => { println("AlreadyExists"); },
+        IoError::InvalidInput => { println("InvalidInput"); },
+        IoError::IsADirectory => { println("IsADirectory"); },
+        IoError::IoError => { println("IoError"); },
+        IoError::OutOfMemory => { println("OutOfMemory"); },
+    }
+}
+
+Bool has_entry(Slice<List<Char>> entries, Slice<Char> name) {
+    mut Uint32 i = 0;
+    while i < entries.len {
+        if eq(entries[i], name) {
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+Int main() {
+    Slice<Char> base = "klep_test_dirs_tmp";
+    Slice<Char> nested = "klep_test_dirs_tmp/sub/deep";
+    Slice<Char> file_a = "klep_test_dirs_tmp/a.txt";
+    Slice<Char> sub_dir = "klep_test_dirs_tmp/sub";
+
+    // Clean up if leftover
+    if exists(file_a) { remove_file(file_a); }
+    if exists(nested) { remove_file(nested); }
+    if exists(sub_dir) { remove_file(sub_dir); }
+    if exists(base) { remove_file(base); }
+
+    // create_dir + create_dir_all
+    Result<Unit, IoError> r_c1 = create_dir_all(nested);
+    match r_c1 {
+        Result::Ok(_) => { println("created_all"); },
+        Result::Err(e) => { print_err_code(e); },
+    }
+    // Calling create_dir_all again on existing dir succeeds
+    Result<Unit, IoError> r_c2 = create_dir_all(nested);
+    match r_c2 {
+        Result::Ok(_) => { println("idempotent"); },
+        Result::Err(e) => { print_err_code(e); },
+    }
+    // create_dir on existing dir returns AlreadyExists
+    Result<Unit, IoError> r_c3 = create_dir(base);
+    match r_c3 {
+        Result::Ok(_) => { println("unexpected_ok"); },
+        Result::Err(e) => { print_err_code(e); },
+    }
+
+    // Write a file inside base
+    Result<Unit, IoError> r_w = write_file(file_a, "hi");
+    match r_w {
+        Result::Ok(_) => {},
+        Result::Err(e) => { print_err_code(e); },
+    }
+
+    // is_dir / is_file
+    println(is_dir(base));
+    println(is_file(base));
+    println(is_dir(file_a));
+    println(is_file(file_a));
+    println(is_dir("klep_test_nonexistent_xyz"));
+    println(is_file("klep_test_nonexistent_xyz"));
+
+    // read_dir
+    Result<List<List<Char>>, IoError> r_rd = read_dir(base);
+    match r_rd {
+        Result::Ok(entries) => {
+            println(entries.len);
+            println(has_entry(entries, "a.txt"));
+            println(has_entry(entries, "sub"));
+        },
+        Result::Err(e) => { print_err_code(e); },
+    }
+
+    // modified_time
+    Result<Uint64, IoError> r_mt1 = modified_time(file_a);
+    match r_mt1 {
+        Result::Ok(ts) => { println(ts > 0); },
+        Result::Err(e) => { print_err_code(e); },
+    }
+    Result<Uint64, IoError> r_mt2 = modified_time("klep_test_nonexistent_xyz");
+    match r_mt2 {
+        Result::Ok(_) => { println("unexpected_mtime"); },
+        Result::Err(e) => { print_err_code(e); },
+    }
+
+    // current_dir
+    Result<List<Char>, IoError> r_cwd = current_dir();
+    match r_cwd {
+        Result::Ok(cwd) => { println(cwd.len > 0); },
+        Result::Err(e) => { print_err_code(e); },
+    }
+
+    // Clean up
+    remove_file(file_a);
+    remove_file(nested);
+    remove_file(sub_dir);
+    remove_file(base);
+
+    return 0;
+}

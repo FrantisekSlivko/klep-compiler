@@ -1,0 +1,53 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::process::{*};
+
+Void print_io_err(Ref<IoError> err) {
+    match err {
+        IoError::NotFound => { println("NotFound"); },
+        IoError::PermissionDenied => { println("PermissionDenied"); },
+        IoError::AlreadyExists => { println("AlreadyExists"); },
+        IoError::InvalidInput => { println("InvalidInput"); },
+        IoError::IsADirectory => { println("IsADirectory"); },
+        IoError::IoError => { println("IoError"); },
+        IoError::OutOfMemory => { println("OutOfMemory"); },
+    }
+}
+
+Int main() {
+    Slice<Slice<Char>> no_args = [];
+    Result<Int32, IoError> r_true = run("true", no_args);
+    match r_true {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<Int32, IoError> r_false = run("false", no_args);
+    match r_false {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Slice<Slice<Char>> echo_args = ["hello", "klep"];
+    Result<Int32, IoError> r_echo = run("echo", echo_args);
+    match r_echo {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<Int32, IoError> r_missing = run("__klep_nonexistent_binary_xyz__", no_args);
+    match r_missing {
+        Result::Ok(code) => { print!("unexpected:", code, "\n"); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<Int32, IoError> r_empty = run("", no_args);
+    match r_empty {
+        Result::Ok(code) => { print!("unexpected:", code, "\n"); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    return 0;
+}

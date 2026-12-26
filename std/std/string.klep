@@ -1,0 +1,149 @@
+Bool eq(Slice<Char> a, Slice<Char> b) {
+    if a.len != b.len {
+        return false;
+    }
+    mut Uint32 i = 0;
+    while i < a.len {
+        if a[i] != b[i] {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+Bool starts_with(Slice<Char> s, Slice<Char> prefix) {
+    if s.len < prefix.len {
+        return false;
+    }
+    mut Uint32 i = 0;
+    while i < prefix.len {
+        if s[i] != prefix[i] {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+Bool ends_with(Slice<Char> s, Slice<Char> suffix) {
+    if s.len < suffix.len {
+        return false;
+    }
+    Uint32 offset = s.len - suffix.len;
+    mut Uint32 i = 0;
+    while i < suffix.len {
+        if s[offset + i] != suffix[i] {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+Bool contains(Slice<Char> s, Slice<Char> needle) {
+    if needle.len == 0 {
+        return true;
+    }
+    if s.len < needle.len {
+        return false;
+    }
+    Uint32 limit = s.len - needle.len;
+    mut Uint32 i = 0;
+    while i <= limit {
+        mut Bool matched = true;
+        mut Uint32 j = 0;
+        while j < needle.len && matched {
+            if s[i + j] != needle[j] {
+                matched = false;
+            }
+            j = j + 1;
+        }
+        if matched {
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+Bool __klep_is_ascii_ws(Char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+List<Char> trim(Slice<Char> s) {
+    mut Uint32 start = 0;
+    while start < s.len && __klep_is_ascii_ws(s[start]) {
+        start = start + 1;
+    }
+    mut Uint32 end = s.len;
+    while end > start && __klep_is_ascii_ws(s[end - 1]) {
+        end = end - 1;
+    }
+    mut List<Char> out = [];
+    out.reserve(end - start);
+    mut Uint32 i = start;
+    while i < end {
+        out.push(s[i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+List<List<Char>> split(Slice<Char> s, Char delim) {
+    mut List<List<Char>> parts = [];
+    mut List<Char> cur = [];
+    mut Uint32 i = 0;
+    while i < s.len {
+        if s[i] == delim {
+            parts.push(cur);
+            cur = [];
+        } else {
+            cur.push(s[i]);
+        }
+        i = i + 1;
+    }
+    parts.push(cur);
+    return parts;
+}
+
+// Variant 1: single MutRef<List<T>> accumulator
+generic MutRef<List<T>> concat<T>(bound MutRef<List<T>> out) {
+    return out;
+}
+
+generic MutRef<List<T>> concat<T>(bound MutRef<List<T>> out, Slice<T> s) {
+    mut Uint32 i = 0;
+    while i < s.len {
+        out.push(s[i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+// Variant 2: pass-around List<T> accumulator
+generic List<T> concat<T>(List<T> acc) {
+    return acc;
+}
+
+generic List<T> concat<T>(List<T> acc, Slice<T> s) {
+    mut List<T> res = acc;
+    mut Uint32 i = 0;
+    while i < s.len {
+        res.push(s[i]);
+        i = i + 1;
+    }
+    return res;
+}
+
+// Variant 3: create and pass-around List<T> from Slice<T>
+generic List<T> concat<T>(Slice<T> first) {
+    mut List<T> res = [];
+    res.reserve(first.len);
+    mut Uint32 i = 0;
+    while i < first.len {
+        res.push(first[i]);
+        i = i + 1;
+    }
+    return res;
+}

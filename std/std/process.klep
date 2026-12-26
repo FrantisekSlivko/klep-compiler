@@ -1,0 +1,40 @@
+import std::io::{IoError, __klep_io_err_from_code};
+
+extern int32_t __klep_process_run(const char* program, uint32_t prog_len, const char* args_packed, uint32_t args_packed_len, uint32_t argc, int32_t* out_err)
+    into
+    Int32 __klep_process_run(Ref<Char> program, Uint32 prog_len, Ref<Char> args_packed, Uint32 args_packed_len, Uint32 argc, MutRef<Int32> out_err);
+
+Result<Int32, IoError> run(Slice<Char> program, Slice<Slice<Char>> args) {
+    if program.len == 0 {
+        return new Result::Err(new IoError::InvalidInput);
+    }
+
+    mut List<Char> packed = [];
+    mut Uint32 i = 0;
+    while i < args.len {
+        Slice<Char> a = args[i];
+        mut Uint32 j = 0;
+        while j < a.len {
+            if a[j] == '\0' {
+                return new Result::Err(new IoError::InvalidInput);
+            }
+            packed.push(a[j]);
+            j = j + 1;
+        }
+        packed.push('\0');
+        i = i + 1;
+    }
+
+    mut Int32 err = 0;
+    mut Int32 status = 0;
+    if packed.len == 0 {
+        Array<Char, 1> dummy = ['\0'];
+        status = __klep_process_run(program[0], program.len, dummy[0], 0, args.len, err);
+    } else {
+        status = __klep_process_run(program[0], program.len, packed[0], packed.len, args.len, err);
+    }
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+    return new Result::Ok(status);
+}

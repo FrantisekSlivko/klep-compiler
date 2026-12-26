@@ -1,0 +1,47 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::path::{*};
+
+Int main() {
+    // is_absolute
+    println(is_absolute("/usr/bin"));
+    println(is_absolute("\\Windows"));
+    println(is_absolute("C:\\Users\\test"));
+    println(is_absolute("src/main.klep"));
+    println(is_absolute(""));
+
+    // join
+    println(join("foo", "bar"));
+    println(join("foo/", "bar"));
+    println(join("foo///", "bar/baz.klep"));
+    println(join("", "bar"));
+    println(join("foo", ""));
+    println(join("/", "bar"));
+    println(join("foo", "/abs/path"));
+
+    // file_name
+    print!("[", file_name("src/main.klep"), "]\n");
+    print!("[", file_name("src/sub/"), "]\n");
+    print!("[", file_name("main.klep"), "]\n");
+    print!("[", file_name("/"), "]\n");
+    print!("[", file_name("C:\\dir\\app.exe"), "]\n");
+
+    // parent
+    print!("[", parent("src/sub/main.klep"), "]\n");
+    print!("[", parent("src/sub/"), "]\n");
+    print!("[", parent("/foo"), "]\n");
+    print!("[", parent("/"), "]\n");
+    print!("[", parent("main.klep"), "]\n");
+
+    // extension
+    print!("[", extension("main.klep"), "]\n");
+    print!("[", extension("archive.tar.gz"), "]\n");
+    print!("[", extension(".gitignore"), "]\n");
+    print!("[", extension(".env.local"), "]\n");
+    print!("[", extension("README"), "]\n");
+    print!("[", extension("dir.with.dot/file"), "]\n");
+
+    return 0;
+}

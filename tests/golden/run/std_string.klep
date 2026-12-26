@@ -1,0 +1,64 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::string::{*};
+
+Int main() {
+    // eq
+    println(eq("abc", "abc"));
+    println(eq("abc", "abd"));
+    println(eq("abc", "ab"));
+    println(eq("", ""));
+
+    // starts_with / ends_with
+    println(starts_with("hello world", "hello"));
+    println(starts_with("hello", "hello world"));
+    println(starts_with("hello", ""));
+    println(ends_with("hello.klep", ".klep"));
+    println(ends_with("hello.klep", ".txt"));
+    println(ends_with("hi", "hello"));
+
+    // contains
+    println(contains("foobar", "oob"));
+    println(contains("foobar", "baz"));
+    println(contains("foobar", ""));
+    println(contains("", "a"));
+
+    // trim
+    print!("[", trim("  \t hello world \r\n "), "]\n");
+    print!("[", trim("   "), "]\n");
+    print!("[", trim("abc"), "]\n");
+
+    // split
+    List<List<Char>> parts = split("a,bb,,c", ',');
+    println(parts.len);
+    mut Uint32 i = 0;
+    while i < parts.len {
+        print!(i, ":", parts[i], "\n");
+        i = i + 1;
+    }
+
+    // concat! Variant 3: Slice<Char> -> creates List<Char>
+    List<Char> c3 = concat!("hello", " ", "klep", "!");
+    println(c3);
+
+    // concat! Variant 2: pass-around List<Char>
+    mut List<Char> c2 = concat!("one");
+    c2 = concat(concat(c2, "-"), "two");
+    println(c2);
+
+    // concat! Variant 1: MutRef<List<Char>> accumulator
+    mut List<Char> buf = [];
+    MutRef<List<Char>> buf_ref = buf;
+    concat!(buf_ref, "A", "B", "C");
+    println(buf);
+
+    // Generic concat! with Int32
+    Slice<Int32> nums1 = [1, 2];
+    Slice<Int32> nums2 = [3, 4];
+    List<Int32> nums = concat!(nums1, nums2);
+    print!(nums.len, ":", nums[0], ",", nums[3], "\n");
+
+    return 0;
+}

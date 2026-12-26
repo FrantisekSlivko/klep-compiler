@@ -125,10 +125,30 @@ Implemented and tested:
 
 ### Build
 
+#### Compiler
+
 ```bash
 cmake -S compiler -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-````
+```
+
+#### CLI (`klep`)
+
+Requires `klepc` to be built first (or available on `PATH`) and the `cli/deps/tomlc17` submodule initialized:
+
+```bash
+git submodule update --init --recursive
+cmake -S cli -B cli/build
+cmake --build cli/build
+```
+
+> Note: If `klepc` was built with AddressSanitizer/LeakSanitizer enabled, run the CLI build step with `ASAN_OPTIONS=detect_leaks=0 cmake --build cli/build`.
+
+The compiled `klep` binary is written to `bin/klep`. Run it with:
+
+```bash
+./bin/klep
+```
 
 ### Running Tests
 ```bash

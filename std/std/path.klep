@@ -1,0 +1,137 @@
+Bool __klep_is_sep(Char c) {
+    return c == '/' || c == '\\';
+}
+
+Bool __klep_is_ascii_alpha(Char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+List<Char> __klep_copy_range(Slice<Char> s, Uint32 start, Uint32 end) {
+    mut List<Char> out = [];
+    if end > start {
+        out.reserve(end - start);
+        mut Uint32 i = start;
+        while i < end {
+            out.push(s[i]);
+            i = i + 1;
+        }
+    }
+    return out;
+}
+
+Bool is_absolute(Slice<Char> path) {
+    if path.len == 0 {
+        return false;
+    }
+    if __klep_is_sep(path[0]) {
+        return true;
+    }
+    if path.len >= 3 && __klep_is_ascii_alpha(path[0]) && path[1] == ':' && __klep_is_sep(path[2]) {
+        return true;
+    }
+    return false;
+}
+
+List<Char> join(Slice<Char> base, Slice<Char> part) {
+    if part.len == 0 {
+        return __klep_copy_range(base, 0, base.len);
+    }
+    if base.len == 0 || is_absolute(part) {
+        return __klep_copy_range(part, 0, part.len);
+    }
+
+    mut Uint32 base_end = base.len;
+    while base_end > 1 && __klep_is_sep(base[base_end - 1]) {
+        // Keep "C:\" root separator intact if base is "C:\"
+        if base_end == 3 && __klep_is_ascii_alpha(base[0]) && base[1] == ':' {
+            base_end = 3;
+            mut List<Char> win_out = __klep_copy_range(base, 0, base_end);
+            mut Uint32 k = 0;
+            while k < part.len {
+                win_out.push(part[k]);
+                k = k + 1;
+            }
+            return win_out;
+        }
+        base_end = base_end - 1;
+    }
+
+    mut List<Char> out = [];
+    out.reserve(base_end + 1 + part.len);
+    mut Uint32 i = 0;
+    while i < base_end {
+        out.push(base[i]);
+        i = i + 1;
+    }
+    if !__klep_is_sep(base[base_end - 1]) {
+        out.push('/');
+    }
+    mut Uint32 j = 0;
+    while j < part.len {
+        out.push(part[j]);
+        j = j + 1;
+    }
+    return out;
+}
+
+List<Char> file_name(Slice<Char> path) {
+    mut Uint32 end = path.len;
+    while end > 0 && __klep_is_sep(path[end - 1]) {
+        end = end - 1;
+    }
+    if end == 0 {
+        return [];
+    }
+    mut Uint32 start = end;
+    while start > 0 && !__klep_is_sep(path[start - 1]) {
+        start = start - 1;
+    }
+    return __klep_copy_range(path, start, end);
+}
+
+List<Char> parent(Slice<Char> path) {
+    mut Uint32 end = path.len;
+    while end > 0 && __klep_is_sep(path[end - 1]) {
+        end = end - 1;
+    }
+    if end == 0 {
+        return [];
+    }
+
+    mut Uint32 sep = end;
+    mut Bool found = false;
+    while sep > 0 && !found {
+        sep = sep - 1;
+        if __klep_is_sep(path[sep]) {
+            found = true;
+        }
+    }
+    if !found {
+        return [];
+    }
+
+    mut Uint32 p_end = sep;
+    while p_end > 0 && __klep_is_sep(path[p_end - 1]) {
+        p_end = p_end - 1;
+    }
+    if p_end == 0 {
+        // Root path like "/foo" -> "/"
+        return __klep_copy_range(path, 0, 1);
+    }
+    return __klep_copy_range(path, 0, p_end);
+}
+
+List<Char> extension(Slice<Char> path) {
+    List<Char> name = file_name(path);
+    if name.len <= 1 {
+        return [];
+    }
+    mut Uint32 i = name.len;
+    while i > 1 {
+        i = i - 1;
+        if name[i] == '.' {
+            return __klep_copy_range(name, i + 1, name.len);
+        }
+    }
+    return [];
+}

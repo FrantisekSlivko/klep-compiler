@@ -1,0 +1,33 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::env::{*};
+
+Int main() {
+    Option<List<Char>> path_var = var("PATH");
+    match path_var {
+        Option::Some(v) => { println(v.len > 0); },
+        Option::None => { println(false); },
+    }
+
+    Option<List<Char>> missing = var("__KLEP_NONEXISTENT_ENV_VAR_XYZ__");
+    match missing {
+        Option::Some(_) => { println("unexpected"); },
+        Option::None => { println("none"); },
+    }
+
+    Option<List<Char>> empty_name = var("");
+    match empty_name {
+        Option::Some(_) => { println("unexpected"); },
+        Option::None => { println("empty_none"); },
+    }
+
+    Result<List<Char>, IoError> exe_res = current_exe();
+    match exe_res {
+        Result::Ok(exe) => { println(exe.len > 0); },
+        Result::Err(_) => { println("err_exe"); },
+    }
+
+    return 0;
+}
