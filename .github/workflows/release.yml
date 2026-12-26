@@ -99,9 +99,10 @@ jobs:
             cp "${TEMP_DIR}/qbe-src/qbe" "${TEMP_DIR}/qbe-bin/qbe.exe"
           fi
 
-      - name: Configure and build klep (Release)
+      - name: Configure and build klepc (Release)
         run: |
           CMAKE_ARGS=(
+            -S compiler
             -B build
             -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_C_COMPILER=clang
@@ -126,9 +127,9 @@ jobs:
 
           cp README.md LANG.md LICENSE "${STAGE_DIR}/"
           cp -R std docs programs "${STAGE_DIR}/"
-          cp bin/klep "${STAGE_DIR}/bin/klep"
+          cp bin/klepc "${STAGE_DIR}/bin/klepc"
           cp "${RUNNER_TEMP}/qbe-bin/qbe" "${STAGE_DIR}/bin/qbe"
-          chmod +x "${STAGE_DIR}/bin/klep" "${STAGE_DIR}/bin/qbe"
+          chmod +x "${STAGE_DIR}/bin/klepc" "${STAGE_DIR}/bin/qbe"
 
           tar -czf "${RUNNER_TEMP}/${ARCHIVE_NAME}.tar.gz" -C "${STAGE_ROOT}" "${ARCHIVE_NAME}"
 
@@ -144,7 +145,7 @@ jobs:
 
           cp README.md LANG.md LICENSE "${STAGE_DIR}/"
           cp -R std docs programs "${STAGE_DIR}/"
-          cp bin/klep.exe "${STAGE_DIR}/bin/klep.exe"
+          cp bin/klepc.exe "${STAGE_DIR}/bin/klepc.exe"
           cp "${TEMP_DIR}/qbe-bin/qbe.exe" "${STAGE_DIR}/bin/qbe.exe"
 
           (cd "${STAGE_ROOT}" && zip -r "${TEMP_DIR}/${ARCHIVE_NAME}.zip" "${ARCHIVE_NAME}")

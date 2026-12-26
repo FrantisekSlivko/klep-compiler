@@ -13,7 +13,7 @@ The project is actively developed and includes a growing language implementation
 The repository contains golden tests covering successful compilation, runtime execution, compiler diagnostics, and IR generation.
 
 
-See `LANG.md` for language specification.
+See [`LANG.md`](LANG.md) for language specification.
 
 See [`docs/std/README.md`](docs/std/README.md) for standard library documentation.
 
@@ -126,7 +126,7 @@ Implemented and tested:
 ### Build
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake -S compiler -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ````
 
@@ -140,7 +140,7 @@ ctest --test-dir build --output-on-failure
 ```text
 Klep compiler 0.1.0
 
-Usage: klep [options] <input.klep>
+Usage: klepc [options] <input.klep>
 
 Options:
   -o, --output <file>   Output executable path (default: a.out)
@@ -170,17 +170,27 @@ Arguments:
 
 example of cross-platform compilation:
 ```shell
-klep programs/out_test.klep --cc-bin="x86_64-w64-mingw32-cc" --qbe-target="amd64_win" -o out.exe
+klepc programs/out_test.klep --cc-bin="x86_64-w64-mingw32-cc" --qbe-target="amd64_win" -o out.exe
 ```
 
 ## example program
 > Computes squared lengths for a list of optional 2D vectors using structs, generic enums, pattern matching, UFCS overloads, and `print!` (also in `programs/readme_example.klep`).
 
 ```klep
+import std::io::{*};
+
 struct Vec2 {
     Int32 x;
     Int32 y;
 }
+
+// base type
+/* 
+generic enum Option<T> {
+    None,
+    Some(T)
+}
+*/
 
 Int32 dot(Ref<Vec2> a, Ref<Vec2> b) {
     return a.x * b.x + a.y * b.y;
@@ -192,14 +202,14 @@ Int32 dot(Ref<Vec2> v) {
 
 Int main() {
     Vec2 origin = new Vec2 { x = 3, y = 4 };
-    List<Option<Vec2>> items = [
+    mut List<Option<Vec2>> items = [
         new Option::Some(origin),
         new Option::None,
         new Option::Some(new Vec2 { x = 1, y = 2 })
     ];
     items.push(new Option::Some(new Vec2 { x = 5, y = 0 }));
 
-    Uint i = 0;
+    mut Uint i = 0;
     while i < items.len {
         match items[i] {
             Option::Some(v) => {

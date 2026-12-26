@@ -6,7 +6,7 @@ function(add_golden_test name)
         COMMAND
             ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/run_golden.py
-            --compiler $<TARGET_FILE:klep>
+            --compiler $<TARGET_FILE:klepc>
             --input ${CMAKE_CURRENT_SOURCE_DIR}/golden/${name}.klep
             --expected ${CMAKE_CURRENT_SOURCE_DIR}/golden/${name}.expected
     )
@@ -26,7 +26,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(A
         COMMAND
             ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_win64_stack_float.py
-            --compiler $<TARGET_FILE:klep>
+            --compiler $<TARGET_FILE:klepc>
             --input ${CMAKE_CURRENT_SOURCE_DIR}/win64/stack_float_simd.klep
     )
 endif()

@@ -6,9 +6,9 @@ project(KlepCompiler C)
 set(CMAKE_C_STANDARD 23) # 11
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${PROJECT_SOURCE_DIR}/bin)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${PROJECT_SOURCE_DIR}/bin)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../bin)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${CMAKE_CURRENT_SOURCE_DIR}/../bin)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_CURRENT_SOURCE_DIR}/../bin)
 
 file(GLOB_RECURSE PROJECT_SOURCES
         CONFIGURE_DEPENDS
@@ -18,19 +18,19 @@ file(GLOB_RECURSE PROJECT_SOURCES
 
 include_directories(src)
 
-add_executable(klep ${PROJECT_SOURCES})
-target_compile_definitions(klep PRIVATE KLEP_STD_DIR="${PROJECT_SOURCE_DIR}/std")
+add_executable(klepc ${PROJECT_SOURCES})
+target_compile_definitions(klepc PRIVATE KLEP_STD_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../std")
 
 
 include(CTest)
 
 if(BUILD_TESTING)
-    add_subdirectory(tests)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../tests ${CMAKE_CURRENT_BINARY_DIR}/tests)
 endif()
 
 
 if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID MATCHES "Clang")
-    target_compile_options(klep PRIVATE
+    target_compile_options(klepc PRIVATE
             -Wall -Wextra -Werror -Wpedantic
             -Wno-error=unused-variable
             -Wno-error=unused-parameter
@@ -41,7 +41,7 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID MATCHES "Clang")
             -Werror=missing-field-initializers
     )
 
-    target_compile_options(klep PRIVATE
+    target_compile_options(klepc PRIVATE
             $<$<CONFIG:Debug>:   -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer>
             $<$<CONFIG:Release>: -O2 -DNDEBUG>
     )
@@ -58,11 +58,11 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
     )
     if(MIMALLOC_STATIC)
         message(STATUS "mimalloc found: ${MIMALLOC_STATIC}")
-        target_link_libraries(klep PRIVATE ${MIMALLOC_STATIC})
+        target_link_libraries(klepc PRIVATE ${MIMALLOC_STATIC})
     else()
         message(STATUS "mimalloc not found, building without it")
     endif()
 endif()
 
-target_link_options(klep PRIVATE $<$<CONFIG:Debug>:-fsanitize=address,undefined>)
-# target_link_options(klep PRIVATE $<$<CONFIG:Release>:-static>)
+target_link_options(klepc PRIVATE $<$<CONFIG:Debug>:-fsanitize=address,undefined>)
+# target_link_options(klepc PRIVATE $<$<CONFIG:Release>:-static>)

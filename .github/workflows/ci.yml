@@ -103,7 +103,7 @@ jobs:
           echo "CC=clang" >> "$GITHUB_ENV"
 
       - name: Configure CMake
-        run: cmake ${{ runner.os == 'Windows' && '-G Ninja' || '' }} -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_C_COMPILER=clang
+        run: cmake ${{ runner.os == 'Windows' && '-G Ninja' || '' }} -S compiler -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_C_COMPILER=clang
 
       - name: Build
         run: cmake --build build --parallel
