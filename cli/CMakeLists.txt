@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
 project(klep_cli C)
 
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/tomlc17/src/tomlc17.c")
+  message(FATAL_ERROR "Missing deps/tomlc17/src/tomlc17.c. Run: git submodule update --init --recursive")
+endif()
+
 add_library(tomlc17 OBJECT
   deps/tomlc17/src/tomlc17.c
   src/toml_shim.c
