@@ -1,0 +1,8 @@
+// TEST: run
+// EXPECT_EXIT: 1
+
+Int main() {
+    Array<Int32, 5> arr = [1, 2, 3, 4, 5];
+    Slice<Int32> s = arr[3..1];
+    return 0;
+}

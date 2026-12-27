@@ -332,6 +332,13 @@ static void mir_instr_alloc_to_qbe(
             }
             break;
         }
+        case MIR_TY__SUBSLICE: {
+            const SizeAlign sa = calc_size_of(&instr->info.subslice.result_type, nct, target_info);
+            const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+            fprintf(qbe_out, "  %%v%" PRIu64 " ="SV_format" alloc%zu %zu\n",
+                    instr->info.subslice.dest, SV_v_args(ptr_reg), sa.align, sa.size);
+            break;
+        }
         default: {
             break;
         }
@@ -1054,6 +1061,39 @@ void mir_instr_to_qbe(const MIR_func* restrict fn, const MIR_instr* restrict ins
         }
         case MIR_TY__BOUNDS_CHECK: {
             mir_instr_bounds_check_to_qbe(instr, qbe_out, target_info, string_const_data);
+            break;
+        }
+        case MIR_TY__SLICE_BOUNDS_CHECK: {
+            mir_instr_slice_bounds_check_to_qbe(instr, qbe_out, target_info, string_const_data);
+            break;
+        }
+        case MIR_TY__SUBSLICE: {
+            const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+            const MIR_temporal_id dest = instr->info.subslice.dest;
+            if (instr->info.subslice.elem_size == 0) {
+                fprintf(qbe_out, "  store"SV_format" %%v%" PRIu64 ", %%v%" PRIu64 "\n",
+                        SV_v_args(ptr_reg), instr->info.subslice.base_ptr, dest);
+            } else {
+                if (target_info->ptr_size == 8) {
+                    fprintf(qbe_out, "  %%sub%" PRIu64 "_start_ext =l extuw %%v%" PRIu64 "\n",
+                            dest, instr->info.subslice.start);
+                } else {
+                    fprintf(qbe_out, "  %%sub%" PRIu64 "_start_ext ="SV_format" copy %%v%" PRIu64 "\n",
+                            dest, SV_v_args(ptr_reg), instr->info.subslice.start);
+                }
+                fprintf(qbe_out, "  %%sub%" PRIu64 "_off ="SV_format" mul %%sub%" PRIu64 "_start_ext, %" PRIu64 "\n",
+                        dest, SV_v_args(ptr_reg), dest, instr->info.subslice.elem_size);
+                fprintf(qbe_out, "  %%sub%" PRIu64 "_ptr ="SV_format" add %%v%" PRIu64 ", %%sub%" PRIu64 "_off\n",
+                        dest, SV_v_args(ptr_reg), instr->info.subslice.base_ptr, dest);
+                fprintf(qbe_out, "  store"SV_format" %%sub%" PRIu64 "_ptr, %%v%" PRIu64 "\n",
+                        SV_v_args(ptr_reg), dest, dest);
+            }
+            fprintf(qbe_out, "  %%sub%" PRIu64 "_len =w sub %%v%" PRIu64 ", %%v%" PRIu64 "\n",
+                    dest, instr->info.subslice.end, instr->info.subslice.start);
+            fprintf(qbe_out, "  %%sub%" PRIu64 "_len_ptr ="SV_format" add %%v%" PRIu64 ", %u\n",
+                    dest, SV_v_args(ptr_reg), dest, target_info->ptr_size);
+            fprintf(qbe_out, "  storew %%sub%" PRIu64 "_len, %%sub%" PRIu64 "_len_ptr\n",
+                    dest, dest);
             break;
         }
     }

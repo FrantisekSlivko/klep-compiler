@@ -396,6 +396,51 @@ void rb_build_provenance(RB_fn_ctx* ctx) {
                         }
                         break;
                     }
+                    case MIR_TY__SUBSLICE: {
+                        const MIR_temporal_id d = instr->info.subslice.dest;
+                        const MIR_temporal_id base = instr->info.subslice.has_provenance_root
+                            ? instr->info.subslice.provenance_root
+                            : instr->info.subslice.base_ptr;
+                        if (d < orig_num_temps && base < orig_num_temps) {
+                            const bool is_mut = rb_is_mut_borrow_type(&instr->info.subslice.result_type);
+                            if (!provs[d].is_calc_ptr) {
+                                provs[d].is_calc_ptr = true;
+                                prov_changed = true;
+                            }
+                            if (!provs[d].has_origin_span) {
+                                provs[d].origin_span = instr->span;
+                                provs[d].has_origin_span = true;
+                                prov_changed = true;
+                            }
+                            if (provs[d].parent_ref == 0 && base != 0 &&
+                                tc_type_contains_borrow(&fn->temporals.array[base].type, nct)) {
+                                provs[d].parent_ref = base;
+                                prov_changed = true;
+                            }
+
+                            RB_temp_prov base_places = {0};
+                            collect_source_places(provs, orig_num_temps, base, &base_places);
+                            if (base_places.has_external_borrow && !provs[d].has_external_borrow) {
+                                provs[d].has_external_borrow = true;
+                                prov_changed = true;
+                            }
+
+                            const RB_proj proj = {
+                                .kind = RB_PROJ_INDEX,
+                                .index_or_field = 0,
+                            };
+                            for (size_t k = 0; k < base_places.places_len; k++) {
+                                RB_place np = rb_place_clone(&base_places.places[k]);
+                                RB_proj_LIST_push(&np.projections, proj);
+                                if (prov_add_place(&provs[d], &np, is_mut)) {
+                                    prov_changed = true;
+                                }
+                                rb_place_free(&np);
+                            }
+                            rb_prov_free(&base_places);
+                        }
+                        break;
+                    }
                     case MIR_TY__READ_PTR_COPY:
                     case MIR_TY__READ_PTR_MOVE: {
                         const MIR_temporal_id d = instr->info.read_ptr.dest;
@@ -688,6 +733,15 @@ void rb_prescan_fn(RB_fn_ctx* ctx) {
                     if (instr->info.return_val.val < orig_num_temps &&
                         rb_type_contains_mut_borrow(&instr->info.return_val.type, nct)) {
                         temp_escapes_mut[instr->info.return_val.val] = true;
+                    }
+                    break;
+                case MIR_TY__SUBSLICE:
+                    if (instr->info.subslice.base_ptr < orig_num_temps) {
+                        temp_ptr_materialized[instr->info.subslice.base_ptr] = true;
+                    }
+                    if (instr->info.subslice.has_provenance_root &&
+                        instr->info.subslice.provenance_root < orig_num_temps) {
+                        temp_ptr_materialized[instr->info.subslice.provenance_root] = true;
                     }
                     break;
                 default:

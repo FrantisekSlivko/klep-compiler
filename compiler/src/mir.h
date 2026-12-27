@@ -70,6 +70,8 @@ typedef enum {
     MIR_TY__DROP,
     MIR_TY__PHI,
     MIR_TY__BOUNDS_CHECK,
+    MIR_TY__SLICE_BOUNDS_CHECK,
+    MIR_TY__SUBSLICE,
 } MIR_instr_ty;
 
 
@@ -309,6 +311,22 @@ typedef struct {
             SV loc;
             bool is_reverse;
         } bounds_check;
+        struct {
+            MIR_temporal_id len;
+            MIR_temporal_id start;
+            MIR_temporal_id end;
+            SV loc;
+        } slice_bounds_check;
+        struct {
+            MIR_temporal_id dest;
+            MIR_temporal_id base_ptr;
+            uint64_t elem_size;
+            MIR_temporal_id start;
+            MIR_temporal_id end;
+            TC_typeid result_type;
+            bool has_provenance_root;
+            MIR_temporal_id provenance_root;
+        } subslice;
     } info;
 } MIR_instr;
 

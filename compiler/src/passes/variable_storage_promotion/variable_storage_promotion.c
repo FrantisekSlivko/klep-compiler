@@ -122,6 +122,8 @@ void variable_storage_promotion_pass(
                     break;
                 case IR_INST_TY__INDEX_PTR:
                     break;
+                case IR_INST_TY__SUBSLICE:
+                    break;
                 case IR_INST_TY__READ_PTR:
                     break;
                 case IR_INST_TY__MATCH_META__MATCH:

@@ -231,6 +231,17 @@ void __klep_bounds_check(uint32_t len, uint32_t index, const char* loc, uint32_t
     }
 }
 
+void __klep_slice_bounds_check(uint32_t len, uint32_t start, uint32_t end, const char* loc, uint32_t loc_len) {
+    if (start > end || end > len) {
+        __klep_flush(__klep_stdout());
+        FILE* err = __klep_stderr();
+        __klep_write_str(err, "\n", 1);
+        __klep_write_str(err, loc, loc_len);
+        fprintf(err, ": runtime error: slice bounds check failed len=%u, start=%u, end=%u\n", len, start, end);
+        exit(1);
+    }
+}
+
 uint32_t __klep_reverse_bounds_check(uint32_t len, uint32_t index, const char* loc, uint32_t loc_len) {
     if (index == 0 || index > len) {
         __klep_flush(__klep_stdout());

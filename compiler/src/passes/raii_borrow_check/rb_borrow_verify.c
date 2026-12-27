@@ -385,7 +385,9 @@ bool rb_verify_fn_borrows_and_drops(RB_fn_ctx* ctx) {
             if (instr->type == MIR_TY__REF_OF ||
                 (instr->type == MIR_TY__CAST && instr->info.cast.is_borrow_cast) ||
                 (instr->type == MIR_TY__CALC_PTR && rb_is_borrow_or_mut_ref(&instr->info.calc_ptr.result_type) &&
-                 instr->info.calc_ptr.dest < orig_num_temps && temp_ptr_materialized[instr->info.calc_ptr.dest])) {
+                 instr->info.calc_ptr.dest < orig_num_temps && temp_ptr_materialized[instr->info.calc_ptr.dest]) ||
+                (instr->type == MIR_TY__SUBSLICE &&
+                 instr->info.subslice.dest < orig_num_temps && temp_ptr_materialized[instr->info.subslice.dest])) {
                 MIR_temporal_id dest = 0;
                 MIR_temporal_id src_ref = 0;
                 bool is_mut = false;
@@ -397,6 +399,12 @@ bool rb_verify_fn_borrows_and_drops(RB_fn_ctx* ctx) {
                     dest = instr->info.cast.dest;
                     src_ref = instr->info.cast.src;
                     is_mut = instr->info.cast.is_mut_borrow;
+                } else if (instr->type == MIR_TY__SUBSLICE) {
+                    dest = instr->info.subslice.dest;
+                    src_ref = instr->info.subslice.has_provenance_root
+                        ? instr->info.subslice.provenance_root
+                        : instr->info.subslice.base_ptr;
+                    is_mut = (dest < orig_num_temps) && temp_escapes_mut[dest];
                 } else {
                     dest = instr->info.calc_ptr.dest;
                     src_ref = instr->info.calc_ptr.has_provenance_root

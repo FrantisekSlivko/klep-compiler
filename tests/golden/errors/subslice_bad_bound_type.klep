@@ -1,0 +1,7 @@
+// TEST: error
+
+Int main() {
+    List<Int32> xs = [1, 2, 3];
+    Slice<Int32> s = xs["bad"..2];
+    return 0;
+}

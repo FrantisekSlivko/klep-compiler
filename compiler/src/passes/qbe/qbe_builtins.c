@@ -207,6 +207,23 @@ void mir_instr_bounds_check_to_qbe(
     }
 }
 
+void mir_instr_slice_bounds_check_to_qbe(
+    const MIR_instr* restrict instr,
+    FILE* restrict qbe_out,
+    const TargetInfo* restrict target_info,
+    SVList* restrict string_const_data
+) {
+    const SV ptr_reg = reg_size_to_letter(target_info->ptr_size);
+    const size_t loc_idx = intern_qbe_sv(string_const_data, instr->info.slice_bounds_check.loc);
+    fprintf(qbe_out, "  call $__klep_slice_bounds_check(w %%v%" PRIu64 ", w %%v%" PRIu64 ", w %%v%" PRIu64 ", "SV_format" $str%zu, w %zu)\n",
+            instr->info.slice_bounds_check.len,
+            instr->info.slice_bounds_check.start,
+            instr->info.slice_bounds_check.end,
+            SV_v_args(ptr_reg),
+            loc_idx,
+            instr->info.slice_bounds_check.loc.len);
+}
+
 static const TC_typeid* builtin_list_elem_type(const MIR_instr* restrict instr) {
     const TC_typeid* mutref_t = &instr->info.builtin_call.arg_types.array[0];
     if (mutref_t->ty != TC_TY_MutRef || mutref_t->info.contained == NULL) {

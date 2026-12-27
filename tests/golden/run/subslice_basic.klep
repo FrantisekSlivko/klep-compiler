@@ -1,0 +1,78 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+
+struct Empty {}
+
+Int32 sum_slice(Slice<Int32> s) {
+    mut Int32 total = 0;
+    mut Uint32 i = 0;
+    while (i < s.len) {
+        total += s[i];
+        i += 1;
+    }
+    return total;
+}
+
+Void add_to_first(MutSlice<Int32> s, Int32 delta) {
+    s[0] += delta;
+}
+
+Int main() {
+    // 1. Immutable List<Int32> with all 4 forms
+    List<Int32> xs = [10, 20, 30, 40, 50];
+    Slice<Int32> s1 = xs[1..4];
+    Slice<Int32> s2 = xs[2..];
+    Slice<Int32> s3 = xs[..3];
+    Slice<Int32> s4 = xs[..];
+    print(sum_slice(s1)).print(" ").print(sum_slice(s2)).print(" ").print(sum_slice(s3)).print(" ").print(sum_slice(s4)).print("\n");
+    print(s1.len).print(" ").print(s2.len).print(" ").print(s3.len).print(" ").print(s4.len).print("\n");
+
+    // 2. Array<Int32, 4>
+    Array<Int32, 4> arr = [1, 2, 3, 4];
+    Slice<Int32> a1 = arr[1..3];
+    Slice<Int32> a2 = arr[..2];
+    Slice<Int32> a3 = arr[2..];
+    Slice<Int32> a4 = arr[..];
+    print(sum_slice(a1)).print(" ").print(sum_slice(a2)).print(" ").print(sum_slice(a3)).print(" ").print(sum_slice(a4)).print("\n");
+
+    // 3. Chained subslicing and direct indexing
+    Int32 chained_val = xs[1..5][1..3][0];
+    Uint32 chained_len = xs[1..5][1..3].len;
+    print(chained_val).print(" ").print(chained_len).print("\n");
+
+    // 4. Empty subslices
+    Slice<Int32> e1 = xs[2..2];
+    Slice<Int32> e2 = xs[5..5];
+    Slice<Int32> e3 = arr[4..4];
+    print(e1.len).print(" ").print(e2.len).print(" ").print(e3.len).print("\n");
+
+    // 5. MutSlice mutation + implicit MutSlice -> Slice conversion
+    mut List<Int32> mxs = [1, 2, 3, 4, 5];
+    MutSlice<Int32> ms = mxs[1..4];
+    ms[1] = 99;
+    add_to_first(ms[1..3], 1);
+    print(mxs[1]).print(" ").print(mxs[2]).print(" ").print(mxs[3]).print("\n");
+    print(sum_slice(mxs[1..4])).print("\n");
+
+    // 6. Auto-deref through Ref and MutRef
+    Ref<List<Int32>> rxs = xs;
+    print(sum_slice(rxs[1..3])).print("\n");
+    MutRef<List<Int32>> mrxs = mxs;
+    MutSlice<Int32> rms = mrxs[0..2];
+    rms[0] = 77;
+    print(mxs[0]).print("\n");
+
+    // 7. Dynamic bounds
+    Uint32 lo = 1;
+    Uint32 hi = 4;
+    print(sum_slice(xs[lo..hi])).print("\n");
+
+    // 8. Zero-sized struct subslicing
+    Array<Empty, 3> empties = [new Empty {}, new Empty {}, new Empty {}];
+    Slice<Empty> es = empties[1..3];
+    print(es.len).print("\n");
+
+    return 0;
+}

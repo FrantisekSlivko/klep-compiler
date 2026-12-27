@@ -1,0 +1,16 @@
+
+errors/subslice_return_local.klep:5:5: borrow error: cannot drop value because it is borrowed
+      return xs[0..2];
+      ^^^^^^
+
+errors/subslice_return_local.klep:5:12: hint: borrow of value occurs here
+      return xs[0..2];
+             ^^^^^^^^
+
+errors/subslice_return_local.klep:5:12: borrow error: cannot return reference that outlives borrowed value
+      return xs[0..2];
+             ^^^^^^^^
+
+errors/subslice_return_local.klep:4:17: hint: borrowed value does not live long enough
+      List<Int32> xs = [1, 2, 3];
+                  ^^

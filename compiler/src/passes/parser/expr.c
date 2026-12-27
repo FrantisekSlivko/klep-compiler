@@ -225,7 +225,83 @@ IR_temporal_with_span P_expr_accesors_wrapper(Parser* restrict p, const IR_tempo
             P_next_token(p); // ^
             is_reverse = true;
         }
+
+        if (!is_reverse && P_has_next(p) && Token_cmp(P_peek_token(p), "..")) {
+            P_next_token(p); // ..
+            bool has_end = false;
+            IR_temporal_with_span end_expr = {0};
+            if (!P_has_next(p) || !Token_cmp(P_peek_token(p), "]")) {
+                has_end = true;
+                end_expr = P_get_expr(p);
+            }
+            const Token end = P_require_next_be(p, TT_EndSquareBracket, SV_from_str("]"));
+            const TokenSpan end_span = P_span(p, end);
+
+            const IR_temporal result = P_new_temporal(p);
+            const TokenSpan whole = TS_merge(&origin.span, &end_span);
+
+            P_emit(p, (IR_instr){
+                       .ty = IR_INST_TY__SUBSLICE,
+                       .info.subslice = {
+                           .dest = result,
+                           .array_ptr = origin.temp,
+                           .start_val = (IR_temporal){0},
+                           .end_val = has_end ? end_expr.temp : (IR_temporal){0},
+                           .has_start = false,
+                           .has_end = has_end,
+                       }
+                   }, (IR_instr_error_info){
+                       .kind = IR_IEI_subslice,
+                       .info.subslice = {
+                           .origin = origin.span,
+                           .start_expr = (TokenSpan){0},
+                           .end_expr = has_end ? end_expr.span : (TokenSpan){0},
+                           .whole = whole
+                       }
+                   });
+
+            return P_expr_accesors_wrapper(p, (IR_temporal_with_span){result, whole});
+        }
+
         const IR_temporal_with_span index = P_get_expr(p);
+
+        if (!is_reverse && P_has_next(p) && Token_cmp(P_peek_token(p), "..")) {
+            P_next_token(p); // ..
+            bool has_end = false;
+            IR_temporal_with_span end_expr = {0};
+            if (!P_has_next(p) || !Token_cmp(P_peek_token(p), "]")) {
+                has_end = true;
+                end_expr = P_get_expr(p);
+            }
+            const Token end = P_require_next_be(p, TT_EndSquareBracket, SV_from_str("]"));
+            const TokenSpan end_span = P_span(p, end);
+
+            const IR_temporal result = P_new_temporal(p);
+            const TokenSpan whole = TS_merge(&origin.span, &end_span);
+
+            P_emit(p, (IR_instr){
+                       .ty = IR_INST_TY__SUBSLICE,
+                       .info.subslice = {
+                           .dest = result,
+                           .array_ptr = origin.temp,
+                           .start_val = index.temp,
+                           .end_val = has_end ? end_expr.temp : (IR_temporal){0},
+                           .has_start = true,
+                           .has_end = has_end,
+                       }
+                   }, (IR_instr_error_info){
+                       .kind = IR_IEI_subslice,
+                       .info.subslice = {
+                           .origin = origin.span,
+                           .start_expr = index.span,
+                           .end_expr = has_end ? end_expr.span : (TokenSpan){0},
+                           .whole = whole
+                       }
+                   });
+
+            return P_expr_accesors_wrapper(p, (IR_temporal_with_span){result, whole});
+        }
+
         const Token end = P_require_next_be(p, TT_EndSquareBracket, SV_from_str("]"));
         const TokenSpan end_span = P_span(p, end);
 

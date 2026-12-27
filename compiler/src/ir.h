@@ -111,6 +111,7 @@ typedef enum {
     IR_IEI_struct_constructor,
     IR_IEI_get_struct_field,
     IR_IEI_index_array,
+    IR_IEI_subslice,
     IR_IEI_variable_declaration,
     IR_IEI_phi,
     IR_IEI_branch,
@@ -178,6 +179,12 @@ typedef struct {
             TokenSpan index_expr;
             TokenSpan whole;
         } index_array;
+        struct {
+            TokenSpan origin;
+            TokenSpan start_expr;
+            TokenSpan end_expr;
+            TokenSpan whole;
+        } subslice;
         struct {
             TokenSpan name;
             TokenSpan expr;
@@ -299,6 +306,9 @@ typedef enum {
 
     /// dest = INDEX_PTR p1.src1={array} [ p2.src2={index} ]
     IR_INST_TY__INDEX_PTR,
+
+    /// dest = SUBSLICE p1.src1={array} [ start..end ]
+    IR_INST_TY__SUBSLICE,
 
     /// dest = READ_PTR p1.src1={ptr}
     IR_INST_TY__READ_PTR,
@@ -430,6 +440,14 @@ typedef struct {
             IR_temporal index_val;
             bool is_reverse;
         } index_ptr;
+        struct {
+            IR_temporal dest;
+            IR_temporal array_ptr;
+            IR_temporal start_val; // 0 if !has_start
+            IR_temporal end_val;   // 0 if !has_end
+            bool has_start;
+            bool has_end;
+        } subslice;
         struct {
             IR_temporal dest;
             IR_temporal ptr;

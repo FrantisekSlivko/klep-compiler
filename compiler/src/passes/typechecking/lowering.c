@@ -231,6 +231,17 @@ IR_instr instr_rewrite_process(const IR_instr instr, const IR_rewrite_LIST* rest
             out.info.index_ptr.dest = resolve(out.info.index_ptr.dest, rewrite_map);
             break;
         }
+        case IR_INST_TY__SUBSLICE: {
+            out.info.subslice.array_ptr = resolve(out.info.subslice.array_ptr, rewrite_map);
+            if (out.info.subslice.has_start) {
+                out.info.subslice.start_val = resolve(out.info.subslice.start_val, rewrite_map);
+            }
+            if (out.info.subslice.has_end) {
+                out.info.subslice.end_val = resolve(out.info.subslice.end_val, rewrite_map);
+            }
+            out.info.subslice.dest = resolve(out.info.subslice.dest, rewrite_map);
+            break;
+        }
         case IR_INST_TY__READ_PTR: {
             out.info.read_ptr.dest = resolve(out.info.read_ptr.dest, rewrite_map);
             out.info.read_ptr.ptr = resolve(out.info.read_ptr.ptr, rewrite_map);
@@ -421,6 +432,7 @@ static TokenSpan ir_error_info_to_span(const IR_func* fn, const IR_instr* instr)
         case IR_IEI_struct_constructor: return iei->info.make_struct.whole;
         case IR_IEI_get_struct_field: return iei->info.get_struct_field.whole;
         case IR_IEI_index_array: return iei->info.index_array.whole;
+        case IR_IEI_subslice: return iei->info.subslice.whole;
         case IR_IEI_variable_declaration:
             return iei->info.variable_declaration.whole.sv.len > 0
                 ? iei->info.variable_declaration.whole
@@ -2731,6 +2743,319 @@ MIR_func lowering_and_emission_pass_over_fn(
                     });
                     break;
                 }
+                case IR_INST_TY__SUBSLICE: {
+                    // 1. Unwrap the container being sliced (List<T>, Slice<T>, MutSlice<T>, or Array<T, N>)
+                    const TC_typeid source_list_ty = temporals_map->array[instr.info.subslice.array_ptr.val].type;
+                    bool is_mut = true;
+                    TC_typeid cur_ty = TC_typeid_deep_copy(&source_list_ty);
+                    uint64_t cur_temp = use_value(
+                        instr.info.subslice.array_ptr,
+                        &highest_temporal,
+                        temporals_map,
+                        &promoted_temps,
+                        nct,
+                        target_info,
+                        &mir_instrs
+                    ).val;
+                    while (cur_ty.ty == TC_TY_Ref || cur_ty.ty == TC_TY_MutRef || cur_ty.ty == TC_TY_Box) {
+                        if (cur_ty.ty == TC_TY_Ref) {
+                            is_mut = false;
+                        }
+                        const TC_typeid* inner = cur_ty.info.contained;
+                        if (inner->ty == TC_TY_Array || inner->ty == TC_TY_List || inner->ty == TC_TY_Slice || inner->ty == TC_TY_MutSlice) {
+                            cur_ty = TC_typeid_deep_copy(inner);
+                            break;
+                        }
+                        if (inner->ty == TC_TY_Ref || inner->ty == TC_TY_MutRef || inner->ty == TC_TY_Box) {
+                            const uint64_t new_temporal = highest_temporal++;
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = tc_type_is_copy(inner, nct) ? MIR_TY__READ_PTR_COPY : MIR_TY__READ_PTR_MOVE,
+                                .info.read_ptr = {
+                                    .dest = new_temporal,
+                                    .ptr = cur_temp,
+                                    .offset = 0,
+                                    .read_size = target_info->ptr_size,
+                                    .value_type = TC_typeid_deep_copy(inner)
+                                }
+                            });
+                            cur_temp = new_temporal;
+                            cur_ty = TC_typeid_deep_copy(inner);
+                            ensure_temporal_entry(temporals_map, new_temporal, &cur_ty, false);
+                        } else {
+                            cur_ty = TC_typeid_deep_copy(inner);
+                            break;
+                        }
+                    }
+                    const IR_temporal_and_TC_type list = {
+                        .temporal = (IR_temporal){.val = cur_temp},
+                        .type = cur_ty,
+                    };
+                    const SV list_ty_sv = format_TC_typeid(&list.type, identifier_map, nct);
+                    // 2. Extract the inner element type
+                    TC_typeid* element_ty = NULL;
+                    switch (list.type.ty) {
+                        case TC_TY_Void:
+                        case TC_TY_Primitive:
+                        case TC_TY_Struct:
+                        case TC_TY_Box:
+                        case TC_TY_Ref:
+                        case TC_TY_MutRef:
+                        case TC_TY_External_Type:
+                        case TC_TY_Enum: {
+                            char r_msg[1024] = {0};
+                            int len = snprintf(r_msg, sizeof(r_msg), "type "C_BOLD""SV_format""C_RESET" cannot be sliced",
+                                               SV_v_args(list_ty_sv));
+                            const SV msg = SV_from_str_len(r_msg, len);
+                            type_error(&source_info->source, &source_info->source_filename,
+                                       &fn.error_info_list.array[instr.error_info_index].info.subslice.origin.sv,
+                                       &msg);
+                            exit(1);
+                        }
+                        case TC_TY_Slice: {
+                            is_mut = false;
+                            element_ty = list.type.info.contained;
+                            break;
+                        }
+                        case TC_TY_List:
+                        case TC_TY_MutSlice: {
+                            element_ty = list.type.info.contained;
+                            break;
+                        }
+                        case TC_TY_Array: {
+                            element_ty = list.type.info.t_array.contained;
+                            break;
+                        }
+                        default: {
+                            UNREACHABLE()
+                        }
+                    }
+                    const TC_typeid uint32_ty = (TC_typeid){
+                        .ty = TC_TY_Primitive,
+                        .info.primitive = TC_Primitive__Uint32
+                    };
+                    // 3. Coerce start and end operands to Uint32 (or default to 0 / len)
+                    uint64_t start_temp_id = 0;
+                    bool has_const_start = false;
+                    int64_t const_start_val = 0;
+                    if (instr.info.subslice.has_start) {
+                        const TC_typeid start_val_ty = TC_typeid_deep_copy(&temporals_map->array[instr.info.subslice.start_val.val].type);
+                        const IR_temporal start_temp = perf_autos(
+                            &instr.info.subslice.start_val,
+                            &start_val_ty,
+                            &uint32_ty,
+                            &highest_temporal,
+                            identifier_map,
+                            nct,
+                            temporals_map,
+                            source_info,
+                            &fn.error_info_list.array[instr.error_info_index].info.subslice.start_expr.sv,
+                            temporals_map_values,
+                            &promoted_temps,
+                            target_info,
+                            &mir_instrs
+                        );
+                        start_temp_id = start_temp.val;
+                        if (temporals_map->array[start_temp_id].is_value_known &&
+                            temporals_map_values->array[start_temp_id].kind == TC_VK_Int) {
+                            has_const_start = true;
+                            const_start_val = temporals_map_values->array[start_temp_id].Int;
+                        }
+                    } else {
+                        start_temp_id = highest_temporal++;
+                        ensure_temporal_entry(temporals_map, start_temp_id, &uint32_ty, false);
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__CONST_INT,
+                            .info.const_int = {
+                                .dest = start_temp_id,
+                                .val = 0,
+                                .type = TC_typeid_deep_copy(&uint32_ty),
+                            }
+                        });
+                        has_const_start = true;
+                        const_start_val = 0;
+                    }
+
+                    uint64_t end_temp_id = 0;
+                    uint64_t len_temp_id = 0;
+                    bool has_len_temp = false;
+                    bool has_const_end = false;
+                    int64_t const_end_val = 0;
+                    if (instr.info.subslice.has_end) {
+                        const TC_typeid end_val_ty = TC_typeid_deep_copy(&temporals_map->array[instr.info.subslice.end_val.val].type);
+                        const IR_temporal end_temp = perf_autos(
+                            &instr.info.subslice.end_val,
+                            &end_val_ty,
+                            &uint32_ty,
+                            &highest_temporal,
+                            identifier_map,
+                            nct,
+                            temporals_map,
+                            source_info,
+                            &fn.error_info_list.array[instr.error_info_index].info.subslice.end_expr.sv,
+                            temporals_map_values,
+                            &promoted_temps,
+                            target_info,
+                            &mir_instrs
+                        );
+                        end_temp_id = end_temp.val;
+                        if (temporals_map->array[end_temp_id].is_value_known &&
+                            temporals_map_values->array[end_temp_id].kind == TC_VK_Int) {
+                            has_const_end = true;
+                            const_end_val = temporals_map_values->array[end_temp_id].Int;
+                        }
+                    } else if (list.type.ty == TC_TY_Array) {
+                        end_temp_id = highest_temporal++;
+                        ensure_temporal_entry(temporals_map, end_temp_id, &uint32_ty, false);
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__CONST_INT,
+                            .info.const_int = {
+                                .dest = end_temp_id,
+                                .val = (int64_t)list.type.info.t_array.array_size,
+                                .type = TC_typeid_deep_copy(&uint32_ty),
+                            }
+                        });
+                        len_temp_id = end_temp_id;
+                        has_len_temp = true;
+                        has_const_end = true;
+                        const_end_val = (int64_t)list.type.info.t_array.array_size;
+                    } else {
+                        end_temp_id = highest_temporal++;
+                        ensure_temporal_entry(temporals_map, end_temp_id, &uint32_ty, false);
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__READ_PTR_COPY,
+                            .info.read_ptr = {
+                                .dest = end_temp_id,
+                                .ptr = list.temporal.val,
+                                .offset = target_info->ptr_size,
+                                .read_size = 4,
+                                .value_type = TC_typeid_deep_copy(&uint32_ty),
+                            }
+                        });
+                        len_temp_id = end_temp_id;
+                        has_len_temp = true;
+                    }
+
+                    // 3b. Emit MIR_TY__SLICE_BOUNDS_CHECK unless statically proven in-bounds on Array
+                    if (list.type.ty == TC_TY_Array) {
+                        const bool skip_bounds_check =
+                            has_const_start && has_const_end &&
+                            const_start_val >= 0 &&
+                            const_start_val <= const_end_val &&
+                            (uint64_t)const_end_val <= (uint64_t)list.type.info.t_array.array_size;
+                        if (!skip_bounds_check) {
+                            if (!has_len_temp) {
+                                len_temp_id = highest_temporal++;
+                                ensure_temporal_entry(temporals_map, len_temp_id, &uint32_ty, false);
+                                mir_emit(&mir_instrs, (MIR_instr){
+                                    .type = MIR_TY__CONST_INT,
+                                    .info.const_int = {
+                                        .dest = len_temp_id,
+                                        .val = (int64_t)list.type.info.t_array.array_size,
+                                        .type = TC_typeid_deep_copy(&uint32_ty),
+                                    }
+                                });
+                            }
+                            const SV loc = format_source_location(
+                                &source_info->source,
+                                &source_info->source_filename,
+                                &fn.error_info_list.array[instr.error_info_index].info.subslice.whole.sv
+                            );
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__SLICE_BOUNDS_CHECK,
+                                .info.slice_bounds_check = {
+                                    .len = len_temp_id,
+                                    .start = start_temp_id,
+                                    .end = end_temp_id,
+                                    .loc = loc,
+                                }
+                            });
+                        }
+                    } else {
+                        if (!has_len_temp) {
+                            len_temp_id = highest_temporal++;
+                            ensure_temporal_entry(temporals_map, len_temp_id, &uint32_ty, false);
+                            mir_emit(&mir_instrs, (MIR_instr){
+                                .type = MIR_TY__READ_PTR_COPY,
+                                .info.read_ptr = {
+                                    .dest = len_temp_id,
+                                    .ptr = list.temporal.val,
+                                    .offset = target_info->ptr_size,
+                                    .read_size = 4,
+                                    .value_type = TC_typeid_deep_copy(&uint32_ty),
+                                }
+                            });
+                        }
+                        const SV loc = format_source_location(
+                            &source_info->source,
+                            &source_info->source_filename,
+                            &fn.error_info_list.array[instr.error_info_index].info.subslice.whole.sv
+                        );
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__SLICE_BOUNDS_CHECK,
+                            .info.slice_bounds_check = {
+                                .len = len_temp_id,
+                                .start = start_temp_id,
+                                .end = end_temp_id,
+                                .loc = loc,
+                            }
+                        });
+                    }
+
+                    // 4. Register destination temporal as Slice<T> or MutSlice<T>
+                    const TC_typeid slice_ty = (TC_typeid){
+                        .ty = is_mut ? TC_TY_MutSlice : TC_TY_Slice,
+                        .info.contained = TC_typeid_new_copy(element_ty),
+                    };
+                    temporals_map->array[instr.info.subslice.dest.val] = (TC_Entry){
+                        .known_temporal = true,
+                        .type = TC_typeid_deep_copy(&slice_ty),
+                        .is_value_known = false,
+                        .is_addressable = false,
+                    };
+
+                    // 5. Resolve base data pointer
+                    uint64_t base_ptr_temp = list.temporal.val;
+                    bool has_prov_root = false;
+                    MIR_temporal_id prov_root = 0;
+                    if (list.type.ty == TC_TY_Slice || list.type.ty == TC_TY_MutSlice || list.type.ty == TC_TY_List) {
+                        const TC_typeid ref_ty = (TC_typeid){
+                            .ty = is_mut ? TC_TY_MutRef : TC_TY_Ref,
+                            .info.contained = TC_typeid_new_copy(element_ty),
+                        };
+                        const uint64_t data_ptr_temp = highest_temporal++;
+                        ensure_temporal_entry(temporals_map, data_ptr_temp, &ref_ty, false);
+                        mir_emit(&mir_instrs, (MIR_instr){
+                            .type = MIR_TY__READ_PTR_COPY,
+                            .info.read_ptr = {
+                                .dest = data_ptr_temp,
+                                .ptr = list.temporal.val,
+                                .offset = 0,
+                                .read_size = target_info->ptr_size,
+                                .value_type = TC_typeid_deep_copy(&ref_ty),
+                            }
+                        });
+                        base_ptr_temp = data_ptr_temp;
+                        has_prov_root = true;
+                        prov_root = list.temporal.val;
+                    }
+
+                    // 6. Emit MIR_TY__SUBSLICE
+                    const SizeAlign sz = calc_size_of(element_ty, nct, target_info);
+                    mir_emit(&mir_instrs, (MIR_instr){
+                        .type = MIR_TY__SUBSLICE,
+                        .info.subslice = {
+                            .dest = instr.info.subslice.dest.val,
+                            .base_ptr = base_ptr_temp,
+                            .elem_size = sz.size,
+                            .start = start_temp_id,
+                            .end = end_temp_id,
+                            .result_type = TC_typeid_deep_copy(&slice_ty),
+                            .has_provenance_root = has_prov_root,
+                            .provenance_root = prov_root,
+                        }
+                    });
+                    break;
+                }
                 case IR_INST_TY__READ_PTR: {
                     // printf("   %%%lu = READ_PTR %%%lu\n", instr.info.read_ptr.dest.val, instr.info.read_ptr.ptr.val);
                     const TC_typeid* val_t = &temporals_map->array[instr.info.read_ptr.dest.val].type;
@@ -4381,6 +4706,8 @@ MIR_func lowering_and_emission_pass_over_fn(
                 }
                 if (mir_instrs.array[mi].type == MIR_TY__ALLOC_STACK) {
                     mark_temporal_has_stack_slot(&has_stack_slot, &has_stack_slot_cap, mir_instrs.array[mi].info.alloc_stack.dest);
+                } else if (mir_instrs.array[mi].type == MIR_TY__SUBSLICE) {
+                    mark_temporal_has_stack_slot(&has_stack_slot, &has_stack_slot_cap, mir_instrs.array[mi].info.subslice.dest);
                 }
             }
         }

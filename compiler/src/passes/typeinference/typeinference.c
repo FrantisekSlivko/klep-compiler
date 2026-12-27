@@ -272,6 +272,8 @@ void type_inference_pass_over_fn(
                 ref_of_dests[instr.info.get_struct_field_ptr.dest.val] = true;
             } else if (instr.ty == IR_INST_TY__INDEX_PTR) {
                 ref_of_dests[instr.info.index_ptr.dest.val] = true;
+            } else if (instr.ty == IR_INST_TY__SUBSLICE) {
+                ref_of_dests[instr.info.subslice.dest.val] = true;
             } else if (instr.ty == ENUM_GET_FIELD_PTR) {
                 ref_of_dests[instr.info.enum_get_field_ptr.dest.val] = true;
             }
@@ -1356,6 +1358,88 @@ void type_inference_pass_over_fn(
                     if (!temporals_map->array[instr.info.index_ptr.index_val.val].known_temporal &&
                         !ref_of_dests[instr.info.index_ptr.index_val.val]) {
                         temporals_map->array[instr.info.index_ptr.index_val.val] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = (TC_typeid){
+                                .ty = TC_TY_Primitive,
+                                .info.primitive = TC_Primitive__Uint32,
+                            },
+                            .is_value_known = false,
+                            .is_addressable = false
+                        };
+                        block_id = (ptrdiff_t) fn.blocks.len;
+                        perf_jump = true;
+                    }
+                    break;
+                }
+                case IR_INST_TY__SUBSLICE: {
+                    if (!temporals_map->array[instr.info.subslice.dest.val].known_temporal &&
+                        temporals_map->array[instr.info.subslice.array_ptr.val].known_temporal
+                    ) {
+                        TC_typeid* inner_type = &temporals_map->array[instr.info.subslice.array_ptr.val].type;
+                        bool run = true;
+                        bool unpacked_array = false;
+                        while (run) {
+                            switch (inner_type->ty) {
+                                case TC_TY_Box:
+                                case TC_TY_Ref:
+                                case TC_TY_MutRef: {
+                                    inner_type = inner_type->info.contained;
+                                    break;
+                                }
+                                case TC_TY_List:
+                                case TC_TY_Slice:
+                                case TC_TY_MutSlice: {
+                                    inner_type = inner_type->info.contained;
+                                    unpacked_array = true;
+                                    run = false;
+                                    break;
+                                }
+                                case TC_TY_Array: {
+                                    inner_type = inner_type->info.t_array.contained;
+                                    unpacked_array = true;
+                                    run = false;
+                                    break;
+                                }
+                                default: {
+                                    run = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if (unpacked_array) {
+                            const TC_typeid* src_type = &temporals_map->array[instr.info.subslice.array_ptr.val].type;
+                            temporals_map->array[instr.info.subslice.dest.val] = (TC_Entry){
+                                .known_temporal = true,
+                                .type = (TC_typeid){
+                                    .ty = projection_is_mut(src_type) ? TC_TY_MutSlice : TC_TY_Slice,
+                                    .info.contained = TC_typeid_new_copy(inner_type),
+                                },
+                                .is_value_known = false,
+                                .is_addressable = false
+                            };
+                            block_id = (ptrdiff_t) fn.blocks.len;
+                            perf_jump = true;
+                        }
+                    }
+                    if (instr.info.subslice.has_start &&
+                        !temporals_map->array[instr.info.subslice.start_val.val].known_temporal &&
+                        !ref_of_dests[instr.info.subslice.start_val.val]) {
+                        temporals_map->array[instr.info.subslice.start_val.val] = (TC_Entry){
+                            .known_temporal = true,
+                            .type = (TC_typeid){
+                                .ty = TC_TY_Primitive,
+                                .info.primitive = TC_Primitive__Uint32,
+                            },
+                            .is_value_known = false,
+                            .is_addressable = false
+                        };
+                        block_id = (ptrdiff_t) fn.blocks.len;
+                        perf_jump = true;
+                    }
+                    if (instr.info.subslice.has_end &&
+                        !temporals_map->array[instr.info.subslice.end_val.val].known_temporal &&
+                        !ref_of_dests[instr.info.subslice.end_val.val]) {
+                        temporals_map->array[instr.info.subslice.end_val.val] = (TC_Entry){
                             .known_temporal = true,
                             .type = (TC_typeid){
                                 .ty = TC_TY_Primitive,

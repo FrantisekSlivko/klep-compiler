@@ -190,7 +190,7 @@ Borrows are verified per function on the MIR. Violations are reported as *borrow
 
 ### what creates a borrow
 
-A borrow is created by taking a reference to a value (explicitly or via auto-ref), by borrow-converting casts (`MutRef<T>` -> `Ref<T>`, `List<T>`/`Array<T, N>` -> `Slice<T>`/`MutSlice<T>`, ...), by projections (field, index, enum payload, deref) that produce a materialized reference, and by calls returning a `Ref`/`MutRef`/`Slice`/`MutSlice` (or a type containing one). When a mutable borrow is cast to a shared borrow (`Ref<T>`/`Slice<T>`), the resulting loan is tracked as shared.
+A borrow is created by taking a reference to a value (explicitly or via auto-ref), by borrow-converting casts (`MutRef<T>` -> `Ref<T>`, `List<T>`/`Array<T, N>` -> `Slice<T>`/`MutSlice<T>`, ...), by projections (field, index, subslice, enum payload, deref) that produce a materialized reference, and by calls returning a `Ref`/`MutRef`/`Slice`/`MutSlice` (or a type containing one). When a mutable borrow is cast to a shared borrow (`Ref<T>`/`Slice<T>`), the resulting loan is tracked as shared.
 
 Borrows propagate through variables, copies, loads, `struct`/`enum`/array construction, and merges of control flow: a value containing a reference borrows everything that reference borrows. Provenance is computed to a fixed point over the function's blocks.
 
@@ -770,6 +770,36 @@ Type parameters are deduced automatically from the call's argument types and exp
 
 note: indexing accepts only Uint32 as index
 
+### subslicing
+
+Subslicing creates a non-owning `Slice<T>` or `MutSlice<T>` view over a contiguous half-open range `[J, K)` of elements without copying elements or allocating heap memory.
+
+Four range forms are supported:
+- `c[J..K]` — elements from `J` (inclusive) to `K` (exclusive), with length `K - J`
+- `c[J..]` — elements from `J` to `c.len` (equivalent to `c[J..c.len]`)
+- `c[..K]` — elements from `0` to `K` (equivalent to `c[0..K]`)
+- `c[..]` — all elements (equivalent to `c[0..c.len]`)
+
+Both `J` and `K` (when present) must be implicitly coercible to `Uint32`. Empty subslices (`J == K`, where `J <= c.len`) are valid and produce a slice with `.len == 0`. Reverse indexing (`^`) is not supported inside range bounds.
+
+Subslicing is supported on `List<T>`, `Array<T, const N>`, `Slice<T>`, and `MutSlice<T>`, including through auto-deref (`Ref<...>`, `MutRef<...>`, `Box<...>`).
+
+- **Result type & mutability**: Subslicing yields `MutSlice<T>` when the unwrapped container is mutable (`List<T>`, `Array<T, const N>`, `MutSlice<T>`, or accessed via `MutRef<...>` / `Box<...>`), and `Slice<T>` when accessed via `Ref<...>` or `Slice<T>`. `MutSlice<T>` implicitly converts to `Slice<T>`, so an immutable `List<T>` or `Array<T, const N>` can be subsliced into a `Slice<T>` without `mut`.
+- **Borrow checking**: A subslice is a non-owning borrow with provenance tied to the underlying container. It is subject to `mut` checks, reference exclusivity (shared `Slice<T>` vs. exclusive `MutSlice<T>`), and `bound` parameter rules when returned from a function.
+
+examples:
+```text
+List<Int> xs = [10, 20, 30, 40, 50];
+Slice<Int> mid = xs[1..4];   // [20, 30, 40]
+Slice<Int> tail = xs[2..];   // [30, 40, 50]
+Slice<Int> head = xs[..3];   // [10, 20, 30]
+Slice<Int> all = xs[..];     // [10, 20, 30, 40, 50]
+
+mut List<Int> ys = [1, 2, 3, 4];
+MutSlice<Int> ms = ys[1..3];
+ms[0] = 99;                  // mutates ys[1] in place
+```
+
 ### runtime bounds check
 
 Indexing into `Array<T, const N>`, `List<T>`, `Slice<T>`, and `MutSlice<T>` is bounds-checked at runtime (`index < len` using unsigned 32-bit comparison).
@@ -781,7 +811,16 @@ If an index is out of bounds (`index >= len`), the program prints an error messa
 <file>:<line>:<col>: runtime error: bounds check failed len=<len>, index=<index>
 ```
 
-The leading newline ensures the runtime error is separated from any partial output that may have been printed before the failed index access.
+Subslicing is also bounds-checked at runtime (`start <= end` and `end <= len` using unsigned 32-bit comparisons). For `Array<T, const N>` with constant bounds satisfying `0 <= start <= end <= N`, the runtime check is folded away at compile time; invalid constant bounds (`start > end` or `end > N`) still fail at runtime.
+
+If a subslice is out of bounds or inverted (`start > end` or `end > len`), the program prints an error message starting on a new line and terminates with exit code `1`:
+
+```text
+
+<file>:<line>:<col>: runtime error: slice bounds check failed len=<len>, start=<start>, end=<end>
+```
+
+The leading newline ensures the runtime error is separated from any partial output that may have been printed before the failed index or subslice access.
 
 ### comparisons
 

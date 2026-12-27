@@ -198,6 +198,13 @@ void rb_apply_instr_ownership(
             }
             break;
         case MIR_TY__BOUNDS_CHECK:
+        case MIR_TY__SLICE_BOUNDS_CHECK:
+            break;
+        case MIR_TY__SUBSLICE:
+            if (instr->info.subslice.dest < num_temps) {
+                state[instr->info.subslice.dest] = RB_OWN_INIT;
+                box_inner[instr->info.subslice.dest] = RB_OWN_INIT;
+            }
             break;
         case MIR_TY__MAKE_ENUM_FROM_VALUE:
             if (instr->info.make_enum_from_value.dest < num_temps) {
@@ -602,6 +609,19 @@ void rb_instr_def_use(
                 rb_bitset_set(def_bs, instr->info.bounds_check.dest, num_temps);
             rb_bitset_set(use_bs, instr->info.bounds_check.len, num_temps);
             rb_bitset_set(use_bs, instr->info.bounds_check.index, num_temps);
+            break;
+        case MIR_TY__SLICE_BOUNDS_CHECK:
+            rb_bitset_set(use_bs, instr->info.slice_bounds_check.len, num_temps);
+            rb_bitset_set(use_bs, instr->info.slice_bounds_check.start, num_temps);
+            rb_bitset_set(use_bs, instr->info.slice_bounds_check.end, num_temps);
+            break;
+        case MIR_TY__SUBSLICE:
+            rb_bitset_set(def_bs, instr->info.subslice.dest, num_temps);
+            rb_bitset_set(use_bs, instr->info.subslice.base_ptr, num_temps);
+            rb_bitset_set(use_bs, instr->info.subslice.start, num_temps);
+            rb_bitset_set(use_bs, instr->info.subslice.end, num_temps);
+            if (instr->info.subslice.has_provenance_root)
+                rb_bitset_set(use_bs, instr->info.subslice.provenance_root, num_temps);
             break;
     }
 }

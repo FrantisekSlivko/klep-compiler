@@ -1,0 +1,9 @@
+// TEST: error
+
+Int main() {
+    mut List<Int32> xs = [1, 2, 3, 4];
+    MutSlice<Int32> ms = xs[0..2];
+    Slice<Int32> s = xs[1..3];
+    ms[0] = s[0];
+    return 0;
+}

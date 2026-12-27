@@ -338,6 +338,23 @@ void print_MIR_instr(const MIR_instr* restrict instr, const khash_t(sv_u64_map)*
                 SV_v_args(instr->info.bounds_check.loc));
             break;
         }
+        case MIR_TY__SLICE_BOUNDS_CHECK: {
+            printf("SLICE_BOUNDS_CHECK len=%%%" PRIu64 ", start=%%%" PRIu64 ", end=%%%" PRIu64 ", loc=\"" SV_format "\"",
+                instr->info.slice_bounds_check.len,
+                instr->info.slice_bounds_check.start,
+                instr->info.slice_bounds_check.end,
+                SV_v_args(instr->info.slice_bounds_check.loc));
+            break;
+        }
+        case MIR_TY__SUBSLICE: {
+            printf("%%%" PRIu64 " = SUBSLICE %%%" PRIu64 " [%%%" PRIu64 "..%%%" PRIu64 "] (elem_size=%" PRIu64 ")",
+                instr->info.subslice.dest,
+                instr->info.subslice.base_ptr,
+                instr->info.subslice.start,
+                instr->info.subslice.end,
+                instr->info.subslice.elem_size);
+            break;
+        }
     }
 }
 

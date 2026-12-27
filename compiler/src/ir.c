@@ -437,6 +437,18 @@ void print_IR_instr(const IR_instr* restrict instr, const khash_t(sv_u64_map)* r
             printf("%%%" PRIu64 " = INDEX_PTR %%%" PRIu64 " [ %s%%%" PRIu64 " ]", instr->info.index_ptr.dest.val, instr->info.index_ptr.array_ptr.val, instr->info.index_ptr.is_reverse ? "^" : "", instr->info.index_ptr.index_val.val);
             break;
         }
+        case IR_INST_TY__SUBSLICE: {
+            printf("%%%" PRIu64 " = SUBSLICE %%%" PRIu64 " [ ", instr->info.subslice.dest.val, instr->info.subslice.array_ptr.val);
+            if (instr->info.subslice.has_start) {
+                printf("%%%" PRIu64, instr->info.subslice.start_val.val);
+            }
+            printf("..");
+            if (instr->info.subslice.has_end) {
+                printf("%%%" PRIu64, instr->info.subslice.end_val.val);
+            }
+            printf(" ]");
+            break;
+        }
         case IR_INST_TY__READ_PTR: {
             printf("%%%" PRIu64 " = READ_PTR %%%" PRIu64, instr->info.read_ptr.dest.val, instr->info.read_ptr.ptr.val);
             break;

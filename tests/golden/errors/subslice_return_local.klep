@@ -1,0 +1,11 @@
+// TEST: error
+
+Slice<Int32> make_local_slice() {
+    List<Int32> xs = [1, 2, 3];
+    return xs[0..2];
+}
+
+Int main() {
+    Slice<Int32> s = make_local_slice();
+    return 0;
+}

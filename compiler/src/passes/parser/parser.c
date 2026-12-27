@@ -1227,6 +1227,18 @@ void P_get_while_stmt(Parser* p) {
                                     }
                                     break;
                                 }
+                                case IR_INST_TY__SUBSLICE: {
+                                    if (instr->info.subslice.array_ptr.val == what_to_replace.val) {
+                                        instr->info.subslice.array_ptr.val = replace_with.val;
+                                    }
+                                    if (instr->info.subslice.has_start && instr->info.subslice.start_val.val == what_to_replace.val) {
+                                        instr->info.subslice.start_val.val = replace_with.val;
+                                    }
+                                    if (instr->info.subslice.has_end && instr->info.subslice.end_val.val == what_to_replace.val) {
+                                        instr->info.subslice.end_val.val = replace_with.val;
+                                    }
+                                    break;
+                                }
                                 case IR_INST_TY__READ_PTR: {
                                     if (instr->info.read_ptr.ptr.val == what_to_replace.val) {
                                         instr->info.read_ptr.ptr.val = replace_with.val;
