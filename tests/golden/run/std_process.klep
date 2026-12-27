@@ -37,6 +37,15 @@ Int main() {
         Result::Err(e) => { print_io_err(e); },
     }
 
+    print("before:");
+    Slice<Slice<Char>> mid_args = ["mid"];
+    Result<Int32, IoError> r_mid = run("echo", mid_args);
+    print("after:");
+    match r_mid {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
     Result<Int32, IoError> r_missing = run("__klep_nonexistent_binary_xyz__", no_args);
     match r_missing {
         Result::Ok(code) => { print!("unexpected:", code, "\n"); },

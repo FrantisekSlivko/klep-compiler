@@ -26,6 +26,10 @@
 #include <unistd.h>
 #endif
 
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+
 FILE* __klep_stdin(void) {
     return stdin;
 }
@@ -1123,6 +1127,35 @@ char* __klep_env_current_exe(uint32_t* out_len, int32_t* out_err) {
         }
         wbuf = nw;
     }
+#elif defined(__APPLE__)
+    uint32_t cap = 256;
+    char* buf = (char*)malloc((size_t)cap);
+    if (buf == NULL) {
+        __klep_io_set_err(out_err, 7);
+        return NULL;
+    }
+    if (_NSGetExecutablePath(buf, &cap) != 0) {
+        if (cap == 0) {
+            free(buf);
+            __klep_io_set_err(out_err, 6);
+            return NULL;
+        }
+        char* nb = (char*)realloc(buf, (size_t)cap);
+        if (nb == NULL) {
+            free(buf);
+            __klep_io_set_err(out_err, 7);
+            return NULL;
+        }
+        buf = nb;
+        if (_NSGetExecutablePath(buf, &cap) != 0) {
+            free(buf);
+            __klep_io_set_err(out_err, 6);
+            return NULL;
+        }
+    }
+    *out_len = (uint32_t)strlen(buf);
+    __klep_io_set_err(out_err, 0);
+    return buf;
 #else
     size_t cap = 256;
     char* buf = (char*)malloc(cap);
@@ -1288,6 +1321,8 @@ int32_t __klep_process_run(
     si.cb = sizeof(si);
     ZeroMemory(&pi, sizeof(pi));
 
+    fflush(stdout);
+    fflush(stderr);
     if (!CreateProcessW(NULL, cmdline, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
         DWORD dw = GetLastError();
         free(cmdline);
