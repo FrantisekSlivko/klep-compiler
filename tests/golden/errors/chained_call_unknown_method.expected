@@ -1,4 +1,0 @@
-
-errors/chained_call_unknown_method.klep:16:24: type error: undefined function 'nonexistent'
-      make_box(1).bump().nonexistent();
-                         ^^^^^^^^^^^

@@ -1,8 +1,36 @@
 import std::io::{IoError, __klep_io_err_from_code};
 
+struct ProcessOutput {
+    Int32 status;
+    List<Char> stdout;
+    List<Char> stderr;
+}
+
 extern int32_t __klep_process_run(const char* program, uint32_t prog_len, const char* args_packed, uint32_t args_packed_len, uint32_t argc, int32_t* out_err)
     into
     Int32 __klep_process_run(Ref<Char> program, Uint32 prog_len, Ref<Char> args_packed, Uint32 args_packed_len, Uint32 argc, MutRef<Int32> out_err);
+
+extern int32_t __klep_process_run_capture(const char* program, uint32_t prog_len, const char* args_packed, uint32_t args_packed_len, uint32_t argc, char** out_stdout, uint32_t* out_stdout_len, char** out_stderr, uint32_t* out_stderr_len, int32_t* out_err)
+    into
+    Int32 __klep_process_run_capture(Ref<Char> program, Uint32 prog_len, Ref<Char> args_packed, Uint32 args_packed_len, Uint32 argc, MutRef<MutRef<Char>> out_stdout, MutRef<Uint32> out_stdout_len, MutRef<MutRef<Char>> out_stderr, MutRef<Uint32> out_stderr_len, MutRef<Int32> out_err);
+
+Bool __klep_process_pack_args(Slice<Slice<Char>> args, MutRef<List<Char>> packed) {
+    mut Uint32 i = 0;
+    while i < args.len {
+        Slice<Char> a = args[i];
+        mut Uint32 j = 0;
+        while j < a.len {
+            if a[j] == '\0' {
+                return false;
+            }
+            packed.push(a[j]);
+            j = j + 1;
+        }
+        packed.push('\0');
+        i = i + 1;
+    }
+    return true;
+}
 
 Result<Int32, IoError> run(Slice<Char> program, Slice<Slice<Char>> args) {
     if program.len == 0 {
@@ -10,19 +38,8 @@ Result<Int32, IoError> run(Slice<Char> program, Slice<Slice<Char>> args) {
     }
 
     mut List<Char> packed = [];
-    mut Uint32 i = 0;
-    while i < args.len {
-        Slice<Char> a = args[i];
-        mut Uint32 j = 0;
-        while j < a.len {
-            if a[j] == '\0' {
-                return new Result::Err(new IoError::InvalidInput);
-            }
-            packed.push(a[j]);
-            j = j + 1;
-        }
-        packed.push('\0');
-        i = i + 1;
+    if !__klep_process_pack_args(args, packed) {
+        return new Result::Err(new IoError::InvalidInput);
     }
 
     mut Int32 err = 0;
@@ -37,4 +54,67 @@ Result<Int32, IoError> run(Slice<Char> program, Slice<Slice<Char>> args) {
         return new Result::Err(__klep_io_err_from_code(err));
     }
     return new Result::Ok(status);
+}
+
+Result<ProcessOutput, IoError> run_capture(Slice<Char> program, Slice<Slice<Char>> args) {
+    if program.len == 0 {
+        return new Result::Err(new IoError::InvalidInput);
+    }
+
+    mut List<Char> packed = [];
+    if !__klep_process_pack_args(args, packed) {
+        return new Result::Err(new IoError::InvalidInput);
+    }
+
+    mut Array<Char, 1> dummy_out = ['\0'];
+    mut Array<Char, 1> dummy_err = ['\0'];
+    mut Array<MutRef<Char>, 1> out_stdout = [dummy_out[0]];
+    mut Uint32 out_stdout_len = 0;
+    mut Array<MutRef<Char>, 1> out_stderr = [dummy_err[0]];
+    mut Uint32 out_stderr_len = 0;
+    mut Int32 err = 0;
+    mut Int32 status = 0;
+
+    if packed.len == 0 {
+        Array<Char, 1> dummy_arg = ['\0'];
+        status = __klep_process_run_capture(
+            program[0],
+            program.len,
+            dummy_arg[0],
+            0,
+            args.len,
+            out_stdout[0],
+            out_stdout_len,
+            out_stderr[0],
+            out_stderr_len,
+            err
+        );
+    } else {
+        status = __klep_process_run_capture(
+            program[0],
+            program.len,
+            packed[0],
+            packed.len,
+            args.len,
+            out_stdout[0],
+            out_stdout_len,
+            out_stderr[0],
+            out_stderr_len,
+            err
+        );
+    }
+
+    if err != 0 {
+        return new Result::Err(__klep_io_err_from_code(err));
+    }
+
+    MutRef<Char> stdout_ptr = out_stdout[0];
+    MutRef<Char> stderr_ptr = out_stderr[0];
+    List<Char> stdout_list = __klep_list_from_raw(stdout_ptr, out_stdout_len);
+    List<Char> stderr_list = __klep_list_from_raw(stderr_ptr, out_stderr_len);
+    return new Result::Ok(new ProcessOutput {
+        status = status,
+        stdout = stdout_list,
+        stderr = stderr_list
+    });
 }

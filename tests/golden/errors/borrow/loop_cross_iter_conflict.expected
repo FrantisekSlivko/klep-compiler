@@ -1,0 +1,16 @@
+
+errors/borrow/loop_cross_iter_conflict.klep:8:26: borrow error: cannot borrow value as mutable because it is already borrowed
+          MutRef<Int> m2 = x;
+                           ^
+
+errors/borrow/loop_cross_iter_conflict.klep:6:22: hint: previous borrow occurs here
+      MutRef<Int> m1 = x;
+                       ^
+
+errors/borrow/loop_cross_iter_conflict.klep:9:9: borrow error: cannot mutate value because it is borrowed
+          m2 = 1;
+          ^^
+
+errors/borrow/loop_cross_iter_conflict.klep:6:22: hint: borrow of value occurs here
+      MutRef<Int> m1 = x;
+                       ^

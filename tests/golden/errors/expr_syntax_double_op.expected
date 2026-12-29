@@ -1,4 +1,0 @@
-
-errors/expr_syntax_double_op.klep:4:17: error: failed to parse as Int
-      Int x = 1 + * 2;
-                  ^

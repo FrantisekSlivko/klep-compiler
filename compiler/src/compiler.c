@@ -748,8 +748,99 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
 
 
 
+    char** std_c_paths = NULL;
+    size_t std_c_count = 0;
+    size_t std_c_cap = 0;
+
+    if (compiler_args->stop_after == STOP_STAGE_NONE) {
+        std_c_cap = modules.len + 1;
+        std_c_paths = (char**)malloc(std_c_cap * sizeof(char*));
+        if (std_c_paths == NULL) {
+            fprintf(stderr, "Out of memory allocating stdlib C paths\n");
+            free(canonical_cwd_cstr);
+            exit(1);
+        }
+
+        char base_c_path[1024];
+        if (!resolve_std_file_path(compiler_args, "base.c", base_c_path, sizeof(base_c_path))) {
+            free(std_c_paths);
+            free(canonical_cwd_cstr);
+            exit(1);
+        }
+        const size_t base_c_len = strlen(base_c_path);
+        char* base_c_copy = (char*)malloc(base_c_len + 1);
+        if (base_c_copy == NULL) {
+            free(std_c_paths);
+            free(canonical_cwd_cstr);
+            exit(1);
+        }
+        memcpy(base_c_copy, base_c_path, base_c_len + 1);
+        std_c_paths[std_c_count++] = base_c_copy;
+
+        for (size_t m = 0; m < modules.len; m++) {
+            if (m == base_module_id || !modules.array[m].is_std_module) {
+                continue;
+            }
+            const SV disp = modules.array[m].std_display_path;
+            if (disp.len <= 4 || memcmp(disp.start, "std/", 4) != 0) {
+                continue;
+            }
+            const char* rel_start = disp.start + 4;
+            const size_t rel_len = disp.len - 4;
+            if (rel_len <= 5 || memcmp(rel_start + rel_len - 5, ".klep", 5) != 0) {
+                continue;
+            }
+            const size_t stem_len = rel_len - 5;
+            if (stem_len + 3 > 1024) {
+                continue;
+            }
+            char rel_c[1024];
+            memcpy(rel_c, rel_start, stem_len);
+            memcpy(rel_c + stem_len, ".c", 3);
+
+            char resolved_c[1024];
+            if (!try_resolve_std_file_path(compiler_args, rel_c, resolved_c, sizeof(resolved_c))) {
+                continue;
+            }
+
+            bool duplicate = false;
+            for (size_t k = 0; k < std_c_count; k++) {
+                if (strcmp(std_c_paths[k], resolved_c) == 0) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (duplicate) {
+                continue;
+            }
+
+            const size_t res_len = strlen(resolved_c);
+            char* res_copy = (char*)malloc(res_len + 1);
+            if (res_copy == NULL) {
+                for (size_t k = 0; k < std_c_count; k++) {
+                    free(std_c_paths[k]);
+                }
+                free(std_c_paths);
+                free(canonical_cwd_cstr);
+                exit(1);
+            }
+            memcpy(res_copy, resolved_c, res_len + 1);
+            std_c_paths[std_c_count++] = res_copy;
+        }
+    }
+
     BackendHandle backend_handle = {0};
-    if (!backend_open(&backend_handle, compiler_args)) {
+    const bool backend_ok = backend_open(
+        &backend_handle,
+        compiler_args,
+        (const char* const*)std_c_paths,
+        std_c_count
+    );
+    for (size_t k = 0; k < std_c_count; k++) {
+        free(std_c_paths[k]);
+    }
+    free(std_c_paths);
+    if (!backend_ok) {
         free(canonical_cwd_cstr);
         exit(1);
     }

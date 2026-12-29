@@ -1,0 +1,4 @@
+
+errors/borrow/move_index_via_ref.klep:9:2: ownership error: cannot move out of an indexed element; it is not owned by this expression
+      take(r[0]);
+      ^^^^^^^^^^

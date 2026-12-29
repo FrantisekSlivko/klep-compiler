@@ -1,0 +1,8 @@
+
+errors/types/infinite_enum.klep:3:6: error: infinitely sized type
+  enum InfEnum {
+       ^^^^^^^
+ = cycle
+  └── InfEnum
+      └── variant `Next`: InfEnum
+hint: use Box<T> to introduce indirection

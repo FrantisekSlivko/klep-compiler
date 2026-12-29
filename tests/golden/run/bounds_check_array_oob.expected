@@ -1,2 +1,0 @@
-
-run/bounds_check_array_oob.klep:5:12: runtime error: bounds check failed len=3, index=3

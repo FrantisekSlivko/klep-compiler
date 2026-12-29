@@ -1,0 +1,106 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::process::{*};
+
+Void print_io_err(Ref<IoError> err) {
+    match err {
+        IoError::NotFound => { println("NotFound"); },
+        IoError::PermissionDenied => { println("PermissionDenied"); },
+        IoError::AlreadyExists => { println("AlreadyExists"); },
+        IoError::InvalidInput => { println("InvalidInput"); },
+        IoError::IsADirectory => { println("IsADirectory"); },
+        IoError::IoError => { println("IoError"); },
+        IoError::OutOfMemory => { println("OutOfMemory"); },
+    }
+}
+
+Int main() {
+    Slice<Slice<Char>> no_args = [];
+    Result<Int32, IoError> r_true = run("true", no_args);
+    match r_true {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<Int32, IoError> r_false = run("false", no_args);
+    match r_false {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Slice<Slice<Char>> echo_args = ["hello", "klep"];
+    Result<Int32, IoError> r_echo = run("echo", echo_args);
+    match r_echo {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    print("before:");
+    Slice<Slice<Char>> mid_args = ["mid"];
+    Result<Int32, IoError> r_mid = run("echo", mid_args);
+    print("after:");
+    match r_mid {
+        Result::Ok(code) => { println(code); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<Int32, IoError> r_missing = run("__klep_nonexistent_binary_xyz__", no_args);
+    match r_missing {
+        Result::Ok(code) => { print!("unexpected:", code, "\n"); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<Int32, IoError> r_empty = run("", no_args);
+    match r_empty {
+        Result::Ok(code) => { print!("unexpected:", code, "\n"); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<ProcessOutput, IoError> cap_echo = run_capture("echo", echo_args);
+    match cap_echo {
+        Result::Ok(out) => {
+            print!("cap_echo:", out.status, ":", out.stderr.len, ":", out.stdout);
+        },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Slice<Slice<Char>> sh_args = ["-c", "echo out; echo err >&2; exit 3"];
+    Result<ProcessOutput, IoError> cap_sh = run_capture("sh", sh_args);
+    match cap_sh {
+        Result::Ok(out) => {
+            print!("cap_sh:", out.status, ":", out.stdout, out.stderr);
+        },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<ProcessOutput, IoError> cap_true = run_capture("true", no_args);
+    match cap_true {
+        Result::Ok(out) => {
+            print!("cap_true:", out.status, ":", out.stdout.len, ":", out.stderr.len, "\n");
+        },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<ProcessOutput, IoError> cap_missing = run_capture("__klep_nonexistent_binary_xyz__", no_args);
+    match cap_missing {
+        Result::Ok(out) => { print!("unexpected:", out.status, "\n"); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Result<ProcessOutput, IoError> cap_empty = run_capture("", no_args);
+    match cap_empty {
+        Result::Ok(out) => { print!("unexpected:", out.status, "\n"); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    Slice<Slice<Char>> nul_args = ["bad\0arg"];
+    Result<ProcessOutput, IoError> cap_nul = run_capture("echo", nul_args);
+    match cap_nul {
+        Result::Ok(out) => { print!("unexpected:", out.status, "\n"); },
+        Result::Err(e) => { print_io_err(e); },
+    }
+
+    return 0;
+}

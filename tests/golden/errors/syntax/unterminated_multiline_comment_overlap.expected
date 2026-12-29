@@ -1,0 +1,4 @@
+
+errors/syntax/unterminated_multiline_comment_overlap.klep:4:5: error: unterminated multiline comment
+      /*/
+      ^^

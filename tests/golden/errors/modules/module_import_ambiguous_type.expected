@@ -1,0 +1,4 @@
+
+errors/modules/module_import_ambiguous_type.klep:7:5: error: ambiguous type name
+      Item x = new Item { a = 1 };
+      ^^^^

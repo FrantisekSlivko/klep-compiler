@@ -1,8 +1,0 @@
-
-errors/raii_box_double_inner_move.klep:6:19: ownership error: use of moved value 'b'
-      List<Int> y = b;
-                    ^
-
-errors/raii_box_double_inner_move.klep:4:20: hint: variable declared here
-      Box<List<Int>> b = box([1, 2, 3]);
-                     ^

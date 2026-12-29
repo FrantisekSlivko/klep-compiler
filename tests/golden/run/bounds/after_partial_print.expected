@@ -1,0 +1,2 @@
+partial output: 10
+run/bounds/after_partial_print.klep:6:12: runtime error: bounds check failed len=3, index=3

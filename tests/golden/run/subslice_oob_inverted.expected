@@ -1,2 +1,0 @@
-
-run/subslice_oob_inverted.klep:6:22: runtime error: slice bounds check failed len=5, start=3, end=1

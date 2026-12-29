@@ -1,0 +1,15 @@
+0
+1
+hello klep
+0
+before:mid
+after:0
+NotFound
+InvalidInput
+cap_echo:0:0:hello klep
+cap_sh:3:out
+err
+cap_true:0:0:0
+NotFound
+InvalidInput
+InvalidInput

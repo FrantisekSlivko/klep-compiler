@@ -23,7 +23,7 @@ DIR_TO_MODE = {
 }
 
 
-def parse_directives(input_path: Path) -> tuple[str, int, bool]:
+def parse_directives(input_path: Path, golden_dir: Path | None = None) -> tuple[str, int, bool]:
     mode = None
     expect_exit = 0
     expect_no_warnings = False
@@ -50,8 +50,18 @@ def parse_directives(input_path: Path) -> tuple[str, int, bool]:
             continue
 
     if mode is None:
-        parent_name = input_path.resolve().parent.name.lower()
-        mode = DIR_TO_MODE.get(parent_name, "run")
+        resolved_input = input_path.resolve()
+        suite_dir = None
+        if golden_dir is not None:
+            try:
+                rel_parts = resolved_input.relative_to(golden_dir.resolve()).parts
+                if len(rel_parts) > 1:
+                    suite_dir = rel_parts[0].lower()
+            except ValueError:
+                pass
+        if suite_dir is None:
+            suite_dir = resolved_input.parent.name.lower()
+        mode = DIR_TO_MODE.get(suite_dir, "run")
 
     if mode not in VALID_MODES:
         print(f"Invalid TEST mode '{mode}' in {input_path}", file=sys.stderr)
@@ -59,25 +69,6 @@ def parse_directives(input_path: Path) -> tuple[str, int, bool]:
 
     return mode, expect_exit, expect_no_warnings
 
-
-# def normalize_output(text: str, golden_dir: Path) -> str:
-#     text = text.replace("\r\n", "\n")
-#     text = ANSI_ESCAPE_RE.sub("", text)
-#     golden_resolved = str(golden_dir.resolve())
-#     golden_real = os.path.realpath(golden_resolved)
-#     prefixes = [
-#         golden_resolved,
-#         golden_real,
-#         str(golden_dir),
-#         Path(golden_resolved).as_posix(),
-#         Path(golden_real).as_posix(),
-#         golden_dir.as_posix(),
-#     ]
-#     for prefix in dict.fromkeys(prefixes):
-#         text = text.replace(prefix, "<GOLDEN_DIR>")
-#     if sys.platform == "win32" or os.name == "nt":
-#         text = text.replace("\\", "/")
-#     return text
 
 def normalize_output(text: str, golden_dir: Path, std_dir: Path | None = None) -> str:
     text = text.replace("\r\n", "\n")
@@ -300,7 +291,7 @@ def main() -> None:
     golden_dir = Path(__file__).resolve().parent / "golden"
     std_dir = Path(__file__).resolve().parent.parent / "std"
 
-    mode, expect_exit, expect_no_warnings = parse_directives(input_path)
+    mode, expect_exit, expect_no_warnings = parse_directives(input_path, golden_dir)
     actual = run_test(args.compiler, input_path, mode, expect_exit, golden_dir, expect_no_warnings, std_dir)
 
     if args.update:

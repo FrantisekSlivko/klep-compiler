@@ -1,0 +1,4 @@
+
+errors/borrow/move_field_arg.klep:14:2: ownership error: cannot move out of a field; partial moves are not supported
+      take(h.items);
+      ^^^^^^^^^^^^^

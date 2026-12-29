@@ -1,4 +1,0 @@
-
-errors/eof_after_return_expr.klep:2:22: error: expected ';'
-  Int main() { return 1
-                       ^

@@ -1,0 +1,4 @@
+
+errors/generics/generic_unknown.klep:4:5: error: unknown generic
+      Missing<Int32> x = 0;
+      ^^^^^^^

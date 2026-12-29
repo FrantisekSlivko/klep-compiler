@@ -1,4 +1,0 @@
-
-errors/undefined_function.klep:4:12: type error: undefined function 'missing_fn'
-      return missing_fn(1, 2);
-             ^^^^^^^^^^

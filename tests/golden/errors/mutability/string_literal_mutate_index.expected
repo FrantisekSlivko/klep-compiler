@@ -1,0 +1,4 @@
+
+errors/mutability/string_literal_mutate_index.klep:4:5: error: expected 'Identifier'
+      "123"[0] = 'a';
+      ^^^^^

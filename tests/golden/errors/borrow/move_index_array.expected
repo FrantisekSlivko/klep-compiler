@@ -1,0 +1,4 @@
+
+errors/borrow/move_index_array.klep:10:2: ownership error: cannot move out of an indexed element; it is not owned by this expression
+      take(arr[0]);
+      ^^^^^^^^^^^^

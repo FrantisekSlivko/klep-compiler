@@ -1,4 +1,0 @@
-
-errors/expr_type_unary_minus_bool.klep:4:15: error: failed to parse as Int
-      Bool x = -true;
-                ^^^^

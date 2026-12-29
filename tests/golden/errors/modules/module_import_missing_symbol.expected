@@ -1,0 +1,4 @@
+
+errors/modules/module_import_missing_symbol.klep:6:12: type error: undefined function 'nonexistent'
+      return nonexistent(1);
+             ^^^^^^^^^^^

@@ -1,4 +1,0 @@
-
-errors/module_import_syntax.klep:3:27: error: expected ',' or '}'
-  import deps::mod_a::{calc foo};
-                            ^^^

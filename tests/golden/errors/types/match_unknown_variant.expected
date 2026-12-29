@@ -1,0 +1,4 @@
+
+errors/types/match_unknown_variant.klep:11:16: type error: unknown variant
+          Color::Yellow => { return 1; }
+                 ^^^^^^

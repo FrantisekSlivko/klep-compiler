@@ -1,0 +1,4 @@
+
+errors/types/subslice_bad_bound_type.klep:5:25: type error: expected type Uint32, but found String literal
+      Slice<Int32> s = xs["bad"..2];
+                          ^^^^^

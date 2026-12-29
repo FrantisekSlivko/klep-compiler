@@ -1,0 +1,4 @@
+
+errors/syntax/unterminated_multiline_comment.klep:4:5: error: unterminated multiline comment
+      /* unterminated comment
+      ^^

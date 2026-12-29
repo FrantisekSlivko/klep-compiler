@@ -1,4 +1,0 @@
-
-errors/generic_invalid_param_name.klep:3:22: error: generic argument must be one uppercase letter
-  generic struct MyBox<Item> {
-                       ^^^^

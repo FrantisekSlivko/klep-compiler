@@ -1,0 +1,4 @@
+
+errors/functions/builtin_var_missing_init.klep:4:10: error: expected '='
+      Int x;
+           ^

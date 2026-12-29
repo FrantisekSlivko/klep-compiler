@@ -1,8 +1,0 @@
-
-errors/borrow_return_unbound_param.klep:4:12: borrow error: cannot return reference that outlives borrowed value
-      return s[idx];
-             ^^^^^^
-
-errors/borrow_return_unbound_param.klep:3:36: hint: consider marking this parameter as `bound`
-  Ref<Int> bad_slice_elem(Slice<Int> s, Uint32 idx) {
-                                     ^

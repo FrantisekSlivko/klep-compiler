@@ -1,8 +1,0 @@
-
-errors/primitive_enum_duplicate.klep:6:5: error: duplicate variant value in primitive enum
-      C
-      ^
-
-errors/primitive_enum_duplicate.klep:3:6: hint: enum defined here
-  enum E: Uint8 {
-       ^

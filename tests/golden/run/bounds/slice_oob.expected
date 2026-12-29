@@ -1,0 +1,2 @@
+
+run/bounds/slice_oob.klep:5:12: runtime error: bounds check failed len=2, index=2

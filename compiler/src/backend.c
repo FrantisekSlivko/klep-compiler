@@ -27,7 +27,7 @@
 #define POPEN_MODE "w"
 #endif
 
-#define BACKEND_COMMAND_MAX_SIZE 2048
+#define BACKEND_COMMAND_MAX_SIZE 4096
 
 static bool cmd_append(char* buf, size_t cap, size_t* len, const char* fmt, ...) {
     if (*len >= cap) {
@@ -388,7 +388,7 @@ static bool create_temp_obj_path(char* out_buf, size_t cap) {
     while (tlen > 1 && tmpdir[tlen - 1] == '/') {
         tlen--;
     }
-    const int written = snprintf(out_buf, cap, "%.*s/klep_base_XXXXXX.o", (int)tlen, tmpdir);
+    const int written = snprintf(out_buf, cap, "%.*s/klep_std_XXXXXX.o", (int)tlen, tmpdir);
     if (written < 0 || (size_t)written >= cap) {
         errno = ENAMETOOLONG;
         fprintf(stderr, "Temporary object path exceeds maximum length (%zu bytes)\n", cap - 1);
@@ -404,7 +404,7 @@ static bool create_temp_obj_path(char* out_buf, size_t cap) {
 #endif
 }
 
-static bool compile_std_base(const CompilerArgs* restrict args, const char* base_c_path, const char* temp_obj_path) {
+static bool compile_std_c_file(const CompilerArgs* restrict args, const char* c_path, const char* temp_obj_path) {
     char command[BACKEND_COMMAND_MAX_SIZE];
     command[0] = '\0';
     size_t len = 0;
@@ -412,7 +412,7 @@ static bool compile_std_base(const CompilerArgs* restrict args, const char* base
     if (!cmd_append_quoted_sv(command, BACKEND_COMMAND_MAX_SIZE, &len, args->cc_bin)) {
         return false;
     }
-    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -c \"%s\" -o \"%s\"", base_c_path, temp_obj_path)) {
+    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -c \"%s\" -o \"%s\"", c_path, temp_obj_path)) {
         return false;
     }
     if (args->cc_args.len != 0) {
@@ -422,17 +422,25 @@ static bool compile_std_base(const CompilerArgs* restrict args, const char* base
     }
 
     const int cmd_status = run_command(command, args->verbose);
-    return report_command_status(cmd_status, "compile std/base.c", command);
+    char context[1024];
+    snprintf(context, sizeof(context), "compile %s", c_path);
+    return report_command_status(cmd_status, context, command);
 }
 
-static void cleanup_temp_base_obj(BackendHandle* restrict handle, const CompilerArgs* restrict args) {
-    if (handle != NULL && handle->has_temp_base_obj) {
-        if ((args == NULL || !args->keep_temps) && handle->temp_base_obj[0] != '\0') {
-            remove(handle->temp_base_obj);
-        }
-        handle->has_temp_base_obj = false;
-        handle->temp_base_obj[0] = '\0';
+static void cleanup_temp_objs(BackendHandle* restrict handle, const CompilerArgs* restrict args) {
+    if (handle == NULL) {
+        return;
     }
+    if (handle->temp_objs != NULL) {
+        for (size_t i = 0; i < handle->temp_obj_count; i++) {
+            if ((args == NULL || !args->keep_temps) && handle->temp_objs[i][0] != '\0') {
+                remove(handle->temp_objs[i]);
+            }
+        }
+        free(handle->temp_objs);
+        handle->temp_objs = NULL;
+    }
+    handle->temp_obj_count = 0;
 }
 
 static bool append_final_cc_cmd(
@@ -440,12 +448,16 @@ static bool append_final_cc_cmd(
     const size_t cap,
     size_t* restrict len,
     const CompilerArgs* restrict args,
-    const char* temp_base_obj,
+    const BackendHandle* restrict handle,
     const bool asm_from_stdin
 ) {
-    if (!cmd_append_quoted_sv(command, cap, len, args->cc_bin) ||
-        !cmd_append(command, cap, len, " \"%s\"", temp_base_obj)) {
+    if (!cmd_append_quoted_sv(command, cap, len, args->cc_bin)) {
         return false;
+    }
+    for (size_t i = 0; i < handle->temp_obj_count; i++) {
+        if (!cmd_append(command, cap, len, " \"%s\"", handle->temp_objs[i])) {
+            return false;
+        }
     }
     if (args->output_provided) {
         if (!cmd_append(command, cap, len, " -o \""SV_format"\"", SV_v_args(args->output_filename))) {
@@ -474,7 +486,12 @@ static bool append_final_cc_cmd(
     return true;
 }
 
-bool backend_open(BackendHandle* restrict out, const CompilerArgs* restrict args) {
+bool backend_open(
+    BackendHandle* restrict out,
+    const CompilerArgs* restrict args,
+    const char* const* c_paths,
+    const size_t c_path_count
+) {
     *out = (BackendHandle){0};
 
     char command[BACKEND_COMMAND_MAX_SIZE];
@@ -544,74 +561,79 @@ bool backend_open(BackendHandle* restrict out, const CompilerArgs* restrict args
         return true;
     }
 
-    char base_c_path[1024];
-    if (!resolve_std_file_path(args, "base.c", base_c_path, sizeof(base_c_path))) {
-        return false;
-    }
-    if (!create_temp_obj_path(out->temp_base_obj, sizeof(out->temp_base_obj))) {
-        return false;
-    }
-    out->has_temp_base_obj = true;
-
-    if (!compile_std_base(args, base_c_path, out->temp_base_obj)) {
-        cleanup_temp_base_obj(out, args);
-        return false;
-    }
-    if (args->keep_temps) {
-        fprintf(stderr, "Kept temp stdlib object: %s\n", out->temp_base_obj);
+    if (c_path_count > 0) {
+        out->temp_objs = calloc(c_path_count, sizeof(*out->temp_objs));
+        if (out->temp_objs == NULL) {
+            fprintf(stderr, "Out of memory allocating temporary object paths\n");
+            return false;
+        }
+        for (size_t i = 0; i < c_path_count; i++) {
+            if (!create_temp_obj_path(out->temp_objs[i], sizeof(out->temp_objs[i]))) {
+                cleanup_temp_objs(out, args);
+                return false;
+            }
+            out->temp_obj_count = i + 1;
+            if (!compile_std_c_file(args, c_paths[i], out->temp_objs[i])) {
+                cleanup_temp_objs(out, args);
+                return false;
+            }
+            if (args->keep_temps) {
+                fprintf(stderr, "Kept temp stdlib object: %s\n", out->temp_objs[i]);
+            }
+        }
     }
 
     // pipe all
     if (!args->emit_ssa_provided && !args->emit_asm_provided) {
 
         if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
         if (args->qbe_target.len != 0) {
             if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
-                cleanup_temp_base_obj(out, args);
+                cleanup_temp_objs(out, args);
                 return false;
             }
         }
         if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " | ")) {
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, out->temp_base_obj, true)) {
-            cleanup_temp_base_obj(out, args);
+        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, out, true)) {
+            cleanup_temp_objs(out, args);
             return false;
         }
         out->file = open_pipe(command, args->verbose);
         if (out->file == NULL) {
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
         return true;
     } else if (!args->emit_ssa_provided && args->emit_asm_provided) {
         if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
         if (args->qbe_target.len != 0) {
             if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
-                cleanup_temp_base_obj(out, args);
+                cleanup_temp_objs(out, args);
                 return false;
             }
         }
         if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
         out->file = open_pipe(command, args->verbose);
         if (out->file == NULL) {
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
         return true;
     } else if (args->emit_ssa_provided) {
         if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->emit_ssa_path))) {
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
         FILE* file = fopen(command, "w+");
@@ -623,7 +645,7 @@ bool backend_open(BackendHandle* restrict out, const CompilerArgs* restrict args
                 fprintf(stderr, "Backend fopen failed for '%s'\n", command);
             }
             errno = saved_errno;
-            cleanup_temp_base_obj(out, args);
+            cleanup_temp_objs(out, args);
             return false;
         }
         out->file = file;
@@ -722,7 +744,7 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
         if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " | ")) {
             goto cleanup;
         }
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle->temp_base_obj, true)) {
+        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle, true)) {
             goto cleanup;
         }
         const int cmd_status = run_command(command, args->verbose);
@@ -732,7 +754,7 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
     } else if (!args->emit_ssa_provided && args->emit_asm_provided) {
         // gcc <asm>
 
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle->temp_base_obj, false)) {
+        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle, false)) {
             goto cleanup;
         }
         const int cmd_status = run_command(command, args->verbose);
@@ -761,7 +783,7 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
             goto cleanup;
         }
 
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle->temp_base_obj, false)) {
+        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle, false)) {
             goto cleanup;
         }
         const int cmd_status = run_command(command, args->verbose);
@@ -776,7 +798,7 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
     ok = true;
 
 cleanup:
-    cleanup_temp_base_obj(handle, args);
+    cleanup_temp_objs(handle, args);
     return ok;
 }
 

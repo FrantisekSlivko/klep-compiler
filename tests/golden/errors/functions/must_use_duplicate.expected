@@ -1,0 +1,4 @@
+
+errors/functions/must_use_duplicate.klep:4:1: error: duplicate attribute 'must_use'
+  @must_use
+  ^^^^^^^^^

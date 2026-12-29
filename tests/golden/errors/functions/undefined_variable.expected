@@ -1,0 +1,4 @@
+
+errors/functions/undefined_variable.klep:4:13: error: unknown variable
+      Int x = unknown_var + 1;
+              ^^^^^^^^^^^

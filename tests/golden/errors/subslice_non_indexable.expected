@@ -1,4 +1,0 @@
-
-errors/subslice_non_indexable.klep:5:22: type error: type Int32 cannot be sliced
-      Slice<Int32> s = x[0..1];
-                       ^

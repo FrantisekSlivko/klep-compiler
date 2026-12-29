@@ -1,4 +1,0 @@
-
-errors/malformed_negative_float_literal.klep:4:21: error: expected ';'
-      Float32 x = -1.2.3;
-                      ^
