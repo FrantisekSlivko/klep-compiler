@@ -1,0 +1,6 @@
+// TEST: error
+// ARGS: --lib-source "crypto@1.0=libs/shared" --lib-source "crypto@2.0=libs/shared/."
+
+Int32 main() {
+    return 0;
+}

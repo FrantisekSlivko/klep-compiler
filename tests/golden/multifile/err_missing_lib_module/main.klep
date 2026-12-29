@@ -1,0 +1,3 @@
+// TEST: error
+// ENTRY: app/main.klep
+// ARGS: --lib-source "crypto@1.0=empty_lib" --lib-visibility "app=crypto@1.0"

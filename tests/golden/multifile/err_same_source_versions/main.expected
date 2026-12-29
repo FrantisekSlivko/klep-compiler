@@ -1,0 +1,2 @@
+Error: --lib-source for 'crypto@1.0' and 'crypto@2.0' share the same directory '<GOLDEN_DIR>/multifile/err_same_source_versions/libs/shared'.
+Try '<COMPILER> --help' for more information.

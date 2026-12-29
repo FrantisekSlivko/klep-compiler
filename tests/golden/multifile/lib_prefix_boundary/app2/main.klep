@@ -1,0 +1,7 @@
+import std::io::{*};
+import crypto::{ver};
+
+Int32 main() {
+    print!("ver=", ver(), "\n");
+    return 0;
+}

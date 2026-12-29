@@ -15,6 +15,7 @@
 #include <mach-o/dyld.h>
 #endif
 
+#include "list.h"
 #include "utils/dev.h"
 
 #ifdef _WIN32
@@ -27,38 +28,56 @@
 #define POPEN_MODE "w"
 #endif
 
-#define BACKEND_COMMAND_MAX_SIZE 4096
+init_full_list_type(char, CharList)
 
-static bool cmd_append(char* buf, size_t cap, size_t* len, const char* fmt, ...) {
-    if (*len >= cap) {
-        return false;
-    }
+static bool cmd_append(CharList* restrict buf, const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    const int written = vsnprintf(buf + *len, cap - *len, fmt, args);
-    va_end(args);
+
+    va_list args_copy;
+    va_copy(args_copy, args);
+    const int written = vsnprintf(NULL, 0, fmt, args_copy);
+    va_end(args_copy);
 
     if (written < 0) {
+        va_end(args);
         fprintf(stderr, "Failed to format backend command\n");
         return false;
     }
-    const size_t remaining = cap - *len;
-    if ((size_t)written >= remaining) {
-        errno = ENAMETOOLONG;
-        fprintf(stderr, "Backend command exceeds maximum length (%zu bytes)\n", cap - 1);
-        return false;
+
+    const size_t needed = buf->len + (size_t)written + 1;
+    if (needed > buf->cap) {
+        size_t new_cap = buf->cap == 0 ? 256 : buf->cap;
+        while (new_cap < needed) {
+            if (new_cap > SIZE_MAX / 2) {
+                new_cap = needed;
+                break;
+            }
+            new_cap *= 2;
+        }
+        char* new_array = realloc(buf->array, new_cap);
+        if (new_array == NULL) {
+            va_end(args);
+            fprintf(stderr, "Out of memory allocating backend command buffer\n");
+            return false;
+        }
+        buf->array = new_array;
+        buf->cap = new_cap;
     }
-    *len += (size_t)written;
+
+    vsnprintf(buf->array + buf->len, buf->cap - buf->len, fmt, args);
+    va_end(args);
+    buf->len += (size_t)written;
     return true;
 }
 
-static bool cmd_append_quoted_sv(char* buf, size_t cap, size_t* len, SV sv) {
+static bool cmd_append_quoted_sv(CharList* restrict buf, SV sv) {
     if (sv.len >= 2 &&
         ((sv.start[0] == '"' && sv.start[sv.len - 1] == '"') ||
          (sv.start[0] == '\'' && sv.start[sv.len - 1] == '\''))) {
-        return cmd_append(buf, cap, len, SV_format, SV_v_args(sv));
+        return cmd_append(buf, SV_format, SV_v_args(sv));
     }
-    return cmd_append(buf, cap, len, "\""SV_format"\"", SV_v_args(sv));
+    return cmd_append(buf, "\""SV_format"\"", SV_v_args(sv));
 }
 
 static const char* wrap_for_shell(const char* cmd) {
@@ -311,27 +330,30 @@ bool try_resolve_std_file_path(const CompilerArgs* restrict args, const char* fi
 }
 
 static bool verify_tool_command(const char* tool_name, SV tool_bin, const char* check_flag, const bool verbose) {
-    char command[BACKEND_COMMAND_MAX_SIZE];
-    command[0] = '\0';
-    size_t len = 0;
+    CharList cmd = {0};
 
-    if (!cmd_append_quoted_sv(command, BACKEND_COMMAND_MAX_SIZE, &len, tool_bin)) {
+    if (!cmd_append_quoted_sv(&cmd, tool_bin)) {
+        CharList_free(&cmd);
         return false;
     }
 #ifdef _WIN32
-    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " %s >NUL 2>&1", check_flag)) {
+    if (!cmd_append(&cmd, " %s >NUL 2>&1", check_flag)) {
+        CharList_free(&cmd);
         return false;
     }
 #else
-    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " %s >/dev/null 2>&1", check_flag)) {
+    if (!cmd_append(&cmd, " %s >/dev/null 2>&1", check_flag)) {
+        CharList_free(&cmd);
         return false;
     }
 #endif
 
-    const int status = run_command(command, verbose);
+    const int status = run_command(cmd.array, verbose);
     char context_buf[128];
     snprintf(context_buf, sizeof(context_buf), "%s check", tool_name);
-    if (!report_command_status(status, context_buf, command)) {
+    const bool ok = report_command_status(status, context_buf, cmd.array);
+    CharList_free(&cmd);
+    if (!ok) {
         fprintf(stderr, "Error: %s '" SV_format "' is not working or could not be executed.\n", tool_name, SV_v_args(tool_bin));
         return false;
     }
@@ -405,26 +427,32 @@ static bool create_temp_obj_path(char* out_buf, size_t cap) {
 }
 
 static bool compile_std_c_file(const CompilerArgs* restrict args, const char* c_path, const char* temp_obj_path) {
-    char command[BACKEND_COMMAND_MAX_SIZE];
-    command[0] = '\0';
-    size_t len = 0;
+    CharList cmd = {0};
 
-    if (!cmd_append_quoted_sv(command, BACKEND_COMMAND_MAX_SIZE, &len, args->cc_bin)) {
+    if (!cmd_append_quoted_sv(&cmd, args->cc_bin)) {
+        CharList_free(&cmd);
         return false;
     }
-    if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -c \"%s\" -o \"%s\"", c_path, temp_obj_path)) {
+    if (!cmd_append(&cmd, " -c \"%s\" -o \"%s\"", c_path, temp_obj_path)) {
+        CharList_free(&cmd);
         return false;
     }
-    if (args->cc_args.len != 0) {
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " "SV_format, SV_v_args(args->cc_args))) {
-            return false;
+    for (size_t i = 0; i < args->cc_args.len; i++) {
+        const SV cc_arg = args->cc_args.array[i];
+        if (cc_arg.len != 0) {
+            if (!cmd_append(&cmd, " "SV_format, SV_v_args(cc_arg))) {
+                CharList_free(&cmd);
+                return false;
+            }
         }
     }
 
-    const int cmd_status = run_command(command, args->verbose);
+    const int cmd_status = run_command(cmd.array, args->verbose);
     char context[1024];
     snprintf(context, sizeof(context), "compile %s", c_path);
-    return report_command_status(cmd_status, context, command);
+    const bool ok = report_command_status(cmd_status, context, cmd.array);
+    CharList_free(&cmd);
+    return ok;
 }
 
 static void cleanup_temp_objs(BackendHandle* restrict handle, const CompilerArgs* restrict args) {
@@ -444,43 +472,47 @@ static void cleanup_temp_objs(BackendHandle* restrict handle, const CompilerArgs
 }
 
 static bool append_final_cc_cmd(
-    char* restrict command,
-    const size_t cap,
-    size_t* restrict len,
+    CharList* restrict cmd,
     const CompilerArgs* restrict args,
     const BackendHandle* restrict handle,
     const bool asm_from_stdin
 ) {
-    if (!cmd_append_quoted_sv(command, cap, len, args->cc_bin)) {
+    if (!cmd_append_quoted_sv(cmd, args->cc_bin)) {
         return false;
     }
     for (size_t i = 0; i < handle->temp_obj_count; i++) {
-        if (!cmd_append(command, cap, len, " \"%s\"", handle->temp_objs[i])) {
+        if (!cmd_append(cmd, " \"%s\"", handle->temp_objs[i])) {
             return false;
         }
     }
     if (args->output_provided) {
-        if (!cmd_append(command, cap, len, " -o \""SV_format"\"", SV_v_args(args->output_filename))) {
+        if (!cmd_append(cmd, " -o \""SV_format"\"", SV_v_args(args->output_filename))) {
             return false;
         }
     }
     if (asm_from_stdin) {
-        if (!cmd_append(command, cap, len, " -x assembler -")) {
+        if (!cmd_append(cmd, " -x assembler -")) {
             return false;
         }
     } else {
-        if (!cmd_append(command, cap, len, " -x assembler \""SV_format"\"", SV_v_args(args->emit_asm_path))) {
+        if (!cmd_append(cmd, " -x assembler \""SV_format"\"", SV_v_args(args->emit_asm_path))) {
             return false;
         }
     }
-    if (args->cc_args.len != 0) {
-        if (!cmd_append(command, cap, len, " "SV_format, SV_v_args(args->cc_args))) {
-            return false;
+    for (size_t i = 0; i < args->cc_args.len; i++) {
+        const SV cc_arg = args->cc_args.array[i];
+        if (cc_arg.len != 0) {
+            if (!cmd_append(cmd, " "SV_format, SV_v_args(cc_arg))) {
+                return false;
+            }
         }
     }
-    if (args->ld_args.len != 0) {
-        if (!cmd_append(command, cap, len, " "SV_format, SV_v_args(args->ld_args))) {
-            return false;
+    for (size_t i = 0; i < args->ld_args.len; i++) {
+        const SV ld_arg = args->ld_args.array[i];
+        if (ld_arg.len != 0) {
+            if (!cmd_append(cmd, " "SV_format, SV_v_args(ld_arg))) {
+                return false;
+            }
         }
     }
     return true;
@@ -494,67 +526,75 @@ bool backend_open(
 ) {
     *out = (BackendHandle){0};
 
-    char command[BACKEND_COMMAND_MAX_SIZE];
-    command[0] = '\0';
-    size_t len = 0;
+    CharList cmd = {0};
 
     if (args->stop_after == STOP_STAGE_SSA) {
         if (!args->emit_ssa_provided) {
             out->file = stdout;
             return true;
         }
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->emit_ssa_path))) {
+        if (!cmd_append(&cmd, SV_format, SV_v_args(args->emit_ssa_path))) {
+            CharList_free(&cmd);
             return false;
         }
-        FILE* file = fopen(command, "w+");
+        FILE* file = fopen(cmd.array, "w+");
         if (file == NULL) {
             const int saved_errno = errno;
             if (saved_errno != 0) {
-                fprintf(stderr, "Backend fopen failed for '%s': %s\n", command, strerror(saved_errno));
+                fprintf(stderr, "Backend fopen failed for '%s': %s\n", cmd.array, strerror(saved_errno));
             } else {
-                fprintf(stderr, "Backend fopen failed for '%s'\n", command);
+                fprintf(stderr, "Backend fopen failed for '%s'\n", cmd.array);
             }
+            CharList_free(&cmd);
             errno = saved_errno;
             return false;
         }
+        CharList_free(&cmd);
         out->file = file;
         return true;
     }
 
     if (args->stop_after == STOP_STAGE_ASM) {
         if (args->emit_ssa_provided) {
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->emit_ssa_path))) {
+            if (!cmd_append(&cmd, SV_format, SV_v_args(args->emit_ssa_path))) {
+                CharList_free(&cmd);
                 return false;
             }
-            FILE* file = fopen(command, "w+");
+            FILE* file = fopen(cmd.array, "w+");
             if (file == NULL) {
                 const int saved_errno = errno;
                 if (saved_errno != 0) {
-                    fprintf(stderr, "Backend fopen failed for '%s': %s\n", command, strerror(saved_errno));
+                    fprintf(stderr, "Backend fopen failed for '%s': %s\n", cmd.array, strerror(saved_errno));
                 } else {
-                    fprintf(stderr, "Backend fopen failed for '%s'\n", command);
+                    fprintf(stderr, "Backend fopen failed for '%s'\n", cmd.array);
                 }
+                CharList_free(&cmd);
                 errno = saved_errno;
                 return false;
             }
+            CharList_free(&cmd);
             out->file = file;
             return true;
         }
 
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+        if (!cmd_append(&cmd, SV_format, SV_v_args(args->qbe_bin))) {
+            CharList_free(&cmd);
             return false;
         }
         if (args->qbe_target.len != 0) {
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+            if (!cmd_append(&cmd, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+                CharList_free(&cmd);
                 return false;
             }
         }
         if (args->emit_asm_provided) {
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
+            if (!cmd_append(&cmd, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
+                CharList_free(&cmd);
                 return false;
             }
         }
-        out->file = open_pipe(command, args->verbose);
+        out->file = open_pipe(cmd.array, args->verbose);
+        CharList_free(&cmd);
         if (out->file == NULL) {
             return false;
         }
@@ -586,68 +626,80 @@ bool backend_open(
     // pipe all
     if (!args->emit_ssa_provided && !args->emit_asm_provided) {
 
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+        if (!cmd_append(&cmd, SV_format, SV_v_args(args->qbe_bin))) {
+            CharList_free(&cmd);
             cleanup_temp_objs(out, args);
             return false;
         }
         if (args->qbe_target.len != 0) {
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+            if (!cmd_append(&cmd, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+                CharList_free(&cmd);
                 cleanup_temp_objs(out, args);
                 return false;
             }
         }
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " | ")) {
+        if (!cmd_append(&cmd, " | ")) {
+            CharList_free(&cmd);
             cleanup_temp_objs(out, args);
             return false;
         }
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, out, true)) {
+        if (!append_final_cc_cmd(&cmd, args, out, true)) {
+            CharList_free(&cmd);
             cleanup_temp_objs(out, args);
             return false;
         }
-        out->file = open_pipe(command, args->verbose);
+        out->file = open_pipe(cmd.array, args->verbose);
+        CharList_free(&cmd);
         if (out->file == NULL) {
             cleanup_temp_objs(out, args);
             return false;
         }
         return true;
     } else if (!args->emit_ssa_provided && args->emit_asm_provided) {
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+        if (!cmd_append(&cmd, SV_format, SV_v_args(args->qbe_bin))) {
+            CharList_free(&cmd);
             cleanup_temp_objs(out, args);
             return false;
         }
         if (args->qbe_target.len != 0) {
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+            if (!cmd_append(&cmd, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+                CharList_free(&cmd);
                 cleanup_temp_objs(out, args);
                 return false;
             }
         }
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
+        if (!cmd_append(&cmd, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
+            CharList_free(&cmd);
             cleanup_temp_objs(out, args);
             return false;
         }
-        out->file = open_pipe(command, args->verbose);
+        out->file = open_pipe(cmd.array, args->verbose);
+        CharList_free(&cmd);
         if (out->file == NULL) {
             cleanup_temp_objs(out, args);
             return false;
         }
         return true;
     } else if (args->emit_ssa_provided) {
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->emit_ssa_path))) {
+        if (!cmd_append(&cmd, SV_format, SV_v_args(args->emit_ssa_path))) {
+            CharList_free(&cmd);
             cleanup_temp_objs(out, args);
             return false;
         }
-        FILE* file = fopen(command, "w+");
+        FILE* file = fopen(cmd.array, "w+");
         if (file == NULL) {
             const int saved_errno = errno;
             if (saved_errno != 0) {
-                fprintf(stderr, "Backend fopen failed for '%s': %s\n", command, strerror(saved_errno));
+                fprintf(stderr, "Backend fopen failed for '%s': %s\n", cmd.array, strerror(saved_errno));
             } else {
-                fprintf(stderr, "Backend fopen failed for '%s'\n", command);
+                fprintf(stderr, "Backend fopen failed for '%s'\n", cmd.array);
             }
+            CharList_free(&cmd);
             errno = saved_errno;
             cleanup_temp_objs(out, args);
             return false;
         }
+        CharList_free(&cmd);
         out->file = file;
         return true;
     } else {
@@ -660,6 +712,7 @@ bool backend_open(
 bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict args) {
     FILE* file = handle->file;
     bool ok = false;
+    CharList cmd = {0};
 
     if (args->stop_after == STOP_STAGE_SSA) {
         if (args->emit_ssa_provided) {
@@ -691,28 +744,24 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
 
     if (args->stop_after == STOP_STAGE_ASM) {
         if (args->emit_ssa_provided) {
-            char command[BACKEND_COMMAND_MAX_SIZE];
-            command[0] = '\0';
-            size_t len = 0;
-
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+            if (!cmd_append(&cmd, SV_format, SV_v_args(args->qbe_bin))) {
                 goto cleanup;
             }
             if (args->qbe_target.len != 0) {
-                if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+                if (!cmd_append(&cmd, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
                     goto cleanup;
                 }
             }
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " \""SV_format"\" ", SV_v_args(args->emit_ssa_path))) {
+            if (!cmd_append(&cmd, " \""SV_format"\" ", SV_v_args(args->emit_ssa_path))) {
                 goto cleanup;
             }
             if (args->emit_asm_provided) {
-                if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
+                if (!cmd_append(&cmd, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
                     goto cleanup;
                 }
             }
-            const int cmd_status = run_command(command, args->verbose);
-            if (!report_command_status(cmd_status, "command", command)) {
+            const int cmd_status = run_command(cmd.array, args->verbose);
+            if (!report_command_status(cmd_status, "command", cmd.array)) {
                 goto cleanup;
             }
         }
@@ -722,72 +771,69 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
 
     // run additional commands based on args
     // using run_command
-    char command[BACKEND_COMMAND_MAX_SIZE];
-    command[0] = '\0';
-    size_t len = 0;
 
     // read ssa and pipe qbe to gcc
     if (args->emit_ssa_provided && !args->emit_asm_provided) {
 
         // qbe .... <input_file> | gcc ....
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+        if (!cmd_append(&cmd, SV_format, SV_v_args(args->qbe_bin))) {
             goto cleanup;
         }
         if (args->qbe_target.len != 0) {
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+            if (!cmd_append(&cmd, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
                 goto cleanup;
             }
         }
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " \""SV_format"\" ", SV_v_args(args->emit_ssa_path))) {
+        if (!cmd_append(&cmd, " \""SV_format"\" ", SV_v_args(args->emit_ssa_path))) {
             goto cleanup;
         }
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " | ")) {
+        if (!cmd_append(&cmd, " | ")) {
             goto cleanup;
         }
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle, true)) {
+        if (!append_final_cc_cmd(&cmd, args, handle, true)) {
             goto cleanup;
         }
-        const int cmd_status = run_command(command, args->verbose);
-        if (!report_command_status(cmd_status, "command", command)) {
+        const int cmd_status = run_command(cmd.array, args->verbose);
+        if (!report_command_status(cmd_status, "command", cmd.array)) {
             goto cleanup;
         }
     } else if (!args->emit_ssa_provided && args->emit_asm_provided) {
         // gcc <asm>
 
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle, false)) {
+        if (!append_final_cc_cmd(&cmd, args, handle, false)) {
             goto cleanup;
         }
-        const int cmd_status = run_command(command, args->verbose);
-        if (!report_command_status(cmd_status, "command", command)) {
+        const int cmd_status = run_command(cmd.array, args->verbose);
+        if (!report_command_status(cmd_status, "command", cmd.array)) {
             goto cleanup;
         }
     } else if (args->emit_ssa_provided && args->emit_asm_provided) {
         // 1. run qbe
         // 2. run gcc
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, SV_format, SV_v_args(args->qbe_bin))) {
+        if (!cmd_append(&cmd, SV_format, SV_v_args(args->qbe_bin))) {
             goto cleanup;
         }
         if (args->qbe_target.len != 0) {
-            if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
+            if (!cmd_append(&cmd, " -t "SV_format" ", SV_v_args(args->qbe_target))) {
                 goto cleanup;
             }
         }
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " \""SV_format"\" ", SV_v_args(args->emit_ssa_path))) {
+        if (!cmd_append(&cmd, " \""SV_format"\" ", SV_v_args(args->emit_ssa_path))) {
             goto cleanup;
         }
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
-            goto cleanup;
-        }
-
-        if (!cmd_append(command, BACKEND_COMMAND_MAX_SIZE, &len, " && ")) {
+        if (!cmd_append(&cmd, " -o \""SV_format"\" ", SV_v_args(args->emit_asm_path))) {
             goto cleanup;
         }
 
-        if (!append_final_cc_cmd(command, BACKEND_COMMAND_MAX_SIZE, &len, args, handle, false)) {
+        if (!cmd_append(&cmd, " && ")) {
             goto cleanup;
         }
-        const int cmd_status = run_command(command, args->verbose);
-        if (!report_command_status(cmd_status, "command", command)) {
+
+        if (!append_final_cc_cmd(&cmd, args, handle, false)) {
+            goto cleanup;
+        }
+        const int cmd_status = run_command(cmd.array, args->verbose);
+        if (!report_command_status(cmd_status, "command", cmd.array)) {
             goto cleanup;
         }
     } else if (!args->emit_ssa_provided && !args->emit_asm_provided) {
@@ -798,6 +844,7 @@ bool backend_close(BackendHandle* restrict handle, const CompilerArgs* restrict 
     ok = true;
 
 cleanup:
+    CharList_free(&cmd);
     cleanup_temp_objs(handle, args);
     return ok;
 }

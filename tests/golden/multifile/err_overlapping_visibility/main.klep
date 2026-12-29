@@ -1,0 +1,7 @@
+// TEST: error
+// ARGS: --lib-source "crypto@1.0=libs/v1" --lib-source "crypto@2.0=libs/v2"
+// ARGS: --lib-visibility "app=crypto@1.0" --lib-visibility "app/sub=crypto@2.0"
+
+Int32 main() {
+    return 0;
+}

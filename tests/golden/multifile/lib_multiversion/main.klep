@@ -1,0 +1,7 @@
+// TEST: run
+// EXPECT_EXIT: 0
+// ENTRY: app/main.klep
+// ARGS: --lib-source "crypto@1.0=libs/crypto_v1" --lib-source "crypto@2.0=libs/crypto_v2"
+// ARGS: --lib-source "core@1.0=libs/core_v1" --lib-source "helper@1.0=other"
+// ARGS: --lib-visibility "app/v1=crypto@1.0" --lib-visibility "app/v2=crypto@2.0"
+// ARGS: --lib-visibility "libs/crypto_v1=core@1.0" --lib-visibility "other=helper@1.0"

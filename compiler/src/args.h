@@ -12,6 +12,22 @@ typedef enum {
 } StopStage;
 
 typedef struct {
+    SV name;
+    SV version;
+    SV source_dir;
+} LibSource;
+
+init_full_list_type(LibSource, LibSourceList)
+
+typedef struct {
+    SV importer_dir;
+    SV name;
+    SV version;
+} LibVisibility;
+
+init_full_list_type(LibVisibility, LibVisibilityList)
+
+typedef struct {
     SV input_filename;
     const char* raw_input_filename;
     bool input_provided;
@@ -34,13 +50,16 @@ typedef struct {
     SV qbe_bin;
     SV cc_bin;
     SV qbe_target;
-    SV cc_args;
-    SV ld_args;
+    SVList cc_args;
+    SVList ld_args;
+    LibSourceList lib_sources;
+    LibVisibilityList lib_visibilities;
     bool keep_temps;
     bool verbose;
 } CompilerArgs;
 
 CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name);
+void free_args(CompilerArgs* args);
 
 
 #endif //KLEPCOMPILER_ARGS_H

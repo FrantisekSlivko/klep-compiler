@@ -20,7 +20,7 @@ int main(const int argc, char* argv[]) {
     }
 
     const SV program_name = args_list.array[0];
-    const CompilerArgs args = parse_args(&args_list, program_name);
+    CompilerArgs args = parse_args(&args_list, program_name);
 
     SVList_free(&args_list);
 
@@ -73,5 +73,6 @@ int main(const int argc, char* argv[]) {
     main_compile(target_info, source_info, &args);
 
     free(raw_source);
+    free_args(&args);
     return 0;
 }

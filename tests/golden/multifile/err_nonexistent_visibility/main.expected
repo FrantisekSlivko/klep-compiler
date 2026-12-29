@@ -1,0 +1,2 @@
+Error: --lib-visibility directory 'does_not_exist' does not exist.
+Try '<COMPILER> --help' for more information.

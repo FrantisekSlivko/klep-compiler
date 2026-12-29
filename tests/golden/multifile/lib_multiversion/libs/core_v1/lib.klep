@@ -1,0 +1,3 @@
+Int32 base_key() {
+    return 7;
+}

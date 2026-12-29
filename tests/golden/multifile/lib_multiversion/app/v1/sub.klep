@@ -1,0 +1,6 @@
+import crypto::{ver};
+import crypto::hash::{sha};
+
+Int32 get_v1() {
+    return ver() + sha();
+}

@@ -1,0 +1,2 @@
+Error: --lib-visibility references 'crypto@1.0', which has no matching --lib-source.
+Try '<COMPILER> --help' for more information.

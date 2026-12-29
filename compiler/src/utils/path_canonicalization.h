@@ -9,5 +9,7 @@
 
 char* path_canonicalize(const char* path);
 SV path_relative_to_base(SV canonical_path, SV canonical_base_dir);
+bool path_equal(SV a, SV b);
+bool path_is_under(SV path, SV dir);
 
 #endif //KLEPCOMPILER_PATH_CANONICALIZATION_H

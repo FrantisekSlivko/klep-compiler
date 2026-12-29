@@ -1,6 +1,7 @@
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,8 @@ ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 DIRECTIVE_TEST_RE = re.compile(r"^//\s*TEST:\s*(\S+)\s*$")
 DIRECTIVE_EXIT_RE = re.compile(r"^//\s*EXPECT_EXIT:\s*(-?\d+)\s*$")
 DIRECTIVE_NO_WARNINGS_RE = re.compile(r"^//\s*EXPECT_NO_WARNINGS\s*$")
+DIRECTIVE_ARGS_RE = re.compile(r"^//\s*ARGS:\s*(.+?)\s*$")
+DIRECTIVE_ENTRY_RE = re.compile(r"^//\s*ENTRY:\s*(.+?)\s*$")
 SSA_STR_DATA_RE = re.compile(r"^(data \$str\d+ = \{ b )([^,}]+)(, b 0 \})$", re.MULTILINE)
 
 VALID_MODES = {"run", "hir", "mir", "ssa", "error"}
@@ -23,10 +26,12 @@ DIR_TO_MODE = {
 }
 
 
-def parse_directives(input_path: Path, golden_dir: Path | None = None) -> tuple[str, int, bool]:
+def parse_directives(input_path: Path, golden_dir: Path | None = None) -> tuple[str, int, bool, list[str], str | None]:
     mode = None
     expect_exit = 0
     expect_no_warnings = False
+    extra_args: list[str] = []
+    entry_rel: str | None = None
 
     for line in input_path.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
@@ -49,6 +54,16 @@ def parse_directives(input_path: Path, golden_dir: Path | None = None) -> tuple[
             expect_no_warnings = True
             continue
 
+        m_args = DIRECTIVE_ARGS_RE.match(stripped)
+        if m_args:
+            extra_args.extend(shlex.split(m_args.group(1)))
+            continue
+
+        m_entry = DIRECTIVE_ENTRY_RE.match(stripped)
+        if m_entry:
+            entry_rel = m_entry.group(1).strip()
+            continue
+
     if mode is None:
         resolved_input = input_path.resolve()
         suite_dir = None
@@ -67,10 +82,15 @@ def parse_directives(input_path: Path, golden_dir: Path | None = None) -> tuple[
         print(f"Invalid TEST mode '{mode}' in {input_path}", file=sys.stderr)
         sys.exit(1)
 
-    return mode, expect_exit, expect_no_warnings
+    return mode, expect_exit, expect_no_warnings, extra_args, entry_rel
 
 
-def normalize_output(text: str, golden_dir: Path, std_dir: Path | None = None) -> str:
+def normalize_output(
+    text: str,
+    golden_dir: Path,
+    std_dir: Path | None = None,
+    compiler: str | None = None,
+) -> str:
     text = text.replace("\r\n", "\n")
     text = ANSI_ESCAPE_RE.sub("", text)
 
@@ -78,7 +98,11 @@ def normalize_output(text: str, golden_dir: Path, std_dir: Path | None = None) -
         std_dir = golden_dir.resolve().parent.parent / "std"
 
     replacements: dict[str, str] = {}
-    for base_dir, placeholder in ((golden_dir, "<GOLDEN_DIR>"), (std_dir, "<STD_DIR>")):
+    pairs: list[tuple[Path, str]] = [(golden_dir, "<GOLDEN_DIR>"), (std_dir, "<STD_DIR>")]
+    if compiler is not None:
+        pairs.append((Path(compiler), "<COMPILER>"))
+
+    for base_dir, placeholder in pairs:
         resolved = base_dir.resolve()
         variants = {
             str(resolved),
@@ -153,17 +177,32 @@ def run_test(
     golden_dir: Path,
     expect_no_warnings: bool = False,
     std_dir: Path | None = None,
+    extra_args: list[str] | None = None,
+    entry_rel: str | None = None,
 ) -> str:
     abs_compiler = str(Path(compiler).resolve())
     resolved_input = input_path.resolve()
     resolved_golden = golden_dir.resolve()
+    is_multifile = False
     try:
-        compile_input = resolved_input.relative_to(resolved_golden).as_posix()
-        compile_cwd = str(resolved_golden)
+        rel_parts = resolved_input.relative_to(resolved_golden).parts
+        if len(rel_parts) >= 2 and rel_parts[0].lower() == "multifile":
+            is_multifile = True
     except ValueError:
-        compile_input = str(resolved_input)
-        compile_cwd = None
+        pass
+
+    if is_multifile:
+        compile_cwd = str(resolved_input.parent)
+        compile_input = entry_rel if entry_rel is not None else resolved_input.name
+    else:
+        try:
+            compile_input = resolved_input.relative_to(resolved_golden).as_posix()
+            compile_cwd = str(resolved_golden)
+        except ValueError:
+            compile_input = str(resolved_input)
+            compile_cwd = None
     env = compiler_env()
+    cli_extra = extra_args or []
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
@@ -174,7 +213,7 @@ def run_test(
 
         if mode == "run":
             compile_res = subprocess.run(
-                compiler_command(abs_compiler, "-o", str(bin_path), compile_input),
+                compiler_command(abs_compiler, *cli_extra, "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
@@ -216,7 +255,7 @@ def run_test(
 
         if mode in ("hir", "mir"):
             compile_res = subprocess.run(
-                compiler_command(abs_compiler, f"--emit-{mode}", "-o", str(bin_path), compile_input),
+                compiler_command(abs_compiler, *cli_extra, f"--emit-{mode}", "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
@@ -238,7 +277,7 @@ def run_test(
         if mode == "ssa":
             ssa_path = tmp / "out.ssa"
             compile_res = subprocess.run(
-                compiler_command(abs_compiler, "--emit-ssa", str(ssa_path), "-o", str(bin_path), compile_input),
+                compiler_command(abs_compiler, *cli_extra, "--emit-ssa", str(ssa_path), "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
@@ -257,7 +296,7 @@ def run_test(
 
         if mode == "error":
             compile_res = subprocess.run(
-                compiler_command(abs_compiler, "-o", str(bin_path), compile_input),
+                compiler_command(abs_compiler, *cli_extra, "-o", str(bin_path), compile_input),
                 cwd=compile_cwd,
                 env=env,
                 capture_output=True,
@@ -268,7 +307,7 @@ def run_test(
             if compile_res.returncode == 0:
                 print("Expected compilation to fail, but it succeeded.")
                 sys.exit(1)
-            return normalize_output(compile_res.stderr, golden_dir, std_dir)
+            return normalize_output(compile_res.stderr, golden_dir, std_dir, abs_compiler)
 
     raise AssertionError(f"Unhandled mode: {mode}")
 
@@ -291,8 +330,18 @@ def main() -> None:
     golden_dir = Path(__file__).resolve().parent / "golden"
     std_dir = Path(__file__).resolve().parent.parent / "std"
 
-    mode, expect_exit, expect_no_warnings = parse_directives(input_path, golden_dir)
-    actual = run_test(args.compiler, input_path, mode, expect_exit, golden_dir, expect_no_warnings, std_dir)
+    mode, expect_exit, expect_no_warnings, extra_args, entry_rel = parse_directives(input_path, golden_dir)
+    actual = run_test(
+        args.compiler,
+        input_path,
+        mode,
+        expect_exit,
+        golden_dir,
+        expect_no_warnings,
+        std_dir,
+        extra_args,
+        entry_rel,
+    )
 
     if args.update:
         expected_path.parent.mkdir(parents=True, exist_ok=True)

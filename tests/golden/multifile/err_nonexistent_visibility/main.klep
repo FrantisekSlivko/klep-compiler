@@ -1,0 +1,6 @@
+// TEST: error
+// ARGS: --lib-source "crypto@1.0=libs/v1" --lib-visibility "does_not_exist=crypto@1.0"
+
+Int32 main() {
+    return 0;
+}

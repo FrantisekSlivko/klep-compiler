@@ -1,0 +1,6 @@
+import core::{base_key};
+import internal::{salt};
+
+Int32 ver() {
+    return 1 + base_key() + salt();
+}

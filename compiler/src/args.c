@@ -1,4 +1,5 @@
 #include "args.h"
+#include "utils/path_canonicalization.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -17,33 +18,35 @@ static void print_usage(FILE* out, const SV program_name) {
         "Usage: " SV_format " [options] <input.klep>\n"
         "\n"
         "Options:\n"
-        "  -o, --output <file>   Output executable path (default: a.out)\n"
-        "  --cc-bin <path>       C compiler binary (default: %s)\n"
-        "  --cc-args <args>      Extra C compiler args, shell-split at end; repeating overwrites (default: none)\n"
-        "  --ld-args <args>      Extra linker args, shell-split at end of link; repeating overwrites (default: none)\n"
-        "  --keep-temps          Keep temporary stdlib object file and print its path\n"
-        "  --verbose             Print all executed commands\n"
-        "  --qbe-bin <path>      QBE binary (default: %s)\n"
+        "  -o, --output <file>      Output executable path (default: a.out)\n"
+        "  --cc-bin <path>          C compiler binary (default: %s)\n"
+        "  --cc-args <args>         Extra C compiler args, shell-split at end; repeating appends (default: none)\n"
+        "  --ld-args <args>         Extra linker args, shell-split at end of link; repeating appends (default: none)\n"
+        "  --lib-source <spec>      Map library 'NAME@VERSION=SOURCE_DIRECTORY'; repeating appends\n"
+        "  --lib-visibility <spec>  Allow library 'IMPORTER_DIRECTORY=NAME@VERSION'; repeating appends\n"
+        "  --keep-temps             Keep temporary stdlib object file and print its path\n"
+        "  --verbose                Print all executed commands\n"
+        "  --qbe-bin <path>         QBE binary (default: %s)\n"
 #if defined(_WIN64)
-        "  --qbe-target <name>   QBE target, see 'qbe -h' (default: amd64_win)\n"
+        "  --qbe-target <name>      QBE target, see 'qbe -h' (default: amd64_win)\n"
 #else
-        "  --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)\n"
+        "  --qbe-target <name>      QBE target, see 'qbe -h' (default: platform default)\n"
 #endif
-        "  --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)\n"
-        "  --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)\n"
-        "  --std-path <dir>      Standard library directory (default: exe-relative / KLEP_STD_DIR)\n"
-        "  --stop-after <stage>  Halt compilation after stage: hir, mir, ssa, asm\n"
-        "  -h, --help            Show this help and exit\n"
-        "  -v, --version         Show version and exit\n"
+        "  --emit-ssa <file>        Write QBE SSA IR to <file> and continue (default: not emitted)\n"
+        "  --emit-asm <file>        Write assembly to <file> and continue (default: not emitted)\n"
+        "  --std-path <dir>         Standard library directory (default: exe-relative / KLEP_STD_DIR)\n"
+        "  --stop-after <stage>     Halt compilation after stage: hir, mir, ssa, asm\n"
+        "  -h, --help               Show this help and exit\n"
+        "  -v, --version            Show version and exit\n"
         "\n"
         "  Long options taking a value also accept '--option=<value>'.\n"
         "\n"
         "Debug options:\n"
-        "  --emit-hir            Print HIR to stdout and continue\n"
-        "  --emit-mir            Print MIR to stdout and continue\n"
+        "  --emit-hir               Print HIR to stdout and continue\n"
+        "  --emit-mir               Print MIR to stdout and continue\n"
         "\n"
         "Arguments:\n"
-        "  <input.klep>          Klep source file to compile (required)\n",
+        "  <input.klep>             Klep source file to compile (required)\n",
         COMPILER_VERSIONING[0], COMPILER_VERSIONING[1], COMPILER_VERSIONING[2],
         SV_v_args(program_name), default_cc(), default_qbe()
     );
@@ -104,6 +107,204 @@ static bool match_long_opt(
     }
 
     return false;
+}
+
+
+static bool find_char_forward(const SV sv, const char ch, size_t* out_idx) {
+    for (size_t i = 0; i < sv.len; i++) {
+        if (sv.start[i] == ch) {
+            *out_idx = i;
+            return true;
+        }
+    }
+    return false;
+}
+
+
+static bool find_char_backward(const SV sv, const char ch, size_t* out_idx) {
+    for (size_t i = sv.len; i > 0; i--) {
+        if (sv.start[i - 1] == ch) {
+            *out_idx = i - 1;
+            return true;
+        }
+    }
+    return false;
+}
+
+
+static LibSource parse_lib_source(const SV spec, const SV program_name) {
+    size_t eq_idx = 0;
+    if (!find_char_forward(spec, '=', &eq_idx)) {
+        fprintf(stderr, "Error: Invalid --lib-source '" SV_format "'. Expected NAME@VERSION=SOURCE_DIRECTORY.\n", SV_v_args(spec));
+        print_try_help(program_name);
+        exit(1);
+    }
+
+    const SV left = SV_lrslice_from_SV(&spec, 0, eq_idx);
+    const SV source_dir = SV_lrslice_from_SV(&spec, eq_idx + 1, spec.len - (eq_idx + 1));
+
+    size_t at_idx = 0;
+    if (!find_char_forward(left, '@', &at_idx)) {
+        fprintf(stderr, "Error: Invalid --lib-source '" SV_format "'. Expected NAME@VERSION=SOURCE_DIRECTORY.\n", SV_v_args(spec));
+        print_try_help(program_name);
+        exit(1);
+    }
+
+    const SV name = SV_lrslice_from_SV(&left, 0, at_idx);
+    const SV version = SV_lrslice_from_SV(&left, at_idx + 1, left.len - (at_idx + 1));
+
+    if (name.len == 0 || version.len == 0 || source_dir.len == 0) {
+        fprintf(stderr, "Error: Invalid --lib-source '" SV_format "'. NAME, VERSION, and SOURCE_DIRECTORY must be non-empty.\n", SV_v_args(spec));
+        print_try_help(program_name);
+        exit(1);
+    }
+
+    return (LibSource){
+        .name = name,
+        .version = version,
+        .source_dir = source_dir,
+    };
+}
+
+
+static LibVisibility parse_lib_visibility(const SV spec, const SV program_name) {
+    size_t eq_idx = 0;
+    if (!find_char_backward(spec, '=', &eq_idx)) {
+        fprintf(stderr, "Error: Invalid --lib-visibility '" SV_format "'. Expected IMPORTER_DIRECTORY=NAME@VERSION.\n", SV_v_args(spec));
+        print_try_help(program_name);
+        exit(1);
+    }
+
+    const SV importer_dir = SV_lrslice_from_SV(&spec, 0, eq_idx);
+    const SV right = SV_lrslice_from_SV(&spec, eq_idx + 1, spec.len - (eq_idx + 1));
+
+    size_t at_idx = 0;
+    if (!find_char_forward(right, '@', &at_idx)) {
+        fprintf(stderr, "Error: Invalid --lib-visibility '" SV_format "'. Expected IMPORTER_DIRECTORY=NAME@VERSION.\n", SV_v_args(spec));
+        print_try_help(program_name);
+        exit(1);
+    }
+
+    const SV name = SV_lrslice_from_SV(&right, 0, at_idx);
+    const SV version = SV_lrslice_from_SV(&right, at_idx + 1, right.len - (at_idx + 1));
+
+    if (importer_dir.len == 0 || name.len == 0 || version.len == 0) {
+        fprintf(stderr, "Error: Invalid --lib-visibility '" SV_format "'. IMPORTER_DIRECTORY, NAME, and VERSION must be non-empty.\n", SV_v_args(spec));
+        print_try_help(program_name);
+        exit(1);
+    }
+
+    return (LibVisibility){
+        .importer_dir = importer_dir,
+        .name = name,
+        .version = version,
+    };
+}
+
+
+static SV canonicalize_dir_sv(const SV raw_dir, const char* opt_name, const SV program_name) {
+    char* buf = malloc(raw_dir.len + 1);
+    if (buf == NULL) {
+        perror("malloc");
+        exit(1);
+    }
+    memcpy(buf, raw_dir.start, raw_dir.len);
+    buf[raw_dir.len] = '\0';
+
+    char* canon = path_canonicalize(buf);
+    free(buf);
+
+    if (canon == NULL) {
+        fprintf(stderr, "Error: %s directory '" SV_format "' does not exist.\n", opt_name, SV_v_args(raw_dir));
+        print_try_help(program_name);
+        exit(1);
+    }
+    return SV_from_str(canon);
+}
+
+
+static void validate_lib_args(CompilerArgs* args, const SV program_name) {
+    for (size_t i = 0; i < args->lib_sources.len; i++) {
+        args->lib_sources.array[i].source_dir = canonicalize_dir_sv(
+            args->lib_sources.array[i].source_dir, "--lib-source", program_name
+        );
+    }
+    for (size_t i = 0; i < args->lib_visibilities.len; i++) {
+        args->lib_visibilities.array[i].importer_dir = canonicalize_dir_sv(
+            args->lib_visibilities.array[i].importer_dir, "--lib-visibility", program_name
+        );
+    }
+
+    for (size_t i = 0; i < args->lib_sources.len; i++) {
+        const LibSource a = args->lib_sources.array[i];
+        for (size_t j = i + 1; j < args->lib_sources.len; j++) {
+            const LibSource b = args->lib_sources.array[j];
+            if (!SV_pp_cmp_eq(&a.name, &b.name)) {
+                continue;
+            }
+            if (SV_pp_cmp_eq(&a.version, &b.version)) {
+                fprintf(
+                    stderr,
+                    "Error: Duplicate --lib-source for '" SV_format "@" SV_format "'.\n",
+                    SV_v_args(a.name), SV_v_args(a.version)
+                );
+                print_try_help(program_name);
+                exit(1);
+            }
+            if (path_equal(a.source_dir, b.source_dir)) {
+                fprintf(
+                    stderr,
+                    "Error: --lib-source for '" SV_format "@" SV_format "' and '" SV_format "@" SV_format "' share the same directory '" SV_format "'.\n",
+                    SV_v_args(a.name), SV_v_args(a.version),
+                    SV_v_args(b.name), SV_v_args(b.version),
+                    SV_v_args(a.source_dir)
+                );
+                print_try_help(program_name);
+                exit(1);
+            }
+        }
+    }
+
+    for (size_t i = 0; i < args->lib_visibilities.len; i++) {
+        const LibVisibility vis = args->lib_visibilities.array[i];
+        bool found_source = false;
+        for (size_t j = 0; j < args->lib_sources.len; j++) {
+            const LibSource src = args->lib_sources.array[j];
+            if (SV_pp_cmp_eq(&vis.name, &src.name) && SV_pp_cmp_eq(&vis.version, &src.version)) {
+                found_source = true;
+                break;
+            }
+        }
+        if (!found_source) {
+            fprintf(
+                stderr,
+                "Error: --lib-visibility references '" SV_format "@" SV_format "', which has no matching --lib-source.\n",
+                SV_v_args(vis.name), SV_v_args(vis.version)
+            );
+            print_try_help(program_name);
+            exit(1);
+        }
+    }
+
+    for (size_t i = 0; i < args->lib_visibilities.len; i++) {
+        const LibVisibility a = args->lib_visibilities.array[i];
+        for (size_t j = i + 1; j < args->lib_visibilities.len; j++) {
+            const LibVisibility b = args->lib_visibilities.array[j];
+            if (!SV_pp_cmp_eq(&a.name, &b.name) || SV_pp_cmp_eq(&a.version, &b.version)) {
+                continue;
+            }
+            if (path_is_under(a.importer_dir, b.importer_dir) || path_is_under(b.importer_dir, a.importer_dir)) {
+                fprintf(
+                    stderr,
+                    "Error: Overlapping --lib-visibility directories for '" SV_format "@" SV_format "' ('" SV_format "') and '" SV_format "@" SV_format "' ('" SV_format "').\n",
+                    SV_v_args(a.name), SV_v_args(a.version), SV_v_args(a.importer_dir),
+                    SV_v_args(b.name), SV_v_args(b.version), SV_v_args(b.importer_dir)
+                );
+                print_try_help(program_name);
+                exit(1);
+            }
+        }
+    }
 }
 
 
@@ -198,12 +399,30 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
         }
 
         // --cc-args <args> / --cc-args=<args>
-        if (match_long_opt(args_list, &i, "--cc-args", 9, program_name, &args.cc_args)) {
+        SV cc_arg = {0};
+        if (match_long_opt(args_list, &i, "--cc-args", 9, program_name, &cc_arg)) {
+            SVList_push(&args.cc_args, cc_arg);
             continue;
         }
 
         // --ld-args <args> / --ld-args=<args>
-        if (match_long_opt(args_list, &i, "--ld-args", 9, program_name, &args.ld_args)) {
+        SV ld_arg = {0};
+        if (match_long_opt(args_list, &i, "--ld-args", 9, program_name, &ld_arg)) {
+            SVList_push(&args.ld_args, ld_arg);
+            continue;
+        }
+
+        // --lib-source <spec> / --lib-source=<spec>
+        SV lib_source_spec = {0};
+        if (match_long_opt(args_list, &i, "--lib-source", 12, program_name, &lib_source_spec)) {
+            LibSourceList_push(&args.lib_sources, parse_lib_source(lib_source_spec, program_name));
+            continue;
+        }
+
+        // --lib-visibility <spec> / --lib-visibility=<spec>
+        SV lib_visibility_spec = {0};
+        if (match_long_opt(args_list, &i, "--lib-visibility", 16, program_name, &lib_visibility_spec)) {
+            LibVisibilityList_push(&args.lib_visibilities, parse_lib_visibility(lib_visibility_spec, program_name));
             continue;
         }
 
@@ -289,7 +508,30 @@ CompilerArgs parse_args(const SVList* restrict args_list, const SV program_name)
     //     args.output_provided = true;
     // }
 
+    validate_lib_args(&args, program_name);
+
     return args;
+}
+
+
+void free_args(CompilerArgs* args) {
+    if (args == NULL) {
+        return;
+    }
+    SVList_free(&args->cc_args);
+    SVList_free(&args->ld_args);
+    for (size_t i = 0; i < args->lib_sources.len; i++) {
+        free((void*)args->lib_sources.array[i].source_dir.start);
+    }
+    for (size_t i = 0; i < args->lib_visibilities.len; i++) {
+        free((void*)args->lib_visibilities.array[i].importer_dir.start);
+    }
+    LibSourceList_free(&args->lib_sources);
+    LibVisibilityList_free(&args->lib_visibilities);
+    args->cc_args = (SVList){0};
+    args->ld_args = (SVList){0};
+    args->lib_sources = (LibSourceList){0};
+    args->lib_visibilities = (LibVisibilityList){0};
 }
 
 

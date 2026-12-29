@@ -46,6 +46,7 @@ static SV get_parent_dir(const SV file_path) {
 static SV resolve_and_canonicalize_import_path(
     const CompilerArgs* restrict compiler_args,
     const SourceInfo* restrict importing_source_info,
+    const SV importing_canon_path,
     const IR_import* restrict import_stmt,
     bool* restrict out_is_std,
     SV* restrict out_std_display_path
@@ -106,6 +107,92 @@ static SV resolve_and_canonicalize_import_path(
         }
         *out_is_std = true;
         *out_std_display_path = SV_from_str_len(display_path, display_len);
+        return SV_from_str(resolved);
+    }
+
+    const SV lib_name = segs.array[0].span.sv;
+    const LibVisibility* matched_vis = NULL;
+    for (size_t i = 0; i < compiler_args->lib_visibilities.len; i++) {
+        const LibVisibility* vis = &compiler_args->lib_visibilities.array[i];
+        if (SV_pp_cmp_eq(&vis->name, &lib_name) && path_is_under(importing_canon_path, vis->importer_dir)) {
+            matched_vis = vis;
+            break;
+        }
+    }
+
+    if (matched_vis != NULL) {
+        const LibSource* matched_src = NULL;
+        for (size_t i = 0; i < compiler_args->lib_sources.len; i++) {
+            const LibSource* src = &compiler_args->lib_sources.array[i];
+            if (SV_pp_cmp_eq(&src->name, &matched_vis->name) && SV_pp_cmp_eq(&src->version, &matched_vis->version)) {
+                matched_src = src;
+                break;
+            }
+        }
+        if (matched_src == NULL) {
+            fprintf(
+                stderr,
+                "Internal error: missing --lib-source for '" SV_format "@" SV_format "'\n",
+                SV_v_args(matched_vis->name), SV_v_args(matched_vis->version)
+            );
+            exit(1);
+        }
+
+        const SV src_dir = matched_src->source_dir;
+        size_t total_len = src_dir.len;
+        if (segs.len == 1) {
+            total_len += 1 + (sizeof("lib") - 1);
+        } else {
+            for (size_t i = 1; i < segs.len; i++) {
+                total_len += 1 + segs.array[i].span.sv.len;
+            }
+        }
+        total_len += ext_len;
+        char* raw_path = malloc(total_len + 1);
+        if (raw_path == NULL) {
+            perror("malloc");
+            exit(1);
+        }
+        size_t pos = 0;
+        memcpy(raw_path + pos, src_dir.start, src_dir.len);
+        pos += src_dir.len;
+        if (segs.len == 1) {
+            if (pos == 0 || (raw_path[pos - 1] != '/' && raw_path[pos - 1] != '\\')) {
+                raw_path[pos++] = '/';
+            }
+            memcpy(raw_path + pos, "lib", sizeof("lib") - 1);
+            pos += sizeof("lib") - 1;
+        } else {
+            for (size_t i = 1; i < segs.len; i++) {
+                if (pos == 0 || (raw_path[pos - 1] != '/' && raw_path[pos - 1] != '\\')) {
+                    raw_path[pos++] = '/';
+                }
+                const SV seg_sv = segs.array[i].span.sv;
+                memcpy(raw_path + pos, seg_sv.start, seg_sv.len);
+                pos += seg_sv.len;
+            }
+        }
+        memcpy(raw_path + pos, ".klep", ext_len);
+        pos += ext_len;
+        raw_path[pos] = '\0';
+
+        const char* resolved = path_canonicalize(raw_path);
+        if (resolved == NULL) {
+            const size_t msg_cap = total_len + 64;
+            char* msg_buf = malloc(msg_cap);
+            if (msg_buf == NULL) {
+                perror("malloc");
+                free(raw_path);
+                exit(1);
+            }
+            const int msg_len = snprintf(msg_buf, msg_cap, "failed to resolve import path '%s'", raw_path);
+            const SV msg_sv = SV_from_str_len(msg_buf, msg_len > 0 ? (size_t)msg_len : 0);
+            syntax_error(&importing_source_info->source, &importing_source_info->source_filename, &import_stmt->span.sv, &msg_sv);
+            free(msg_buf);
+            free(raw_path);
+            exit(1);
+        }
+        free(raw_path);
         return SV_from_str(resolved);
     }
 
@@ -427,6 +514,7 @@ void main_compile(const TargetInfo target_info, const SourceInfo source_info, co
             const SV import_canon_path = resolve_and_canonicalize_import_path(
                 compiler_args,
                 &current_source_info,
+                modules.array[unparsed_idx].canonical_path,
                 &imports.array[n],
                 &import_is_std,
                 &import_std_display_path

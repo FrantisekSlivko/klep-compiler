@@ -1,0 +1,9 @@
+import std::io::{*};
+import v1::sub::{get_v1};
+import v2::sub::{get_v2};
+import helper::{local_val};
+
+Int32 main() {
+    print!("v1=", get_v1(), " v2=", get_v2(), " helper=", local_val(), "\n");
+    return 0;
+}

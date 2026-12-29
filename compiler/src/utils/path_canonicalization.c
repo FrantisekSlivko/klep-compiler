@@ -142,3 +142,22 @@ SV path_relative_to_base(const SV canonical_path, const SV canonical_base_dir) {
         canonical_path.len - canonical_base_dir.len - 1
     );
 }
+
+bool path_equal(const SV a, const SV b) {
+    if (a.len != b.len) {
+        return false;
+    }
+    return path_prefix_matches(a.start, b.start, a.len);
+}
+
+bool path_is_under(const SV path, const SV dir) {
+    if (dir.len == 0 || path.len < dir.len) {
+        return false;
+    }
+    if (!path_prefix_matches(path.start, dir.start, dir.len)) {
+        return false;
+    }
+    return path.len == dir.len
+        || path_is_sep(dir.start[dir.len - 1])
+        || path_is_sep(path.start[dir.len]);
+}

@@ -1,0 +1,5 @@
+import crypto::{ver};
+
+Int32 main() {
+    return ver();
+}

@@ -1,0 +1,14 @@
+// TEST: run
+// EXPECT_EXIT: 0
+// ARGS: --cc-args "-DFOO=10" --cc-args "-DBAR=32" --ld-args "-x c" --ld-args "csrc/helper.c" --ld-args "-x none"
+
+import std::io::{*};
+
+extern int c_sum()
+    into
+    Int32 c_sum();
+
+Int32 main() {
+    print!("sum=", c_sum(), "\n");
+    return 0;
+}

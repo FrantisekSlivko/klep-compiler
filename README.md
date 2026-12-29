@@ -163,29 +163,32 @@ Klep compiler 0.1.0
 Usage: klepc [options] <input.klep>
 
 Options:
-  -o, --output <file>   Output executable path (default: a.out)
-  --cc-bin <path>       C compiler binary (default: gcc)
-  --cc-args <args>      Extra C compiler args, shell-split at end; repeating overwrites (default: none)
-  --ld-args <args>      Extra linker args, shell-split at end of link; repeating overwrites (default: none)
-  --keep-temps          Keep temporary stdlib object file and print its path
-  --verbose             Print all executed commands
-  --qbe-bin <path>      QBE binary (default: qbe)
-  --qbe-target <name>   QBE target, see 'qbe -h' (default: platform default)
-  --emit-ssa <file>     Write QBE SSA IR to <file> and continue (default: not emitted)
-  --emit-asm <file>     Write assembly to <file> and continue (default: not emitted)
-  --std-path <dir>      Standard library directory (default: exe-relative / KLEP_STD_DIR)
-  --stop-after <stage>  Halt compilation after stage: hir, mir, ssa, asm
-  -h, --help            Show this help and exit
-  -v, --version         Show version and exit
+  -o, --output <file>      Output executable path (default: a.out)
+  --cc-bin <path>          C compiler binary (default: gcc)
+  --cc-args <args>         Extra C compiler args, shell-split at end; repeating appends (default: none)
+  --ld-args <args>         Extra linker args, shell-split at end of link; repeating appends (default: none)
+  --lib-source <spec>      Map library 'NAME@VERSION=SOURCE_DIRECTORY'; repeating appends
+  --lib-visibility <spec>  Allow library 'IMPORTER_DIRECTORY=NAME@VERSION'; repeating appends
+  --keep-temps             Keep temporary stdlib object file and print its path
+  --verbose                Print all executed commands
+  --qbe-bin <path>         QBE binary (default: qbe)
+  --qbe-target <name>      QBE target, see 'qbe -h' (default: platform default)
+  --emit-ssa <file>        Write QBE SSA IR to <file> and continue (default: not emitted)
+  --emit-asm <file>        Write assembly to <file> and continue (default: not emitted)
+  --std-path <dir>         Standard library directory (default: exe-relative / KLEP_STD_DIR)
+  --stop-after <stage>     Halt compilation after stage: hir, mir, ssa, asm
+  -h, --help               Show this help and exit
+  -v, --version            Show version and exit
 
   Long options taking a value also accept '--option=<value>'.
 
 Debug options:
-  --emit-hir            Print HIR to stdout and continue
-  --emit-mir            Print MIR to stdout and continue
+  --emit-hir               Print HIR to stdout and continue
+  --emit-mir               Print MIR to stdout and continue
 
 Arguments:
-  <input.klep>          Klep source file to compile (required)
+  <input.klep>             Klep source file to compile (required)
+
 ```
 
 example of cross-platform compilation:

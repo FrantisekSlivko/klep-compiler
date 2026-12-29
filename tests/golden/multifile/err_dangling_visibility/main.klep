@@ -1,0 +1,6 @@
+// TEST: error
+// ARGS: --lib-visibility "app=crypto@1.0"
+
+Int32 main() {
+    return 0;
+}

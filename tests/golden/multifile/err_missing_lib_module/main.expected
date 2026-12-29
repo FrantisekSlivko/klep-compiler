@@ -1,0 +1,4 @@
+
+app/main.klep:1:1: error: failed to resolve import path '<GOLDEN_DIR>/multifile/err_missing_lib_module/empty_lib/lib.klep'
+  import crypto::{ver};
+  ^^^^^^^^^^^^^^^^^^^^^

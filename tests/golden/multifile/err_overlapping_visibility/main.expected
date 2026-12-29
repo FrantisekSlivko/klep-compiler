@@ -1,0 +1,2 @@
+Error: Overlapping --lib-visibility directories for 'crypto@1.0' ('<GOLDEN_DIR>/multifile/err_overlapping_visibility/app') and 'crypto@2.0' ('<GOLDEN_DIR>/multifile/err_overlapping_visibility/app/sub').
+Try '<COMPILER> --help' for more information.
