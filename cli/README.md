@@ -19,22 +19,28 @@ Running `klep` with no arguments prints the help message to `stdout` and exits w
 
 ## Subcommands
 
-> **Note:** All subcommands are currently parsed and validated as stubs that print a `"not implemented yet"` message and exit with `0`.
+> **Note:** `new` and `init` are implemented. `build` and `run` are currently parsed and validated as stubs that print a `"not implemented yet"` message and exit with `0`.
 
 ### `klep new <name>`
 
-Creates a new empty Klep project in a new directory named `<name>`.
+Creates a new Klep project in a new directory named `<name>`, generating `klep.toml` and `src/main.klep`.
 
 - **Arguments:**
   - `<name>` (required): Name/path of the project directory to create. Cannot start with `-`.
-- **Errors:** Missing `<name>`, passing an option-like value starting with `-`, or providing extra positional arguments prints an error to `stderr` and exits with `1`.
+- **Generated files:**
+  - `<name>/klep.toml`: Cargo-style manifest with `[package]` (`name`, `version = "0.1.0"`, commented `# authors = [...]`) and `[dependencies]`.
+  - `<name>/src/main.klep`: Runnable `"Hello, world!"` entrypoint.
+- **Errors:** Missing `<name>`, passing an option-like value starting with `-`, providing extra positional arguments, an invalid package name (e.g. `.` or `/`), or an already existing `<name>` path prints an error to `stderr` and exits with `1`.
 
 ### `klep init`
 
-Creates a new empty Klep project inside the current working directory.
+Creates a new Klep project inside the current working directory, generating `klep.toml` and `src/main.klep` (preserving an existing `src/main.klep` if one already exists).
 
 - **Arguments:** None.
-- **Errors:** Any unexpected positional argument prints an error to `stderr` and exits with `1`.
+- **Generated files:**
+  - `klep.toml`: Cargo-style manifest using the current directory name (falling back to `"klep_project"` if empty).
+  - `src/main.klep`: Runnable `"Hello, world!"` entrypoint (created only if it does not already exist).
+- **Errors:** Any unexpected positional argument, or an already existing `klep.toml` in the current directory, prints an error to `stderr` and exits with `1`.
 
 ### `klep build`
 

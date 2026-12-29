@@ -1,5 +1,6 @@
 import std::io::{*};
 import args::{*};
+import project::{cmd_new, cmd_init};
 
 Int32 main(Slice<Slice<Char>> args) {
     mut Slice<Char> prog = "klep";
@@ -20,12 +21,10 @@ Int32 main(Slice<Slice<Char>> args) {
                     return 0;
                 }
                 Command::New(name) => {
-                    print!("'klep new ", name, "' is not implemented yet.\n");
-                    return 0;
+                    return cmd_new(name);
                 }
                 Command::Init => {
-                    print!("'klep init' is not implemented yet.\n");
-                    return 0;
+                    return cmd_init();
                 }
                 Command::Build => {
                     print!("'klep build' is not implemented yet.\n");

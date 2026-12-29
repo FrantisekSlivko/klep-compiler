@@ -95,7 +95,7 @@ def normalize_output(
     text = ANSI_ESCAPE_RE.sub("", text)
 
     if std_dir is None:
-        std_dir = golden_dir.resolve().parent.parent / "std"
+        std_dir = golden_dir.resolve().parent.parent.parent / "std"
 
     replacements: dict[str, str] = {}
     pairs: list[tuple[Path, str]] = [(golden_dir, "<GOLDEN_DIR>"), (std_dir, "<STD_DIR>")]
@@ -328,7 +328,7 @@ def main() -> None:
     input_path = Path(args.input)
     expected_path = Path(args.expected)
     golden_dir = Path(__file__).resolve().parent / "golden"
-    std_dir = Path(__file__).resolve().parent.parent / "std"
+    std_dir = Path(__file__).resolve().parent.parent.parent / "std"
 
     mode, expect_exit, expect_no_warnings, extra_args, entry_rel = parse_directives(input_path, golden_dir)
     actual = run_test(

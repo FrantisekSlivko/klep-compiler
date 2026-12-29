@@ -25,7 +25,7 @@ target_compile_definitions(klepc PRIVATE KLEP_STD_DIR="${CMAKE_CURRENT_SOURCE_DI
 include(CTest)
 
 if(BUILD_TESTING)
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../tests ${CMAKE_CURRENT_BINARY_DIR}/tests)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../tests/compiler ${CMAKE_CURRENT_BINARY_DIR}/tests)
 endif()
 
 

@@ -47,6 +47,7 @@ add_custom_command(
     $<TARGET_OBJECTS:tomlc17>
     "${CMAKE_CURRENT_SOURCE_DIR}/src/main.klep"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/args.klep"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/project.klep"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/toml.klep"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   COMMENT "Compiling Klep CLI executable with klepc"
@@ -54,3 +55,8 @@ add_custom_command(
 )
 
 add_custom_target(cli_app ALL DEPENDS "${CLI_EXECUTABLE}")
+
+include(CTest)
+if(BUILD_TESTING)
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../tests/cli ${CMAKE_CURRENT_BINARY_DIR}/tests)
+endif()

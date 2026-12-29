@@ -1,0 +1,144 @@
+import std::io::{*};
+import std::fs::{exists, create_dir_all, write_file, current_dir};
+import std::path::{join, file_name};
+import std::string::{eq, concat};
+
+Slice<Char> io_error_message(IoError err) {
+    match err {
+        IoError::NotFound => { return "not found"; }
+        IoError::PermissionDenied => { return "permission denied"; }
+        IoError::AlreadyExists => { return "already exists"; }
+        IoError::InvalidInput => { return "invalid input"; }
+        IoError::IsADirectory => { return "is a directory"; }
+        IoError::IoError => { return "I/O error"; }
+        IoError::OutOfMemory => { return "out of memory"; }
+    }
+}
+
+Void print_io_error(Slice<Char> context, IoError err) {
+    write!(stderr(), "error: ", context, ": ", io_error_message(err), "\n");
+}
+
+Bool is_valid_pkg_name(Slice<Char> name) {
+    if name.len == 0 {
+        return false;
+    }
+    if eq(name, ".") || eq(name, "..") {
+        return false;
+    }
+    mut Uint32 i = 0;
+    while i < name.len {
+        Char c = name[i];
+        if c == '"' || c == '\\' || c == '\n' || c == '\r' || c == '\0' {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+List<Char> build_manifest_toml(Slice<Char> name) {
+    return concat!(
+        "[package]\n",
+        "name = \"", name, "\"\n",
+        "version = \"0.1.0\"\n",
+        "# authors = [\"Your Name <you@example.com>\"]\n\n",
+        "[dependencies]\n"
+    );
+}
+
+Slice<Char> default_main_klep() {
+    return "import std::io::{*};\n\nInt32 main() {\n    print!(\"Hello, world!\\n\");\n    return 0;\n}\n";
+}
+
+Int32 write_project_files(Slice<Char> root_dir, Slice<Char> pkg_name) {
+    List<Char> src_dir = join(root_dir, "src");
+    Result<Unit, IoError> dir_res = create_dir_all(src_dir);
+    match dir_res {
+        Result::Err(err) => {
+            print_io_error("failed to create src directory", err);
+            return 1;
+        }
+        Result::Ok(_) => {}
+    }
+
+    List<Char> manifest_path = join(root_dir, "klep.toml");
+    List<Char> manifest_content = build_manifest_toml(pkg_name);
+    Result<Unit, IoError> manifest_res = write_file(manifest_path, manifest_content);
+    match manifest_res {
+        Result::Err(err) => {
+            print_io_error("failed to write klep.toml", err);
+            return 1;
+        }
+        Result::Ok(_) => {}
+    }
+
+    List<Char> main_path = join(src_dir, "main.klep");
+    if !exists(main_path) {
+        Result<Unit, IoError> main_res = write_file(main_path, default_main_klep());
+        match main_res {
+            Result::Err(err) => {
+                print_io_error("failed to write src/main.klep", err);
+                return 1;
+            }
+            Result::Ok(_) => {}
+        }
+    }
+
+    return 0;
+}
+
+Int32 cmd_new(Slice<Char> target) {
+    if target.len == 0 {
+        write!(stderr(), "error: project name cannot be empty\n");
+        return 1;
+    }
+
+    List<Char> pkg_name = file_name(target);
+    if !is_valid_pkg_name(pkg_name) {
+        write!(stderr(), "error: invalid project name '", target, "'\n");
+        return 1;
+    }
+
+    if exists(target) {
+        write!(stderr(), "error: destination '", target, "' already exists\n");
+        return 1;
+    }
+
+    Int32 status = write_project_files(target, pkg_name);
+    if status != 0 {
+        return status;
+    }
+
+    print!("Created Klep project '", pkg_name, "' at '", target, "'\n");
+    return 0;
+}
+
+Int32 cmd_init() {
+    if exists("klep.toml") {
+        write!(stderr(), "error: `klep.toml` already exists in the current directory\n");
+        return 1;
+    }
+
+    Result<List<Char>, IoError> cwd_res = current_dir();
+    match cwd_res {
+        Result::Err(err) => {
+            print_io_error("failed to determine current directory", err);
+            return 1;
+        }
+        Result::Ok(cwd) => {
+            mut List<Char> pkg_name = file_name(cwd);
+            if !is_valid_pkg_name(pkg_name) {
+                pkg_name = concat!("klep_project");
+            }
+
+            Int32 status = write_project_files(".", pkg_name);
+            if status != 0 {
+                return status;
+            }
+
+            print!("Initialized Klep project '", pkg_name, "'\n");
+            return 0;
+        }
+    }
+}

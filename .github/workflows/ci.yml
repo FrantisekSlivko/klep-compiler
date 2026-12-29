@@ -119,6 +119,12 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0
         run: cmake --build build-cli --parallel
 
+      - name: Run CLI CTest
+        env:
+          PYTHONUTF8: "1"
+          ASAN_OPTIONS: detect_leaks=0
+        run: ctest --test-dir build-cli --output-on-failure
+
       - name: Verify QBE (Windows)
         if: runner.os == 'Windows'
         run: |
