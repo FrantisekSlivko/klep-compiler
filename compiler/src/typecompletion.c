@@ -1072,7 +1072,6 @@ TC_TypeTable close_type_table(
 
         for (size_t n = 0; n < table->enums.len; n++) {
             const IR_enumdef ed = table->enums.array[n];
-            TC_enumdef* out_ed = &nct.enums.array[enum_offset + n];
 
             if (ed.has_backing_type) {
                 const TC_typeid resolved_backing = resolve_tc_type_no_layout(
@@ -1089,9 +1088,8 @@ TC_TypeTable close_type_table(
                     syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &msg);
                     exit(1);
                 }
-                out_ed->backing_type = resolved_backing.info.primitive;
-
-                const TC_Primitive_TY bt = out_ed->backing_type;
+                const TC_Primitive_TY bt = resolved_backing.info.primitive;
+                nct.enums.array[enum_offset + n].backing_type = bt;
                 if (bt == TC_Primitive__Bool && ed.variants.len > 2) {
                     const SV msg = SV_from_str("Bool primitive enum cannot have more than 2 variants");
                     syntax_error(&mod_source_info->source, &mod_source_info->source_filename, &ed.name.span.sv, &msg);
@@ -1147,7 +1145,7 @@ TC_TypeTable close_type_table(
                 };
 
                 if (ed.has_backing_type) {
-                    const TC_Primitive_TY bt = out_ed->backing_type;
+                    const TC_Primitive_TY bt = nct.enums.array[enum_offset + n].backing_type;
                     const SV* err_sv = variant.has_explicit_value ? &variant.value_span.sv : &variant.name.span.sv;
 
                     if (bt == TC_Primitive__Bool) {
@@ -1270,7 +1268,7 @@ TC_TypeTable close_type_table(
                     }
 
                     for (size_t j = 0; j < k; j++) {
-                        const TC_enumdef_variant* prev_var = &out_ed->variants.array[j];
+                        const TC_enumdef_variant* prev_var = &nct.enums.array[enum_offset + n].variants.array[j];
                         bool dup = false;
                         if (bt == TC_Primitive__Float32 || bt == TC_Primitive__Float64) {
                             dup = (prev_var->backing_val.float_val == tc_var.backing_val.float_val);
@@ -1290,7 +1288,7 @@ TC_TypeTable close_type_table(
                     }
                 }
 
-                TC_enumdef_variant_LIST_push(&out_ed->variants, tc_var);
+                TC_enumdef_variant_LIST_push(&nct.enums.array[enum_offset + n].variants, tc_var);
             }
         }
         enum_offset += table->enums.len;

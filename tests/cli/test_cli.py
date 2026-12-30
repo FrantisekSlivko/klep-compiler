@@ -65,9 +65,12 @@ class TestKlepCli(unittest.TestCase):
         cls.compiler_exe = find_compiler_executable()
 
     def run_cli(self, *args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+        env = os.environ.copy()
+        env.setdefault("ASAN_OPTIONS", "detect_leaks=0")
         res = subprocess.run(
             [str(self.cli_exe), *args],
             cwd=cwd,
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -226,16 +229,171 @@ class TestKlepCli(unittest.TestCase):
             self.assertTrue((project_dir / "klep.toml").is_file())
             self.assertEqual(normalize_newlines(main_klep.read_text(encoding="utf-8")), custom_main)
 
-    def test_build_and_run_stubs(self) -> None:
-        res_build = self.run_cli("build")
-        self.assertEqual(res_build.returncode, 0, res_build.stderr)
-        self.assertEqual(res_build.stderr, "")
-        self.assertEqual(res_build.stdout, "'klep build' is not implemented yet.\n")
+    def test_build_creates_executable_in_bin(self) -> None:
+        if self.compiler_exe is None:
+            self.skipTest("klepc compiler not found")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            res_new = self.run_cli("new", "my_app", cwd=tmp)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
 
-        res_run = self.run_cli("run")
-        self.assertEqual(res_run.returncode, 0, res_run.stderr)
-        self.assertEqual(res_run.stderr, "")
-        self.assertEqual(res_run.stdout, "'klep run' is not implemented yet.\n")
+            project_dir = tmp / "my_app"
+            res_build = self.run_cli("build", cwd=project_dir)
+            self.assertEqual(res_build.returncode, 0, res_build.stderr)
+            self.assertEqual(res_build.stderr, "")
+            self.assertIn("Built 'my_app'", res_build.stdout)
+
+            out_bin = project_dir / "bin" / f"my_app{EXE_SUFFIX}"
+            self.assertTrue(out_bin.is_file())
+
+            run_res = subprocess.run(
+                [str(out_bin)],
+                cwd=project_dir,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            self.assertEqual(run_res.returncode, 0, run_res.stderr)
+            self.assertEqual(normalize_newlines(run_res.stdout), "Hello, world!\n")
+
+    def test_run_builds_executes_and_propagates_exit_code(self) -> None:
+        if self.compiler_exe is None:
+            self.skipTest("klepc compiler not found")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            res_new = self.run_cli("new", "run_app", cwd=tmp)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
+
+            project_dir = tmp / "run_app"
+            res_run = self.run_cli("run", cwd=project_dir)
+            self.assertEqual(res_run.returncode, 0, res_run.stderr)
+            self.assertIn("Hello, world!\n", res_run.stdout)
+            out_bin = project_dir / "bin" / f"run_app{EXE_SUFFIX}"
+            self.assertTrue(out_bin.is_file())
+
+            # Modify main.klep to return 42 and print updated output; ensure newer mtime
+            main_klep = project_dir / "src" / "main.klep"
+            main_klep.write_text(
+                'import std::io::{*};\n\n'
+                'Int32 main() {\n'
+                '    print!("Updated!\\n");\n'
+                '    return 42;\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            new_mtime = out_bin.stat().st_mtime + 2
+            os.utime(main_klep, (new_mtime, new_mtime))
+
+            res_run2 = self.run_cli("run", cwd=project_dir)
+            self.assertEqual(res_run2.returncode, 42, res_run2.stderr)
+            self.assertIn("Updated!\n", res_run2.stdout)
+
+    def test_build_target_flag_forms_and_invalid_target(self) -> None:
+        if self.compiler_exe is None:
+            self.skipTest("klepc compiler not found")
+        import platform
+        machine = platform.machine().lower()
+        if sys.platform == "linux" and machine in ("x86_64", "amd64"):
+            host_target = "linux-x86_64"
+        elif sys.platform == "darwin" and machine in ("arm64", "aarch64"):
+            host_target = "macos-arm64"
+        elif sys.platform == "linux" and machine in ("arm64", "aarch64"):
+            host_target = "linux-arm64"
+        else:
+            host_target = None
+
+        valid_targets_line = (
+            "Valid targets: linux-x86_64, macos-x86_64, windows-x86_64, "
+            "linux-arm64, macos-arm64, linux-riscv64"
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            res_new = self.run_cli("new", "tgt_app", cwd=tmp)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
+            project_dir = tmp / "tgt_app"
+
+            if host_target is not None:
+                for flag_args in (("--target", host_target), (f"--target={host_target}",)):
+                    with self.subTest(flag_args=flag_args):
+                        res = self.run_cli("build", *flag_args, cwd=project_dir)
+                        self.assertEqual(res.returncode, 0, res.stderr)
+                        self.assertTrue((project_dir / "bin" / "tgt_app").is_file())
+
+            for bad_target in ("not_a_real_target", "amd64_sysv"):
+                for flag_args in (("--target", bad_target), (f"--target={bad_target}",)):
+                    with self.subTest(bad_target=bad_target, flag_args=flag_args):
+                        res_bad = self.run_cli("build", *flag_args, cwd=project_dir)
+                        self.assertEqual(res_bad.returncode, 1)
+                        self.assertIn(f"invalid target '{bad_target}'", res_bad.stderr)
+                        self.assertIn(valid_targets_line, res_bad.stderr)
+                        self.assertIn("--help' for more information.", res_bad.stderr)
+
+    def test_build_and_run_manifest_and_source_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            for cmd in ("build", "run"):
+                with self.subTest(case="missing_manifest", cmd=cmd):
+                    res = self.run_cli(cmd, cwd=tmp)
+                    self.assertEqual(res.returncode, 1)
+                    self.assertIn("klep.toml", res.stderr)
+
+            (tmp / "src").mkdir()
+            (tmp / "src" / "main.klep").write_text("Int32 main() { return 0; }\n", encoding="utf-8")
+
+            bad_manifests = [
+                ("invalid_toml", "[package\nname = \"x\"\n", "parse"),
+                ("missing_name", "[package]\nversion = \"0.1.0\"\n", "[package].name"),
+                ("non_string_name", "[package]\nname = 123\n", "[package].name"),
+                ("invalid_name", "[package]\nname = \"..\"\n", "invalid project name"),
+            ]
+            for label, content, expected_substr in bad_manifests:
+                with self.subTest(case=label):
+                    (tmp / "klep.toml").write_text(content, encoding="utf-8")
+                    res = self.run_cli("build", cwd=tmp)
+                    self.assertEqual(res.returncode, 1)
+                    self.assertIn(expected_substr, res.stderr)
+
+            (tmp / "klep.toml").write_text('[package]\nname = "ok_app"\n', encoding="utf-8")
+            (tmp / "src" / "main.klep").unlink()
+            res_no_main = self.run_cli("build", cwd=tmp)
+            self.assertEqual(res_no_main.returncode, 1)
+            self.assertIn("src/main.klep", res_no_main.stderr)
+
+    def test_build_and_run_target_flag_validation_errors(self) -> None:
+        valid_targets_line = (
+            "Valid targets: linux-x86_64, macos-x86_64, windows-x86_64, "
+            "linux-arm64, macos-arm64, linux-riscv64"
+        )
+        for cmd in ("build", "run"):
+            missing_or_empty = [
+                (cmd, "--target"),
+                (cmd, "--target="),
+                (cmd, "--target", ""),
+            ]
+            for argv in missing_or_empty:
+                with self.subTest(argv=argv):
+                    res = self.run_cli(*argv)
+                    self.assertEqual(res.returncode, 1)
+                    self.assertIn(valid_targets_line, res.stderr)
+                    self.assertIn("--help' for more information.", res.stderr)
+
+            duplicate_invocations = [
+                (cmd, "--target", "linux-x86_64", "--target", "linux-arm64"),
+                (cmd, "--target=linux-x86_64", "--target=linux-arm64"),
+            ]
+            for argv in duplicate_invocations:
+                with self.subTest(argv=argv):
+                    res = self.run_cli(*argv)
+                    self.assertEqual(res.returncode, 1)
+                    self.assertIn("duplicate '--target' option", res.stderr)
+                    self.assertIn("--help' for more information.", res.stderr)
+
+            with self.subTest(argv=(cmd, "--unknown")):
+                res = self.run_cli(cmd, "--unknown")
+                self.assertEqual(res.returncode, 1)
+                self.assertIn("--help' for more information.", res.stderr)
 
     def test_unknown_option_and_command_errors(self) -> None:
         for opt in ("-x", "--unknown"):

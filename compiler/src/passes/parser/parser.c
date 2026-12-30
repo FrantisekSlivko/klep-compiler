@@ -837,7 +837,7 @@ IR_SSA_binding_LIST P_PHI_CONDITIONAL_BRANCHING_MERGER(Parser* restrict p, const
     return out;
 }
 
-void P_get_if_stmt(Parser* p) {
+bool P_get_if_stmt(Parser* p) {
     const Token if_kw = P_next_token(p);
     if (!Token_cmp(if_kw, "if")) {
         INTERNAL_ERROR("should be 'if' (from calling this fn)")
@@ -861,6 +861,8 @@ void P_get_if_stmt(Parser* p) {
     size_t else_section_end_block;
 
     size_t after_block;
+    bool if_term = P_block_is_terminated(p, if_section_end_block);
+    bool els_term = false;
 
     if (P_has_next(p)) {
         const Token nx = P_peek_token(p);
@@ -874,7 +876,7 @@ void P_get_if_stmt(Parser* p) {
 
             IR_SSA_binding_LIST* cur = P_get_current_block_bindings(p);
             IR_SSA_binding_LIST_free(cur);
-            if (!P_block_is_terminated(p, if_section_end_block)) {
+            if (!if_term) {
                 *cur = P_PHI_CONDITIONAL_BRANCHING_MERGER(
                     p, &cmp_bindings, block_with_cmp, &if_bindings, if_section_end_block,
                     P_span(p, if_kw)
@@ -902,8 +904,7 @@ void P_get_if_stmt(Parser* p) {
 
             after_block = P_get_current_block_index(p);
 
-            const bool if_term = P_block_is_terminated(p, if_section_end_block);
-            const bool els_term = P_block_is_terminated(p, else_section_end_block);
+            els_term = P_block_is_terminated(p, else_section_end_block);
 
 
             IR_SSA_binding_LIST* cur = P_get_current_block_bindings(p);
@@ -924,13 +925,10 @@ void P_get_if_stmt(Parser* p) {
             P_append_block_with_bindings(p, IR_SSA_bindings_deep_clone(&cmp_bindings));
             else_section_start_block = P_get_current_block_index(p);
 
-            P_get_if_stmt(p);
+            els_term = P_get_if_stmt(p);
 
             else_section_end_block = P_get_current_block_index(p);
             const IR_SSA_binding_LIST else_bindings = *P_get_current_block_bindings(p);
-
-            const bool if_term = P_block_is_terminated(p, if_section_end_block);
-            const bool els_term = P_block_is_terminated(p, else_section_end_block);
 
             P_append_block(p);
 
@@ -978,7 +976,7 @@ end:
                         }
                     });
 
-    if (!P_block_is_terminated(p, if_section_end_block)) {
+    if (!if_term) {
         P_emit_to_block(p, if_section_end_block, (IR_instr){
                             .ty = IR_INST_TY__JUMP,
                             .info.jump = {after_block}
@@ -986,13 +984,15 @@ end:
     }
 
     if (else_section_end_block != after_block) {
-        if (!P_block_is_terminated(p, else_section_end_block)) {
+        if (!els_term && !P_block_is_terminated(p, else_section_end_block)) {
             P_emit_to_block(p, else_section_end_block, (IR_instr){
                                 .ty = IR_INST_TY__JUMP,
                                 .info.jump = {after_block}
                             }, (IR_instr_error_info){.kind = IR_IEI_none});
         }
     }
+
+    return if_term && els_term;
 }
 
 void P_get_while_stmt(Parser* p) {
@@ -1046,21 +1046,31 @@ void P_get_while_stmt(Parser* p) {
 
 
     // now resolve phis
-    for (size_t n = 0; n < block_end_bindings.len; n++) {
-        for (size_t k = 0; k < header_temp_bindings.len; k++) {
-            if (block_end_bindings.array[n].variable.identifier == header_temp_bindings.array[k].variable.identifier) {
-                IR_temporal intake_temporal = {.val = 0};
-                bool intake_temporal_found = false;
-                if (pre_header_bindings.array[n].variable.identifier == header_temp_bindings.array[k].variable.
-                    identifier) {
-                    intake_temporal = pre_header_bindings.array[n].bind;
-                    intake_temporal_found = true;
-                }
-                if (!intake_temporal_found) {
-                    INTERNAL_ERROR("binding disappeared 1n | while SSA phi post calc")
-                }
+    for (size_t k = 0; k < header_temp_bindings.len; k++) {
+        IR_temporal intake_temporal = {.val = 0};
+        bool intake_temporal_found = false;
+        for (size_t m = 0; m < pre_header_bindings.len; m++) {
+            if (pre_header_bindings.array[m].variable.identifier == header_temp_bindings.array[k].variable.identifier) {
+                intake_temporal = pre_header_bindings.array[m].bind;
+                intake_temporal_found = true;
+                break;
+            }
+        }
+        if (!intake_temporal_found) {
+            INTERNAL_ERROR("binding disappeared 1n | while SSA phi post calc")
+        }
 
-                if (block_end_bindings.array[n].bind.val == header_temp_bindings.array[k].bind.val) {
+        IR_temporal end_temporal = {.val = 0};
+        bool end_temporal_found = false;
+        for (size_t n = 0; n < block_end_bindings.len; n++) {
+            if (block_end_bindings.array[n].variable.identifier == header_temp_bindings.array[k].variable.identifier) {
+                end_temporal = block_end_bindings.array[n].bind;
+                end_temporal_found = true;
+                break;
+            }
+        }
+
+        if (!end_temporal_found || end_temporal.val == header_temp_bindings.array[k].bind.val) {
                     // should patch all usage of 'header_temp_bindings.array[k].bind.val' with 'intake_temporal'
                     // header_block_start - body_blocks_end
 
@@ -1308,7 +1318,7 @@ void P_get_while_stmt(Parser* p) {
 
                     IR_temporal_block_phi_record_LIST_push(args, (IR_temporal_block_phi_record){
                                                                .block = body_blocks_end,
-                                                               .temp = block_end_bindings.array[n].bind
+                                                               .temp = end_temporal
                                                            });
 
                     // block_end + pre_header merge
@@ -1323,10 +1333,6 @@ void P_get_while_stmt(Parser* p) {
                                               .info.phi = {while_kw_span}
                                           });
                 }
-
-                break;
-            }
-        }
     }
 
 
@@ -2328,6 +2334,7 @@ IR_temporal P_match_partial_case_eval(Parser* restrict p, const Pattern pat, con
                                 .ty = IR_INST_TY__ENUM_VARIANT_NUMBER_FROM_TYPE,
                                 .info.enum_variant_number_from_type = {
                                     .dest = v2,
+                                    .enum_src = in_value_temp,
                                     .enum_name = enum_name,
                                     .variant_name = variant_name
                                 }
@@ -2984,7 +2991,7 @@ void P_get_code_section(Parser* p) {
         )) {
         // not
     } else {
-        const IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
+        IR_SSA_binding_LIST* bindings = P_get_current_block_bindings(p);
         for (size_t v = pop->variables.len; v-- > 0;) {
             if (pop->variables.array[v].is_pattern_binding) continue;
             for (size_t b = 0; b < bindings->len; b++) {
@@ -3005,6 +3012,20 @@ void P_get_code_section(Parser* p) {
                            .info.drop = {.span = P_span(p, P_peek_token(p))}
                        });
                 break;
+            }
+        }
+        // Remove variables declared in this scope from the block's SSA bindings so
+        // sibling branches declaring the same name (possibly with different types)
+        // are not merged by P_PHI_CONDITIONAL_BRANCHING_MERGER.
+        for (size_t v = 0; v < pop->variables.len; v++) {
+            for (size_t b = 0; b < bindings->len; b++) {
+                if (bindings->array[b].variable.identifier == pop->variables.array[v].name.identifier) {
+                    for (size_t s = b + 1; s < bindings->len; s++) {
+                        bindings->array[s - 1] = bindings->array[s];
+                    }
+                    bindings->len--;
+                    break;
+                }
             }
         }
     }

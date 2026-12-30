@@ -1,0 +1,35 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+import std::string::{*};
+
+generic Slice<Char> pick_arr<T>(Array<T, 3> a) {
+    return "array";
+}
+
+generic Slice<Char> pick_arr<T>(Slice<T> s) {
+    return "slice";
+}
+
+generic Slice<Char> pick_mutref_or_slice<T>(MutRef<List<T>> l) {
+    return "mutref";
+}
+
+generic Slice<Char> pick_mutref_or_slice<T>(Slice<T> s) {
+    return "slice";
+}
+
+Int main() {
+    mut List<Char> out = ['a', 'b'];
+    List<Char> full = concat!(out, ".exe");
+    print!(full, "\n");
+
+    Array<Int32, 3> arr = [1, 2, 3];
+    print!(pick_arr(arr), "\n");
+
+    List<Int32> nums = [10, 20];
+    print!(pick_mutref_or_slice(nums), "\n");
+
+    return 0;
+}

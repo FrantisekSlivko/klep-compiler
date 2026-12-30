@@ -1,0 +1,33 @@
+enum Status {
+    Pending,
+    Ok,
+    Err,
+}
+
+enum Code: Int32 {
+    Alpha = 99,
+    Beta = 42,
+}
+
+Int32 eval(Status s) {
+    match s {
+        Status::Ok => { return 10; }
+        Status::Err => { return 20; }
+        Status::Pending => { return 30; }
+    }
+    return -1;
+}
+
+Int32 check_b() {
+    Status s = new Status::Pending;
+    return eval(s);
+}
+
+Int32 check_b_backed() {
+    Code c = new Code::Beta;
+    match c {
+        Code::Alpha => { return 1000; }
+        Code::Beta => { return 2000; }
+    }
+    return -1;
+}

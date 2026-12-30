@@ -704,15 +704,40 @@ uint64_t calc_type_specificity(const IR_typeuse* t, const SpannedIdentifier_LIST
 typedef struct {
     IR_generic_function* gf;
     size_t auto_refs;
+    size_t slice_borrows;
     size_t auto_derefs;
     size_t penalty;
 } ViableGenericCandidate;
+
+static bool is_generic_slice_borrow_conversion(const IR_typeuse* param_type, const TC_typeid* arg_t) {
+    if (param_type->tt_ty == IR_TY_Slice) {
+        TC_typeid t = *arg_t;
+        while (t.ty == TC_TY_Ref || t.ty == TC_TY_MutRef || t.ty == TC_TY_Box) {
+            t = *t.info.contained;
+        }
+        return t.ty == TC_TY_List || t.ty == TC_TY_Array;
+    }
+    if (param_type->tt_ty == IR_TY_MutSlice) {
+        TC_typeid t = *arg_t;
+        while (t.ty == TC_TY_MutRef || t.ty == TC_TY_Box) {
+            t = *t.info.contained;
+        }
+        return t.ty == TC_TY_List;
+    }
+    return false;
+}
 
 static bool generic_candidate_dominates(const ViableGenericCandidate* a, const ViableGenericCandidate* b) {
     if (a->auto_refs < b->auto_refs) {
         return true;
     }
     if (a->auto_refs > b->auto_refs) {
+        return false;
+    }
+    if (a->slice_borrows < b->slice_borrows) {
+        return true;
+    }
+    if (a->slice_borrows > b->slice_borrows) {
         return false;
     }
     if (a->auto_derefs < b->auto_derefs) {
@@ -835,6 +860,7 @@ OverloadResolutionResult resolve_function_overload(
         TC_GenericArgMap_LIST_free(&map);
         if (b) {
             size_t cand_auto_refs = 0;
+            size_t cand_slice_borrows = 0;
             size_t cand_penalty = cand_auto_derefs * rank_to_penalty(OVERLOAD_MATCH_AUTO_DEREF);
             for (size_t a = 0; a < args.len; a++) {
                 const IR_typeuse* param_type = &gf->fn.args.array[a].type;
@@ -874,6 +900,11 @@ OverloadResolutionResult resolve_function_overload(
                     if (uses_generic) {
                         arg_penalty += rank_to_penalty(OVERLOAD_MATCH_AUTO_REF);
                     }
+                } else if (is_generic_slice_borrow_conversion(param_type, &args.array[a])) {
+                    cand_slice_borrows++;
+                    if (uses_generic) {
+                        arg_penalty += rank_to_penalty(OVERLOAD_MATCH_AUTO_REF);
+                    }
                 }
                 cand_penalty += arg_penalty;
             }
@@ -885,6 +916,7 @@ OverloadResolutionResult resolve_function_overload(
             viable_generics[viable_generics_len++] = (ViableGenericCandidate){
                 .gf = gf,
                 .auto_refs = cand_auto_refs,
+                .slice_borrows = cand_slice_borrows,
                 .auto_derefs = cand_auto_derefs,
                 .penalty = cand_penalty
             };

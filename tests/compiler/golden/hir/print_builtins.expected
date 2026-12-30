@@ -215,7 +215,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         %46 = CMP_GREATER %44, %45
         BR %46, (TRUE)->BLOCK<4>, (FALSE)->BLOCK<5>
       block 4 {
-        binds: { 'file' %1, 'val' %2, 'buf' %28, 'pos' %49, 'n' %62, 'next' %52, 'digit' %56 }
+        binds: { 'file' %1, 'val' %2, 'buf' %28, 'pos' %49, 'n' %62 }
         %47 = CONST_INT 1
         %48 = SUB %43, %47
         %49 = ASSIGN .old=%43, .new=%48
@@ -353,7 +353,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         %66 = CMP_GREATER %64, %65
         BR %66, (TRUE)->BLOCK<7>, (FALSE)->BLOCK<8>
       block 7 {
-        binds: { 'file' %1, 'val' %2, 'buf' %28, 'pos' %69, 'neg' %49, 'n' %82, 'next' %72, 'digit' %76 }
+        binds: { 'file' %1, 'val' %2, 'buf' %28, 'pos' %69, 'neg' %49, 'n' %82 }
         %67 = CONST_INT 1
         %68 = SUB %62, %67
         %69 = ASSIGN .old=%62, .new=%68
@@ -499,7 +499,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         DROP %11 <inferred>
         JUMP BLOCK<3>
       block 2 {
-        binds: { 'file' %1, 'val' %2, 'err' %20, 'dummy' %15 }
+        binds: { 'file' %1, 'val' %2, 'err' %20 }
         %13 = CONST_INT 0
         %14 = MAKE_ARRAY [%13]
         VAR_DECL $dummy %15 {Array<Char, {1}>}
@@ -571,7 +571,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         %4 = MOVE %3
         BR %2, (TRUE)->BLOCK<1>, (FALSE)->BLOCK<2>
       block 1 {
-        binds: { 'file' %1, 'val' %2, 'err' %11, 't' %6 }
+        binds: { 'file' %1, 'val' %2, 'err' %11 }
         %5 = CONST_STRING "true"
         VAR_DECL $t %6 {Array<Char, {4}>}
         %6 = MOVE %5
@@ -585,7 +585,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         DROP $t %6 'Array<Char, {4}>'
         JUMP BLOCK<3>
       block 2 {
-        binds: { 'file' %1, 'val' %2, 'err' %18, 'f' %13 }
+        binds: { 'file' %1, 'val' %2, 'err' %18 }
         %12 = CONST_STRING "false"
         VAR_DECL $f %13 {Array<Char, {5}>}
         %13 = MOVE %12
@@ -887,7 +887,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         DROP %16 <inferred>
         JUMP BLOCK<5>
       block 4 {
-        binds: { 'token' %1, 'val' %2, 'err' %26, 'dummy' %20 }
+        binds: { 'token' %1, 'val' %2, 'err' %26 }
         %18 = CONST_INT 0
         %19 = MAKE_ARRAY [%18]
         VAR_DECL $dummy %20 {Array<Char, {1}>}
@@ -991,7 +991,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         %8 = MOVE %7
         BR %2, (TRUE)->BLOCK<3>, (FALSE)->BLOCK<4>
       block 3 {
-        binds: { 'token' %1, 'val' %2, 'err' %16, 't' %10 }
+        binds: { 'token' %1, 'val' %2, 'err' %16 }
         %9 = CONST_STRING "true"
         VAR_DECL $t %10 {Array<Char, {4}>}
         %10 = MOVE %9
@@ -1006,7 +1006,7 @@ module 1 at '<STD_DIR>/std/io.klep':
         DROP $t %10 'Array<Char, {4}>'
         JUMP BLOCK<5>
       block 4 {
-        binds: { 'token' %1, 'val' %2, 'err' %24, 'f' %18 }
+        binds: { 'token' %1, 'val' %2, 'err' %24 }
         %17 = CONST_STRING "false"
         VAR_DECL $f %18 {Array<Char, {5}>}
         %18 = MOVE %17

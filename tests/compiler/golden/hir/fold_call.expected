@@ -43,7 +43,7 @@ module 0 at '<GOLDEN_DIR>/hir/fold_call.klep':
     args: []
     blocks: [
       block 0 {
-        binds: { 'x' %2 }
+        binds: {  }
         %1 = CONST_INT 0
         VAR_DECL $x %2 {Int32}
         %2 = MOVE %1
@@ -71,7 +71,7 @@ module 0 at '<GOLDEN_DIR>/hir/fold_call.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'a' %1, 'b' %2, 'x' %4 }
+        binds: { 'a' %1, 'b' %2 }
         VAR_DECL $a %1 {Int32}
         VAR_DECL $b %2 {Int32}
         %3 = ADD %1, %2
@@ -201,7 +201,7 @@ module 1 at '<GOLDEN_DIR>/hir/deps/fold_mod.klep':
     ]
     blocks: [
       block 0 {
-        binds: { 'a' %1, 'b' %2, 'x' %4 }
+        binds: { 'a' %1, 'b' %2 }
         VAR_DECL $a %1 {Int32}
         VAR_DECL $b %2 {Int32}
         %3 = ADD %1, %2

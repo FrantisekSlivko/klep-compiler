@@ -1,0 +1,72 @@
+// Regression test for:
+// 1. while loop with if / else if / else where all branches return
+//    (unreachable merge block propagation in P_get_if_stmt and placeholder
+//    binding resolution in P_get_while_stmt).
+// 2. sibling branches declaring local variables with the same name and
+//    different types (P_get_code_section removes popped scope variables
+//    from SSA bindings so P_PHI_CONDITIONAL_BRANCHING_MERGER does not
+//    merge them).
+
+import std::io::{*};
+
+Int32 while_all_return(Slice<Slice<Char>> args) {
+    mut Uint32 i = 0;
+    while i < args.len {
+        Slice<Char> arg = args[i];
+        if arg.len == 0 {
+            return 10;
+        } else if arg.len == 1 {
+            return 20;
+        } else {
+            return 30;
+        }
+    }
+    return 0;
+}
+
+Int32 while_nested_if_all_return(Slice<Slice<Char>> args) {
+    mut Uint32 i = 0;
+    while i < args.len {
+        Slice<Char> arg = args[i];
+        if arg.len == 0 {
+            if args.len == 1 {
+                return 1;
+            } else {
+                return 2;
+            }
+        } else {
+            return 3;
+        }
+    }
+    return 0;
+}
+
+Uint32 sibling_same_name_diff_types(Bool take_first, Slice<Char> s) {
+    mut Uint32 total = 0;
+    mut Uint32 i = 0;
+    while i < 2 {
+        if take_first {
+            Slice<Char> val = s;
+            total = total + val.len;
+        } else {
+            mut List<Char> val = [];
+            val.push('x');
+            total = total + val.len;
+        }
+        i = i + 1;
+    }
+    return total;
+}
+
+Void main() {
+    Array<Slice<Char>, 1> empty = [""];
+    Array<Slice<Char>, 1> one = ["a"];
+    Array<Slice<Char>, 1> two = ["ab"];
+    print!(while_all_return(empty), "\n");
+    print!(while_all_return(one), "\n");
+    print!(while_all_return(two), "\n");
+    print!(while_nested_if_all_return(empty), "\n");
+    print!(while_nested_if_all_return(two), "\n");
+    print!(sibling_same_name_diff_types(true, "abc"), "\n");
+    print!(sibling_same_name_diff_types(false, "abc"), "\n");
+}

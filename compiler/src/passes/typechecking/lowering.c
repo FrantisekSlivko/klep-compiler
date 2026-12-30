@@ -299,6 +299,7 @@ IR_instr instr_rewrite_process(const IR_instr instr, const IR_rewrite_LIST* rest
             break;
         }
         case IR_INST_TY__ENUM_VARIANT_NUMBER_FROM_TYPE: {
+            out.info.enum_variant_number_from_type.enum_src = resolve(out.info.enum_variant_number_from_type.enum_src, rewrite_map);
             out.info.enum_variant_number_from_type.dest = resolve(out.info.enum_variant_number_from_type.dest, rewrite_map);
             break;
         }
@@ -958,11 +959,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                             }
                         });
                     } else {
-                        const SizeAlign dest_sa = calc_size_of(&dest_t, nct, target_info);
-                        const bool val_on_stack = dest_sa.size > target_info->reg_size
-                            || dest_t.ty == TC_TY_Array
-                            || dest_t.ty == TC_TY_Struct
-                            || dest_t.ty == TC_TY_Enum;
+                        const bool val_on_stack = is_type_on_stack(&dest_t, nct, target_info);
                         mir_emit(&mir_instrs, (MIR_instr) {
                             .type = MIR_TY__STORE_INIT,
                             .info.store = {
@@ -1095,15 +1092,7 @@ MIR_func lowering_and_emission_pass_over_fn(
                         const bool is_fn_arg =
                             instr.info.var_decl.dest.val >= 1 &&
                             instr.info.var_decl.dest.val <= fn.args.len;
-                        const SizeAlign sa = calc_size_of(&t, nct, target_info);
-                        const bool is_aggregate_or_fat_ptr =
-                            sa.size > target_info->reg_size
-                            || t.ty == TC_TY_Array
-                            || t.ty == TC_TY_Struct
-                            || t.ty == TC_TY_Enum
-                            || t.ty == TC_TY_Slice
-                            || t.ty == TC_TY_MutSlice
-                            || t.ty == TC_TY_List;
+                        const bool is_aggregate_or_fat_ptr = is_type_on_stack(&t, nct, target_info);
                         if (is_fn_arg && (is_aggregate_or_fat_ptr || t.ty == TC_TY_Ref || t.ty == TC_TY_MutRef)) {
                             // Incoming function argument %v(1..fn.args.len) is already a pointer
                             // to the caller-provided stack buffer / aggregate or a Ref<T>;

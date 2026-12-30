@@ -12,5 +12,5 @@ The Klep standard library lives under `std/` and provides the automatically load
 | `std::fs`        | `std/std/fs.klep`      | [`fs.md`](fs.md)           | Filesystem error types, whole-file helpers, handle-based file I/O, and directory/metadata operations. |
 | `std::string`    | `std/std/string.klep`  | [`string.md`](string.md)   | String comparison, inspection, splitting, and generic `concat` / `concat!` helpers. |
 | `std::path`      | `std/std/path.klep`    | [`path.md`](path.md)       | Cross-platform path joining and component extraction (`parent`, `file_name`, `extension`, `is_absolute`). |
-| `std::env`       | `std/std/env.klep`     | [`env.md`](env.md)         | Environment variable lookup (`var`) and current executable path (`current_exe`). |
+| `std::env`       | `std/std/env.klep`     | [`env.md`](env.md)         | Environment variable lookup (`var`), current executable path (`current_exe`), and compiled platform reporting (`Platform`, `platform`, `platform_name`). |
 | `std::process`   | `std/std/process.klep` | [`process.md`](process.md) | Synchronous subprocess execution (`run`). |

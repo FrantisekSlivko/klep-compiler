@@ -1,0 +1,66 @@
+// TEST: run
+// EXPECT_EXIT: 0
+import std::io::{*};
+
+enum Code: Int32 {
+    Alpha = 10,
+    Beta = 20,
+}
+
+enum ByteTag: Uint8 {
+    Low = 1,
+    High = 250,
+}
+
+enum Tag64: Int64 {
+    Neg = -42,
+    Pos = 100000,
+}
+
+Int32 eval_code(Code c) {
+    match c {
+        Code::Alpha => { return 100; }
+        Code::Beta => { return 200; }
+    }
+    return -1;
+}
+
+Int32 forward_code(Code c) {
+    return eval_code(c);
+}
+
+Int32 eval_byte(ByteTag b) {
+    match b {
+        ByteTag::Low => { return 1; }
+        ByteTag::High => { return 2; }
+    }
+    return -1;
+}
+
+Int32 eval_tag64(Tag64 t) {
+    match t {
+        Tag64::Neg => { return 10; }
+        Tag64::Pos => { return 20; }
+    }
+    return -1;
+}
+
+Int32 main() {
+    Code a = new Code::Alpha;
+    Code b = new Code::Beta;
+    ByteTag bl = new ByteTag::Low;
+    ByteTag bh = new ByteTag::High;
+    Tag64 tn = new Tag64::Neg;
+    Tag64 tp = new Tag64::Pos;
+
+    print!(
+        "a=", eval_code(a),
+        " b=", forward_code(b),
+        " bl=", eval_byte(bl),
+        " bh=", eval_byte(bh),
+        " tn=", eval_tag64(tn),
+        " tp=", eval_tag64(tp),
+        "\n"
+    );
+    return 0;
+}

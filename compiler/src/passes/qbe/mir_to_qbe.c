@@ -68,7 +68,23 @@ static char win64_stack_float_param_type(
 }
 
 void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct, TC_typeid_LIST* restrict qbe_mat_needing_types, khash_t(sv_u64_map)* restrict identifier_map, FILE* restrict qbe_out, const TargetInfo* restrict target_info, SVList* restrict global_string_const_table) {
-
+    bool* promoted_param_pending = NULL;
+    if (fn->args.len > 0) {
+        for (size_t block_id = 0; block_id < fn->blocks.len; block_id++) {
+            for (size_t i = 0; i < fn->blocks.array[block_id].instructions.len; i++) {
+                const MIR_instr* instr = &fn->blocks.array[block_id].instructions.array[i];
+                if (instr->type == MIR_TY__ALLOC_STACK &&
+                    instr->info.alloc_stack.dest >= 1 &&
+                    instr->info.alloc_stack.dest <= fn->args.len &&
+                    !is_qbe_void_type(&instr->info.alloc_stack.type, nct)) {
+                    if (promoted_param_pending == NULL) {
+                        promoted_param_pending = calloc(fn->args.len, sizeof(bool));
+                    }
+                    promoted_param_pending[instr->info.alloc_stack.dest - 1] = true;
+                }
+            }
+        }
+    }
 
     fprintf(qbe_out, "\n\nfunction ");
     if (fn->has_ret && !is_qbe_void_type(&fn->ret_type, nct)) {
@@ -88,6 +104,7 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
             fprintf(qbe_out, ", ");
         }
         first_arg = false;
+        const char* arg_suffix = (promoted_param_pending != NULL && promoted_param_pending[n]) ? "_arg" : "";
         if (win64_float != '\0') {
             fprintf(qbe_out, "%c %%v%zu_bits", win64_float == 's' ? 'w' : 'l', n+1);
         } else {
@@ -96,7 +113,7 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
             if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
                 fprintf(qbe_out, "%%v%zu_raw", n+1);
             } else {
-                fprintf(qbe_out, "%%v%zu", n+1);
+                fprintf(qbe_out, "%%v%zu%s", n+1, arg_suffix);
             }
         }
     }
@@ -110,11 +127,12 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
             if (is_qbe_void_type(&fn->args.array[n].type, nct)) {
                 continue;
             }
+            const char* arg_suffix = (promoted_param_pending != NULL && promoted_param_pending[n]) ? "_arg" : "";
             char ext_op[6];
             if (qbe_subword_ext_op(&fn->args.array[n].type, nct, ext_op)) {
-                fprintf(qbe_out, "  %%v%zu =w %s %%v%zu_raw\n", n+1, ext_op, n+1);
+                fprintf(qbe_out, "  %%v%zu%s =w %s %%v%zu_raw\n", n+1, arg_suffix, ext_op, n+1);
             } else if (win64_float != '\0') {
-                fprintf(qbe_out, "  %%v%zu =%c cast %%v%zu_bits\n", n+1, win64_float, n+1);
+                fprintf(qbe_out, "  %%v%zu%s =%c cast %%v%zu_bits\n", n+1, arg_suffix, win64_float, n+1);
             }
         }
         for (size_t block_id = 0; block_id < fn->blocks.len; block_id++) {
@@ -127,11 +145,30 @@ void mir_fn_to_qbe(const MIR_func* restrict fn, const TC_TypeTable* restrict nct
                 fprintf(qbe_out, "@block_%zu\n", block_id);
             }
             for (size_t i = 0; i < fn->blocks.array[block_id].instructions.len; i++) {
-                mir_instr_to_qbe(fn, &fn->blocks.array[block_id].instructions.array[i], qbe_out, nct, target_info, qbe_mat_needing_types, global_string_const_table);
+                const MIR_instr* instr = &fn->blocks.array[block_id].instructions.array[i];
+                if (promoted_param_pending != NULL) {
+                    if (instr->type == MIR_TY__ALLOC_STACK &&
+                        instr->info.alloc_stack.dest >= 1 &&
+                        instr->info.alloc_stack.dest <= fn->args.len) {
+                        promoted_param_pending[instr->info.alloc_stack.dest - 1] = false;
+                    } else if ((instr->type == MIR_TY__COPY || instr->type == MIR_TY__MOVE) &&
+                               instr->info.move.src >= 1 &&
+                               instr->info.move.src <= fn->args.len &&
+                               promoted_param_pending[instr->info.move.src - 1]) {
+                        if (!is_qbe_void_type(&instr->info.move.type, nct)) {
+                            const char val_ty = qbe_val_type(&instr->info.move.type, nct, target_info);
+                            fprintf(qbe_out, "  %%v%" PRIu64 " =%c copy %%v%" PRIu64 "_arg\n",
+                                    instr->info.move.dest, val_ty, instr->info.move.src);
+                        }
+                        continue;
+                    }
+                }
+                mir_instr_to_qbe(fn, instr, qbe_out, nct, target_info, qbe_mat_needing_types, global_string_const_table);
             }
         }
     }
 
+    free(promoted_param_pending);
     fprintf(qbe_out, "}\n");
 }
 

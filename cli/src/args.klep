@@ -1,40 +1,22 @@
 import std::io::{*};
+import std::string::{eq, starts_with};
+
+enum Target {
+    LinuxX86_64,
+    MacosX86_64,
+    WindowsX86_64,
+    LinuxArm64,
+    MacosArm64,
+    LinuxRiscv64,
+}
 
 enum Command {
     Help,
     Version,
     New(Slice<Char>),
     Init,
-    Build,
-    Run
-}
-
-Bool str_eq(Slice<Char> a, Slice<Char> b) {
-    if a.len != b.len {
-        return false;
-    }
-    mut Uint32 i = 0;
-    while i < a.len {
-        if a[i] != b[i] {
-            return false;
-        }
-        i = i + 1;
-    }
-    return true;
-}
-
-Bool starts_with(Slice<Char> s, Slice<Char> prefix) {
-    if s.len < prefix.len {
-        return false;
-    }
-    mut Uint32 i = 0;
-    while i < prefix.len {
-        if s[i] != prefix[i] {
-            return false;
-        }
-        i = i + 1;
-    }
-    return true;
+    Build(Option<Target>),
+    Run(Option<Target>),
 }
 
 Void print_help(Slice<Char> program_name) {
@@ -44,13 +26,13 @@ Void print_help(Slice<Char> program_name) {
     }
     print!("Usage: ", prog, " [options] <command> [args]\n\n");
     print!("Commands:\n");
-    print!("  new <name>    Create a new empty project in directory <name>\n");
-    print!("  init          Create a new empty project inside the current directory\n");
-    print!("  build         Build and compile the current project\n");
-    print!("  run           Build if needed, and run the generated executable\n\n");
+    print!("  new <name>               Create a new empty project in directory <name>\n");
+    print!("  init                     Create a new empty project inside the current directory\n");
+    print!("  build [--target <name>]  Build and compile the current project\n");
+    print!("  run [--target <name>]    Build if needed, and run the generated executable\n\n");
     print!("Options:\n");
-    print!("  -h, --help    Show this help message and exit\n");
-    print!("  -v, --version Show version information and exit\n");
+    print!("  -h, --help               Show this help message and exit\n");
+    print!("  -v, --version            Show version information and exit\n");
 }
 
 Void print_version() {
@@ -59,6 +41,143 @@ Void print_version() {
 
 Void print_try_help(Slice<Char> program_name) {
     write!(stderr(), "Try '", program_name, " --help' for more information.\n");
+}
+
+Void print_valid_targets() {
+    write!(stderr(), "Valid targets: linux-x86_64, macos-x86_64, windows-x86_64, linux-arm64, macos-arm64, linux-riscv64\n");
+}
+
+Option<Target> parse_target(Slice<Char> name) {
+    if eq(name, "linux-x86_64") {
+        return new Option::Some(new Target::LinuxX86_64);
+    }
+    if eq(name, "macos-x86_64") {
+        return new Option::Some(new Target::MacosX86_64);
+    }
+    if eq(name, "windows-x86_64") {
+        return new Option::Some(new Target::WindowsX86_64);
+    }
+    if eq(name, "linux-arm64") {
+        return new Option::Some(new Target::LinuxArm64);
+    }
+    if eq(name, "macos-arm64") {
+        return new Option::Some(new Target::MacosArm64);
+    }
+    if eq(name, "linux-riscv64") {
+        return new Option::Some(new Target::LinuxRiscv64);
+    }
+    return new Option::None;
+}
+
+Slice<Char> target_to_qbe_name(Target target) {
+    match target {
+        Target::LinuxX86_64 => {
+            return "amd64_sysv";
+        }
+        Target::MacosX86_64 => {
+            return "amd64_apple";
+        }
+        Target::WindowsX86_64 => {
+            return "amd64_win";
+        }
+        Target::LinuxArm64 => {
+            return "arm64";
+        }
+        Target::MacosArm64 => {
+            return "arm64_apple";
+        }
+        Target::LinuxRiscv64 => {
+            return "rv64";
+        }
+    }
+}
+
+Option<Target> parse_target_value(Slice<Char> prog, Slice<Char> cmd_name, Slice<Char> val) {
+    if val.len == 0 {
+        write!(stderr(), prog, ": '--target' value cannot be empty for '", cmd_name, "'\n");
+        print_valid_targets();
+        print_try_help(prog);
+        return new Option::None;
+    }
+    Option<Target> parsed = parse_target(val);
+    match parsed {
+        Option::Some(_) => {
+            return parsed;
+        }
+        Option::None => {
+            write!(stderr(), prog, ": invalid target '", val, "' for '", cmd_name, "'\n");
+            print_valid_targets();
+            print_try_help(prog);
+            return new Option::None;
+        }
+    }
+}
+
+Result<Command, Int32> parse_build_run_args(Slice<Char> prog, Slice<Char> cmd_name, Bool is_run, bound Slice<Slice<Char>> args) {
+    mut Option<Target> target = new Option::None;
+    mut Uint32 i = 2;
+    while i < args.len {
+        Slice<Char> arg = args[i];
+        if eq(arg, "-h") || eq(arg, "--help") {
+            return new Result::Ok(new Command::Help);
+        } else if eq(arg, "--target") {
+            match target {
+                Option::Some(_) => {
+                    write!(stderr(), prog, ": duplicate '--target' option for '", cmd_name, "'\n");
+                    print_try_help(prog);
+                    return new Result::Err(1);
+                }
+                Option::None => {}
+            }
+            if i + 1 >= args.len {
+                write!(stderr(), prog, ": missing value for '--target' in '", cmd_name, "'\n");
+                print_valid_targets();
+                print_try_help(prog);
+                return new Result::Err(1);
+            }
+            Option<Target> parsed = parse_target_value(prog, cmd_name, args[i + 1]);
+            match parsed {
+                Option::Some(_) => {
+                    target = parsed;
+                }
+                Option::None => {
+                    return new Result::Err(1);
+                }
+            }
+            i = i + 2;
+        } else if starts_with(arg, "--target=") {
+            match target {
+                Option::Some(_) => {
+                    write!(stderr(), prog, ": duplicate '--target' option for '", cmd_name, "'\n");
+                    print_try_help(prog);
+                    return new Result::Err(1);
+                }
+                Option::None => {}
+            }
+            Option<Target> parsed = parse_target_value(prog, cmd_name, arg[9..]);
+            match parsed {
+                Option::Some(_) => {
+                    target = parsed;
+                }
+                Option::None => {
+                    return new Result::Err(1);
+                }
+            }
+            i = i + 1;
+        } else if starts_with(arg, "-") {
+            write!(stderr(), prog, ": unknown option '", arg, "' for '", cmd_name, "'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        } else {
+            write!(stderr(), prog, ": unexpected argument '", arg, "' for '", cmd_name, "'\n");
+            print_try_help(prog);
+            return new Result::Err(1);
+        }
+    }
+    if is_run {
+        return new Result::Ok(new Command::Run(target));
+    }
+    return new Result::Ok(new Command::Build(target));
 }
 
 Result<Command, Int32> parse_args(bound Slice<Slice<Char>> args) {
@@ -73,21 +192,21 @@ Result<Command, Int32> parse_args(bound Slice<Slice<Char>> args) {
 
     Slice<Char> arg1 = args[1];
 
-    if str_eq(arg1, "-h") || str_eq(arg1, "--help") {
+    if eq(arg1, "-h") || eq(arg1, "--help") {
         return new Result::Ok(new Command::Help);
     }
 
-    if str_eq(arg1, "-v") || str_eq(arg1, "--version") {
+    if eq(arg1, "-v") || eq(arg1, "--version") {
         return new Result::Ok(new Command::Version);
     }
 
-    if str_eq(arg1, "new") {
+    if eq(arg1, "new") {
         if args.len < 3 {
             write!(stderr(), prog, ": missing project name for 'new'\n");
             print_try_help(prog);
             return new Result::Err(1);
         }
-        if str_eq(args[2], "-h") || str_eq(args[2], "--help") {
+        if eq(args[2], "-h") || eq(args[2], "--help") {
             return new Result::Ok(new Command::Help);
         }
         if starts_with(args[2], "-") {
@@ -103,8 +222,8 @@ Result<Command, Int32> parse_args(bound Slice<Slice<Char>> args) {
         return new Result::Ok(new Command::New(args[2]));
     }
 
-    if str_eq(arg1, "init") {
-        if args.len == 3 && (str_eq(args[2], "-h") || str_eq(args[2], "--help")) {
+    if eq(arg1, "init") {
+        if args.len == 3 && (eq(args[2], "-h") || eq(args[2], "--help")) {
             return new Result::Ok(new Command::Help);
         }
         if args.len > 2 {
@@ -115,28 +234,12 @@ Result<Command, Int32> parse_args(bound Slice<Slice<Char>> args) {
         return new Result::Ok(new Command::Init);
     }
 
-    if str_eq(arg1, "build") {
-        if args.len == 3 && (str_eq(args[2], "-h") || str_eq(args[2], "--help")) {
-            return new Result::Ok(new Command::Help);
-        }
-        if args.len > 2 {
-            write!(stderr(), prog, ": unexpected argument '", args[2], "' for 'build'\n");
-            print_try_help(prog);
-            return new Result::Err(1);
-        }
-        return new Result::Ok(new Command::Build);
+    if eq(arg1, "build") {
+        return parse_build_run_args(prog, "build", false, args);
     }
 
-    if str_eq(arg1, "run") {
-        if args.len == 3 && (str_eq(args[2], "-h") || str_eq(args[2], "--help")) {
-            return new Result::Ok(new Command::Help);
-        }
-        if args.len > 2 {
-            write!(stderr(), prog, ": unexpected argument '", args[2], "' for 'run'\n");
-            print_try_help(prog);
-            return new Result::Err(1);
-        }
-        return new Result::Ok(new Command::Run);
+    if eq(arg1, "run") {
+        return parse_build_run_args(prog, "run", true, args);
     }
 
     if starts_with(arg1, "-") {

@@ -326,22 +326,31 @@ void rb_build_provenance(RB_fn_ctx* ctx) {
                                 provs[d].has_origin_span = true;
                                 prov_changed = true;
                             }
-                            if (provs[d].parent_ref == 0 && s != 0 && tc_type_contains_borrow(&fn->temporals.array[s].type, nct)) {
-                                provs[d].parent_ref = s;
-                                prov_changed = true;
-                            }
-                            RB_temp_prov tmp = {0};
-                            collect_source_places(provs, orig_num_temps, s, &tmp);
-                            if (tmp.has_external_borrow && !provs[d].has_external_borrow) {
-                                provs[d].has_external_borrow = true;
-                                prov_changed = true;
-                            }
-                            for (size_t k = 0; k < tmp.places_len; k++) {
-                                if (prov_add_place(&provs[d], &tmp.places[k], is_mut)) {
+                            if (rb_is_borrow_or_mut_ref(&fn->temporals.array[s].type)) {
+                                if (provs[d].parent_ref == 0 && s != 0 && tc_type_contains_borrow(&fn->temporals.array[s].type, nct)) {
+                                    provs[d].parent_ref = s;
                                     prov_changed = true;
                                 }
+                                RB_temp_prov tmp = {0};
+                                collect_source_places(provs, orig_num_temps, s, &tmp);
+                                if (tmp.has_external_borrow && !provs[d].has_external_borrow) {
+                                    provs[d].has_external_borrow = true;
+                                    prov_changed = true;
+                                }
+                                for (size_t k = 0; k < tmp.places_len; k++) {
+                                    if (prov_add_place(&provs[d], &tmp.places[k], is_mut)) {
+                                        prov_changed = true;
+                                    }
+                                }
+                                rb_prov_free(&tmp);
+                            } else {
+                                const MIR_temporal_id root = rb_resolve_root_temp(provs, orig_num_temps, s);
+                                RB_place p = { .base = root, .projections = RB_proj_LIST_new() };
+                                if (prov_add_place(&provs[d], &p, is_mut)) {
+                                    prov_changed = true;
+                                }
+                                rb_place_free(&p);
                             }
-                            rb_prov_free(&tmp);
                         }
                         break;
                     }
@@ -461,23 +470,32 @@ void rb_build_provenance(RB_fn_ctx* ctx) {
                                 provs[d].has_origin_span = true;
                                 prov_changed = true;
                             }
-                            if (provs[d].parent_ref == 0 && s != 0 &&
-                                tc_type_contains_borrow(&fn->temporals.array[s].type, nct)) {
-                                provs[d].parent_ref = s;
-                                prov_changed = true;
-                            }
-                            RB_temp_prov tmp = {0};
-                            collect_source_places(provs, orig_num_temps, s, &tmp);
-                            if (tmp.has_external_borrow && !provs[d].has_external_borrow) {
-                                provs[d].has_external_borrow = true;
-                                prov_changed = true;
-                            }
-                            for (size_t k = 0; k < tmp.places_len; k++) {
-                                if (prov_add_place(&provs[d], &tmp.places[k], is_mut)) {
+                            if (rb_is_borrow_or_mut_ref(&fn->temporals.array[s].type)) {
+                                if (provs[d].parent_ref == 0 && s != 0 &&
+                                    tc_type_contains_borrow(&fn->temporals.array[s].type, nct)) {
+                                    provs[d].parent_ref = s;
                                     prov_changed = true;
                                 }
+                                RB_temp_prov tmp = {0};
+                                collect_source_places(provs, orig_num_temps, s, &tmp);
+                                if (tmp.has_external_borrow && !provs[d].has_external_borrow) {
+                                    provs[d].has_external_borrow = true;
+                                    prov_changed = true;
+                                }
+                                for (size_t k = 0; k < tmp.places_len; k++) {
+                                    if (prov_add_place(&provs[d], &tmp.places[k], is_mut)) {
+                                        prov_changed = true;
+                                    }
+                                }
+                                rb_prov_free(&tmp);
+                            } else {
+                                const MIR_temporal_id root = rb_resolve_root_temp(provs, orig_num_temps, s);
+                                RB_place p = { .base = root, .projections = RB_proj_LIST_new() };
+                                if (prov_add_place(&provs[d], &p, is_mut)) {
+                                    prov_changed = true;
+                                }
+                                rb_place_free(&p);
                             }
-                            rb_prov_free(&tmp);
                         }
                         break;
                     }

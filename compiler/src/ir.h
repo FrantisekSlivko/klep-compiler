@@ -504,6 +504,7 @@ typedef struct {
         } enum_variant_number_extract;
         struct {
             IR_temporal dest;
+            IR_temporal enum_src;
             SpannedIdentifier enum_name;
             SpannedIdentifier variant_name;
         } enum_variant_number_from_type;

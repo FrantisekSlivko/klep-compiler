@@ -1,0 +1,225 @@
+import std::io::{*};
+import std::env::{Platform, current_exe, platform};
+import std::fs::{exists, is_file, create_dir_all, modified_time};
+import std::path::{join, parent};
+import std::string::{ends_with, concat};
+import std::process::{run};
+import args::{Target, target_to_qbe_name};
+import project::{is_valid_pkg_name, print_io_error};
+import toml::{TomlDoc, TomlDatum, parse_file, ok, errmsg, root, seek, as_str, free_datum, free_doc};
+
+Option<List<Char>> read_project_name() {
+    if !exists("klep.toml") {
+        write!(stderr(), "error: could not find 'klep.toml' in the current directory\n");
+        return new Option::None;
+    }
+
+    TomlDoc doc = parse_file("klep.toml");
+    if !ok(doc) {
+        List<Char> err = errmsg(doc);
+        write!(stderr(), "error: failed to parse klep.toml: ", err, "\n");
+        free_doc(doc);
+        return new Option::None;
+    }
+
+    TomlDatum root_tab = root(doc);
+    TomlDatum name_val = seek(root_tab, "package.name");
+    Option<List<Char>> name_opt = as_str(name_val);
+    free_datum(name_val);
+    free_datum(root_tab);
+    free_doc(doc);
+
+    match name_opt {
+        Option::None => {
+            write!(stderr(), "error: missing or non-string '[package].name' in klep.toml\n");
+            return new Option::None;
+        }
+        Option::Some(name) => {
+            if !is_valid_pkg_name(name) {
+                write!(stderr(), "error: invalid project name '", name, "' in klep.toml\n");
+                return new Option::None;
+            }
+        }
+    }
+    return name_opt;
+}
+
+List<Char> find_klepc() {
+    Result<List<Char>, IoError> exe_res = current_exe();
+    match exe_res {
+        Result::Ok(exe_path) => {
+            List<Char> dir = parent(exe_path);
+            if dir.len > 0 {
+                List<Char> sibling = join(dir, "klepc");
+                if is_file(sibling) {
+                    return sibling;
+                }
+                List<Char> sibling_exe = join(dir, "klepc.exe");
+                if is_file(sibling_exe) {
+                    return sibling_exe;
+                }
+            }
+        }
+        Result::Err(_) => {}
+    }
+    return concat!("klepc");
+}
+
+List<Char> output_binary_path(Slice<Char> pkg_name, Option<Target> target) {
+    mut List<Char> out = join("bin", pkg_name);
+    match target {
+        Option::Some(t) => {
+            match t {
+                Target::WindowsX86_64 => {
+                    if !ends_with(out, ".exe") {
+                        MutRef<List<Char>> out_ref = out;
+                        concat!(out_ref, ".exe");
+                    }
+                }
+                _ => {}
+            }
+        }
+        Option::None => {}
+    }
+    return out;
+}
+
+Bool is_newer(Slice<Char> src_path, Uint64 out_mtime) {
+    Result<Uint64, IoError> src_res = modified_time(src_path);
+    match src_res {
+        Result::Ok(src_mtime) => {
+            return src_mtime > out_mtime;
+        }
+        Result::Err(_) => {
+            return true;
+        }
+    }
+}
+
+Bool needs_rebuild(Slice<Char> out_path) {
+    if !exists(out_path) {
+        return true;
+    }
+    Result<Uint64, IoError> out_res = modified_time(out_path);
+    match out_res {
+        Result::Err(_) => {
+            return true;
+        }
+        Result::Ok(out_mtime) => {
+            if is_newer("src/main.klep", out_mtime) {
+                return true;
+            }
+            if is_newer("klep.toml", out_mtime) {
+                return true;
+            }
+            return false;
+        }
+    }
+}
+
+Int32 finish_build(Result<Int32, IoError> run_res, Slice<Char> pkg_name, Slice<Char> out_path) {
+    match run_res {
+        Result::Err(err) => {
+            print_io_error("failed to run klepc", err);
+            return 1;
+        }
+        Result::Ok(status) => {
+            if status != 0 {
+                return status;
+            }
+            print!("Built '", pkg_name, "' -> '", out_path, "'\n");
+            return 0;
+        }
+    }
+}
+
+Option<Target> default_target() {
+    Platform p = platform();
+    match p {
+        Platform::LinuxX86_64 => { return new Option::Some(new Target::LinuxX86_64); }
+        Platform::MacosX86_64 => { return new Option::Some(new Target::MacosX86_64); }
+        Platform::WindowsX86_64 => { return new Option::Some(new Target::WindowsX86_64); }
+        Platform::LinuxArm64 => { return new Option::Some(new Target::LinuxArm64); }
+        Platform::MacosArm64 => { return new Option::Some(new Target::MacosArm64); }
+        Platform::LinuxRiscv64 => { return new Option::Some(new Target::LinuxRiscv64); }
+        Platform::Unknown => { return new Option::None; }
+    }
+}
+
+Option<Target> resolve_target(Option<Target> target) {
+    match target {
+        Option::Some(_) => { return target; }
+        Option::None => { return default_target(); }
+    }
+}
+
+Int32 cmd_build(Option<Target> target) {
+    Option<List<Char>> name_opt = read_project_name();
+    match name_opt {
+        Option::None => {
+            return 1;
+        }
+        Option::Some(pkg_name) => {
+            if !exists("src/main.klep") {
+                write!(stderr(), "error: could not find 'src/main.klep'\n");
+                return 1;
+            }
+
+            Result<Unit, IoError> dir_res = create_dir_all("bin");
+            match dir_res {
+                Result::Err(err) => {
+                    print_io_error("failed to create bin directory", err);
+                    return 1;
+                }
+                Result::Ok(_) => {}
+            }
+
+            Option<Target> effective_target = resolve_target(target);
+            List<Char> klepc = find_klepc();
+            List<Char> out_path = output_binary_path(pkg_name, effective_target);
+
+            match effective_target {
+                Option::Some(t) => {
+                    Slice<Char> qbe_target = target_to_qbe_name(t);
+                    Array<Slice<Char>, 5> args = ["src/main.klep", "-o", out_path, "--qbe-target", qbe_target];
+                    return finish_build(run(klepc, args), pkg_name, out_path);
+                }
+                Option::None => {
+                    Array<Slice<Char>, 3> args = ["src/main.klep", "-o", out_path];
+                    return finish_build(run(klepc, args), pkg_name, out_path);
+                }
+            }
+        }
+    }
+}
+
+Int32 cmd_run(Option<Target> target) {
+    Option<List<Char>> name_opt = read_project_name();
+    match name_opt {
+        Option::None => {
+            return 1;
+        }
+        Option::Some(pkg_name) => {
+            Option<Target> effective_target = resolve_target(target);
+            List<Char> out_path = output_binary_path(pkg_name, effective_target);
+            if needs_rebuild(out_path) {
+                Int32 build_status = cmd_build(effective_target);
+                if build_status != 0 {
+                    return build_status;
+                }
+            }
+
+            List<Slice<Char>> empty_args = [];
+            Result<Int32, IoError> run_res = run(out_path, empty_args);
+            match run_res {
+                Result::Err(err) => {
+                    print_io_error("failed to run executable", err);
+                    return 1;
+                }
+                Result::Ok(status) => {
+                    return status;
+                }
+            }
+        }
+    }
+}

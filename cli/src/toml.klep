@@ -6,20 +6,6 @@ struct TomlDatum {
     Uint64 _handle;
 }
 
-enum TomlType {
-    Unknown,
-    String,
-    Int64,
-    Float64,
-    Boolean,
-    Date,
-    Time,
-    DateTime,
-    DateTimeTz,
-    Array,
-    Table
-}
-
 extern uint64_t __klep_toml_parse(const char* src, uint32_t len)
     into
     Uint64 __klep_toml_parse(Ref<Char> src, Uint32 len);
@@ -148,21 +134,6 @@ TomlDatum seek(TomlDatum tab, Slice<Char> path) {
 
 Void free_datum(TomlDatum d) {
     __klep_toml_datum_free(d._handle);
-}
-
-TomlType datum_type(TomlDatum d) {
-    Int32 t = __klep_toml_type(d._handle);
-    if t == 1 { return new TomlType::String; }
-    if t == 2 { return new TomlType::Int64; }
-    if t == 3 { return new TomlType::Float64; }
-    if t == 4 { return new TomlType::Boolean; }
-    if t == 5 { return new TomlType::Date; }
-    if t == 6 { return new TomlType::Time; }
-    if t == 7 { return new TomlType::DateTime; }
-    if t == 8 { return new TomlType::DateTimeTz; }
-    if t == 9 { return new TomlType::Array; }
-    if t == 10 { return new TomlType::Table; }
-    return new TomlType::Unknown;
 }
 
 Option<List<Char>> as_str(TomlDatum d) {

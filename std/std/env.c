@@ -200,3 +200,21 @@ char* __klep_env_current_exe(uint32_t* out_len, int32_t* out_err) {
     }
 #endif
 }
+
+int32_t __klep_env_platform(void) {
+#if defined(__linux__) && (defined(__x86_64__) || defined(_M_X64))
+    return 1;
+#elif defined(__APPLE__) && defined(__x86_64__)
+    return 2;
+#elif (defined(_WIN32) || defined(_WIN64)) && (defined(__x86_64__) || defined(_M_X64))
+    return 3;
+#elif defined(__linux__) && (defined(__aarch64__) || defined(_M_ARM64))
+    return 4;
+#elif defined(__APPLE__) && (defined(__aarch64__) || defined(__arm64__))
+    return 5;
+#elif defined(__linux__) && defined(__riscv) && (__riscv_xlen == 64)
+    return 6;
+#else
+    return 0;
+#endif
+}

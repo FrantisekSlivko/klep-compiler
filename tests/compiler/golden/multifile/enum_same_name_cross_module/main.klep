@@ -1,0 +1,16 @@
+// TEST: run
+// EXPECT_EXIT: 0
+import std::io::{*};
+import mod_a::{check_a, check_a_backed};
+import mod_b::{check_b, check_b_backed};
+
+Int32 main() {
+    print!(
+        "a=", check_a(),
+        " b=", check_b(),
+        " ab=", check_a_backed(),
+        " bb=", check_b_backed(),
+        "\n"
+    );
+    return 0;
+}

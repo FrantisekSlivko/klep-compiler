@@ -1,0 +1,38 @@
+// Regression test for use-after-free in close_type_table (typecompletion.c)
+// when resolving a generic enum payload triggers reallocation of nct.enums.
+
+import std::io::{*};
+
+enum Filler0 { A, B }
+enum Filler1 { A, B }
+enum Filler2 { A, B }
+enum Filler3 { A, B }
+enum Filler4 { A, B }
+enum Filler5 { A, B }
+enum Filler6 { A, B }
+
+enum Command {
+    Help,
+    Build(Option<List<Char>>),
+    Run(Option<List<Char>>),
+    Check(Result<List<Char>, Int32>),
+    Extra(Option<List<Int32>>),
+}
+
+Int32 describe(Command cmd) {
+    match cmd {
+        Command::Help => { return 1; }
+        Command::Build(_) => { return 2; }
+        Command::Run(_) => { return 3; }
+        Command::Check(_) => { return 4; }
+        Command::Extra(_) => { return 5; }
+    }
+}
+
+Void main() {
+    print!(describe(new Command::Help), "\n");
+    print!(describe(new Command::Build(new Option::None)), "\n");
+    print!(describe(new Command::Run(new Option::None)), "\n");
+    print!(describe(new Command::Check(new Result::Err(7))), "\n");
+    print!(describe(new Command::Extra(new Option::None)), "\n");
+}

@@ -1,0 +1,34 @@
+// TEST: run
+// EXPECT_EXIT: 0
+
+import std::io::{*};
+
+struct Wrapper {
+    Slice<Char> s;
+}
+
+Void touch_wrapper(MutRef<Wrapper> w) {
+    w.s = "updated";
+}
+
+Slice<Char> first_slice(bound List<Slice<Char>> list) {
+    return list[0];
+}
+
+Int main() {
+    List<Char> out_buf = ['o', 'u', 't'];
+    Slice<Char> out_path = out_buf;
+
+    mut List<Slice<Char>> args = ["src/main.klep", "-o", out_path];
+    args.push("--qbe-target");
+    print!(args.len, "\n");
+    print!(args[2], "\n");
+    print!(args[3], "\n");
+    print!(first_slice(args), "\n");
+
+    mut Wrapper w = new Wrapper { s = out_path };
+    touch_wrapper(w);
+    print!(w.s, "\n");
+
+    return 0;
+}

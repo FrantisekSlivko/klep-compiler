@@ -62,7 +62,7 @@ void type_inference_over_match_meta(const Pattern p, TC_Entry_LIST* restrict tem
                 }
             }
             if (!found) {
-                const SV msg = SV_from_str_len("unknown enum variant", 20);
+                const SV msg = SV_from_str_len("unknown variant", 15);
                 type_error(&source_info->source, &source_info->source_filename, &p.info.variant.variant_name.span.sv,
                            &msg);
                 exit(1);
@@ -1715,35 +1715,28 @@ void type_inference_pass_over_fn(
                     break;
                 }
                 case IR_INST_TY__ENUM_VARIANT_NUMBER_FROM_TYPE: {
-                    // TODO: replace this instr with CONST_INT??
-                    // instr.info.enum_variant_number_from_type.enum_name.identifier
-                    bool found = false;
-                    uint32_t nth = 0;
-                    // for (size_t n = 0; n < nct->name_index.len; n++) {
-                    //     if (
-                    //         nct->name_index.array[n].name == instr.info.enum_variant_number_from_type.enum_name.identifier
-                    //         &&
-                    //         nct->name_index.array[n].kind == TC_NIRK_Enum
-                    //     ) {
-                    //         nth = nct->name_index.array[n].nth;
-                    //         found = true;
-                    //         break;
-                    //     }
-                    // }
-                    for (size_t n = 0; n < nct->enums.len; n++) {
-                        if (nct->enums.array[n].name.identifier == instr.info.enum_variant_number_from_type.enum_name.
-                            identifier) {
-                            // nth = nct->name_index.array[n].nth;
-                            nth = n;
-                            found = true;
-                            break;
-                        }
+                    if (!temporals_map->array[instr.info.enum_variant_number_from_type.enum_src.val].known_temporal) {
+                        break;
                     }
-                    if (!found) {
-                        // type_error()
-                        UNIMPLEMENTED("error here");
-                        exit(1);
+                    TC_typeid enum_t = temporals_map->array[instr.info.enum_variant_number_from_type.enum_src.val].type;
+                    while (enum_t.ty == TC_TY_Ref || enum_t.ty == TC_TY_MutRef || enum_t.ty == TC_TY_Box) {
+                        enum_t = *enum_t.info.contained;
                     }
+                    if (enum_t.ty != TC_TY_Enum ||
+                        nct->enums.array[enum_t.info.type_id].name.identifier !=
+                        instr.info.enum_variant_number_from_type.enum_name.identifier) {
+                        block.instructions.array[instr_nth] = (IR_instr){
+                            .ty = IR_INST_TY__CONST_INT,
+                            .info.const_int = {
+                                .dest = instr.info.enum_variant_number_from_type.dest,
+                                .val = 0,
+                                .default_to_type = TC_Primitive__Int32,
+                            }
+                        };
+                        instr_nth = instr_nth + 1;
+                        break;
+                    }
+                    const uint32_t nth = enum_t.info.type_id;
 
                     const TC_enumdef edef = nct->enums.array[nth];
                     uint32_t variant_n = 0;

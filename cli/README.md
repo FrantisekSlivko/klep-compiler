@@ -19,8 +19,6 @@ Running `klep` with no arguments prints the help message to `stdout` and exits w
 
 ## Subcommands
 
-> **Note:** `new` and `init` are implemented. `build` and `run` are currently parsed and validated as stubs that print a `"not implemented yet"` message and exit with `0`.
-
 ### `klep new <name>`
 
 Creates a new Klep project in a new directory named `<name>`, generating `klep.toml` and `src/main.klep`.
@@ -42,26 +40,36 @@ Creates a new Klep project inside the current working directory, generating `kle
   - `src/main.klep`: Runnable `"Hello, world!"` entrypoint (created only if it does not already exist).
 - **Errors:** Any unexpected positional argument, or an already existing `klep.toml` in the current directory, prints an error to `stderr` and exits with `1`.
 
-### `klep build`
+### `klep build [--target <name>]`
 
-Builds and compiles the current Klep project.
+Reads `[package].name` from `klep.toml`, compiles `src/main.klep` using `klepc` (located sibling to `klep` or via `PATH`), and writes the executable to `./bin/<project_name>` (appending `.exe` when `--target windows-x86_64` is requested and not already suffixed). This early implementation does not resolve dependencies.
 
-- **Arguments:** None.
-- **Errors:** Any unexpected positional argument prints an error to `stderr` and exits with `1`.
+- **Options:**
+  - `--target <name>` / `--target=<name>` (optional): Target platform name mapped to `klepc --qbe-target <qbe_name>`. When omitted, defaults to the platform returned by `std::env::platform()` (and omits `--qbe-target` if `std::env::platform()` returns `Platform::Unknown`, letting `klepc` choose its own default). Raw QBE target names (such as `amd64_sysv` or `amd64_win`) are rejected.
+  - Valid CLI target names:
+    - `linux-x86_64` → `amd64_sysv`
+    - `macos-x86_64` → `amd64_apple`
+    - `windows-x86_64` → `amd64_win`
+    - `linux-arm64` → `arm64`
+    - `macos-arm64` → `arm64_apple`
+    - `linux-riscv64` → `rv64`
+- **Errors:** Missing/invalid `klep.toml`, missing or invalid `[package].name`, missing `src/main.klep`, missing/empty/invalid/duplicate `--target`, unknown options, or unexpected positional arguments print an error to `stderr` and exit with `1`. When `--target` is missing a value, empty, or invalid (including raw QBE names), `klep` prints the valid CLI target list to `stderr`. Compiler failures propagate `klepc`'s non-zero exit code.
 
-### `klep run`
+### `klep run [--target <name>]`
 
-Builds the current Klep project if it has not been built yet, and runs the generated executable.
+Reads `[package].name` from `klep.toml`, runs `klep build` (forwarding `--target`) if `./bin/<project_name>` does not exist or is older than `src/main.klep` or `klep.toml`, then executes the binary with inherited standard streams and propagates its exit code.
 
-- **Arguments:** None.
-- **Errors:** Any unexpected positional argument prints an error to `stderr` and exits with `1`.
+- **Options:**
+  - `--target <name>` / `--target=<name>` (optional): Same valid CLI target names, default behavior (`std::env::platform()`, omitting `--qbe-target` on `Platform::Unknown`), and validation rules as `klep build`, mapped to `klepc --qbe-target <qbe_name>`.
+- **Errors:** Same validation and build errors as `klep build`. If the build fails, execution stops and returns the build's exit code.
 
 ## Exit Codes
 
 | Code | Meaning |
 | --- | --- |
 | `0` | Success (help, version, or valid subcommand). |
-| `1` | Invalid CLI usage: unknown option, unknown subcommand, missing required argument, or unexpected extra argument. Error details and a `Try '<prog> --help' for more information.` hint are written to `stderr`. |
+| `1` | Invalid CLI usage, missing/invalid manifest or entrypoint, or I/O error. CLI argument errors include a `Try '<prog> --help' for more information.` hint on `stderr`. |
+| `*` | `klep build` propagates `klepc`'s non-zero exit code; `klep run` propagates the build or executed binary's exit code. |
 
 ## Building
 

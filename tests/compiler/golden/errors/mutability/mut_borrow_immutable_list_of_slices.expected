@@ -1,0 +1,8 @@
+
+errors/mutability/mut_borrow_immutable_list_of_slices.klep:7:5: borrow error: cannot borrow immutable variable 'args' as mutable
+      args.push("--qbe-target");
+      ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+errors/mutability/mut_borrow_immutable_list_of_slices.klep:6:23: hint: variable declared here
+      List<Slice<Char>> args = ["src/main.klep", "-o", out_path];
+                        ^^^^

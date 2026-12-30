@@ -1,0 +1,9 @@
+// TEST: error
+
+Int main() {
+    List<Char> out_buf = ['o', 'u', 't'];
+    Slice<Char> out_path = out_buf;
+    List<Slice<Char>> args = ["src/main.klep", "-o", out_path];
+    args.push("--qbe-target");
+    return 0;
+}
