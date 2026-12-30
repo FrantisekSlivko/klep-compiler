@@ -111,6 +111,19 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      - name: Verify QBE (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          test -n "${QBE_BIN}"
+          QBE_BIN_UNIX="$(cygpath -u "${QBE_BIN}")"
+          test -f "${QBE_BIN_UNIX}"
+          "${QBE_BIN_UNIX}" -h >/dev/null
+
+      - name: Run CTest
+        env:
+          PYTHONUTF8: "1"
+        run: ctest --test-dir build --output-on-failure ${{ runner.os == 'Windows' && runner.arch == 'X64' && '-j1' || '--parallel' }}
+
       - name: Configure CLI CMake
         run: cmake ${{ runner.os == 'Windows' && '-G Ninja' || '' }} -S cli -B build-cli -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_C_COMPILER=clang
 
@@ -124,16 +137,3 @@ jobs:
           PYTHONUTF8: "1"
           ASAN_OPTIONS: detect_leaks=0
         run: ctest --test-dir build-cli --output-on-failure
-
-      - name: Verify QBE (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          test -n "${QBE_BIN}"
-          QBE_BIN_UNIX="$(cygpath -u "${QBE_BIN}")"
-          test -f "${QBE_BIN_UNIX}"
-          "${QBE_BIN_UNIX}" -h >/dev/null
-
-      - name: Run CTest
-        env:
-          PYTHONUTF8: "1"
-        run: ctest --test-dir build --output-on-failure ${{ runner.os == 'Windows' && runner.arch == 'X64' && '-j1' || '--parallel' }}
