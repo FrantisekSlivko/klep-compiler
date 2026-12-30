@@ -27,8 +27,8 @@ Int32 main(Slice<Slice<Char>> args) {
                 Command::Init => {
                     return cmd_init();
                 }
-                Command::Build(target) => {
-                    return cmd_build(target);
+                Command::Build(opts) => {
+                    return cmd_build(opts.target, opts.verbose);
                 }
                 Command::Run(target) => {
                     return cmd_run(target);

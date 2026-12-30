@@ -2,9 +2,9 @@ import std::io::{*};
 import std::env::{Platform, current_exe, platform};
 import std::fs::{exists, is_file, create_dir_all, modified_time};
 import std::path::{join, parent};
-import std::string::{ends_with, concat};
+import std::string::{eq, ends_with, concat};
 import std::process::{run};
-import args::{Target, target_to_qbe_name};
+import args::{Target, target_to_name, target_to_qbe_name};
 import project::{is_valid_pkg_name, print_io_error};
 import toml::{TomlDoc, TomlDatum, parse_file, ok, errmsg, root, seek, as_str, free_datum, free_doc};
 
@@ -153,13 +153,46 @@ Option<Target> resolve_target(Option<Target> target) {
     }
 }
 
-Int32 cmd_build(Option<Target> target) {
+Bool validate_host_target(Option<Target> target) {
+    Option<Target> host_opt = default_target();
+    match host_opt {
+        Option::Some(host) => {
+            match target {
+                Option::Some(req) => {
+                    Slice<Char> host_name = target_to_name(host);
+                    Slice<Char> req_name = target_to_name(req);
+                    if !eq(host_name, req_name) {
+                        write!(
+                            stderr(),
+                            "error: cross-compilation from '",
+                            host_name,
+                            "' to '",
+                            req_name,
+                            "' is not supported yet (klepc --qbe-target still invokes the host C compiler and linker)\n"
+                        );
+                        return false;
+                    }
+                }
+                Option::None => {}
+            }
+        }
+        Option::None => {}
+    }
+    return true;
+}
+
+Int32 cmd_build(Option<Target> target, Bool verbose) {
     Option<List<Char>> name_opt = read_project_name();
     match name_opt {
         Option::None => {
             return 1;
         }
         Option::Some(pkg_name) => {
+            Option<Target> effective_target = resolve_target(target);
+            if !validate_host_target(effective_target) {
+                return 1;
+            }
+
             if !exists("src/main.klep") {
                 write!(stderr(), "error: could not find 'src/main.klep'\n");
                 return 1;
@@ -174,21 +207,22 @@ Int32 cmd_build(Option<Target> target) {
                 Result::Ok(_) => {}
             }
 
-            Option<Target> effective_target = resolve_target(target);
             List<Char> klepc = find_klepc();
             List<Char> out_path = output_binary_path(pkg_name, effective_target);
 
+            mut List<Slice<Char>> args = ["src/main.klep", "-o", out_path];
             match effective_target {
                 Option::Some(t) => {
                     Slice<Char> qbe_target = target_to_qbe_name(t);
-                    Array<Slice<Char>, 5> args = ["src/main.klep", "-o", out_path, "--qbe-target", qbe_target];
-                    return finish_build(run(klepc, args), pkg_name, out_path);
+                    args.push("--qbe-target");
+                    args.push(qbe_target);
                 }
-                Option::None => {
-                    Array<Slice<Char>, 3> args = ["src/main.klep", "-o", out_path];
-                    return finish_build(run(klepc, args), pkg_name, out_path);
-                }
+                Option::None => {}
             }
+            if verbose {
+                args.push("--verbose");
+            }
+            return finish_build(run(klepc, args), pkg_name, out_path);
         }
     }
 }
@@ -201,9 +235,12 @@ Int32 cmd_run(Option<Target> target) {
         }
         Option::Some(pkg_name) => {
             Option<Target> effective_target = resolve_target(target);
+            if !validate_host_target(effective_target) {
+                return 1;
+            }
             List<Char> out_path = output_binary_path(pkg_name, effective_target);
             if needs_rebuild(out_path) {
-                Int32 build_status = cmd_build(effective_target);
+                Int32 build_status = cmd_build(effective_target, false);
                 if build_status != 0 {
                     return build_status;
                 }

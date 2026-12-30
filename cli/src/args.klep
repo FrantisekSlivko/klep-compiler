@@ -10,12 +10,17 @@ enum Target {
     LinuxRiscv64,
 }
 
+struct BuildOptions {
+    Option<Target> target;
+    Bool verbose;
+}
+
 enum Command {
     Help,
     Version,
     New(Slice<Char>),
     Init,
-    Build(Option<Target>),
+    Build(BuildOptions),
     Run(Option<Target>),
 }
 
@@ -26,13 +31,13 @@ Void print_help(Slice<Char> program_name) {
     }
     print!("Usage: ", prog, " [options] <command> [args]\n\n");
     print!("Commands:\n");
-    print!("  new <name>               Create a new empty project in directory <name>\n");
-    print!("  init                     Create a new empty project inside the current directory\n");
-    print!("  build [--target <name>]  Build and compile the current project\n");
-    print!("  run [--target <name>]    Build if needed, and run the generated executable\n\n");
+    print!("  new <name>                          Create a new empty project in directory <name>\n");
+    print!("  init                                Create a new empty project inside the current directory\n");
+    print!("  build [--target <name>] [--verbose] Build and compile the current project\n");
+    print!("  run [--target <name>]               Build if needed, and run the generated executable\n\n");
     print!("Options:\n");
-    print!("  -h, --help               Show this help message and exit\n");
-    print!("  -v, --version            Show version information and exit\n");
+    print!("  -h, --help                          Show this help message and exit\n");
+    print!("  -v, --version                       Show version information and exit\n");
 }
 
 Void print_version() {
@@ -67,6 +72,29 @@ Option<Target> parse_target(Slice<Char> name) {
         return new Option::Some(new Target::LinuxRiscv64);
     }
     return new Option::None;
+}
+
+Slice<Char> target_to_name(Target target) {
+    match target {
+        Target::LinuxX86_64 => {
+            return "linux-x86_64";
+        }
+        Target::MacosX86_64 => {
+            return "macos-x86_64";
+        }
+        Target::WindowsX86_64 => {
+            return "windows-x86_64";
+        }
+        Target::LinuxArm64 => {
+            return "linux-arm64";
+        }
+        Target::MacosArm64 => {
+            return "macos-arm64";
+        }
+        Target::LinuxRiscv64 => {
+            return "linux-riscv64";
+        }
+    }
 }
 
 Slice<Char> target_to_qbe_name(Target target) {
@@ -115,6 +143,7 @@ Option<Target> parse_target_value(Slice<Char> prog, Slice<Char> cmd_name, Slice<
 
 Result<Command, Int32> parse_build_run_args(Slice<Char> prog, Slice<Char> cmd_name, Bool is_run, bound Slice<Slice<Char>> args) {
     mut Option<Target> target = new Option::None;
+    mut Bool verbose = false;
     mut Uint32 i = 2;
     while i < args.len {
         Slice<Char> arg = args[i];
@@ -164,6 +193,14 @@ Result<Command, Int32> parse_build_run_args(Slice<Char> prog, Slice<Char> cmd_na
                 }
             }
             i = i + 1;
+        } else if !is_run && eq(arg, "--verbose") {
+            if verbose {
+                write!(stderr(), prog, ": duplicate '--verbose' option for '", cmd_name, "'\n");
+                print_try_help(prog);
+                return new Result::Err(1);
+            }
+            verbose = true;
+            i = i + 1;
         } else if starts_with(arg, "-") {
             write!(stderr(), prog, ": unknown option '", arg, "' for '", cmd_name, "'\n");
             print_try_help(prog);
@@ -177,7 +214,8 @@ Result<Command, Int32> parse_build_run_args(Slice<Char> prog, Slice<Char> cmd_na
     if is_run {
         return new Result::Ok(new Command::Run(target));
     }
-    return new Result::Ok(new Command::Build(target));
+    BuildOptions opts = new BuildOptions { target = target, verbose = verbose };
+    return new Result::Ok(new Command::Build(opts));
 }
 
 Result<Command, Int32> parse_args(bound Slice<Slice<Char>> args) {
