@@ -1,7 +1,8 @@
 import std::io::{*};
 import args::{*};
 import project::{cmd_new, cmd_init};
-import build::{cmd_build, cmd_run};
+import build::{cmd_build, cmd_run, cmd_version};
+import toolchain::{ensure_toolchain_config};
 
 Int32 main(Slice<Slice<Char>> args) {
     mut Slice<Char> prog = "klep";
@@ -18,19 +19,30 @@ Int32 main(Slice<Slice<Char>> args) {
                     return 0;
                 }
                 Command::Version => {
-                    print_version();
-                    return 0;
+                    return cmd_version();
                 }
                 Command::New(name) => {
+                    if !ensure_toolchain_config() {
+                        return 1;
+                    }
                     return cmd_new(name);
                 }
                 Command::Init => {
+                    if !ensure_toolchain_config() {
+                        return 1;
+                    }
                     return cmd_init();
                 }
                 Command::Build(opts) => {
+                    if !ensure_toolchain_config() {
+                        return 1;
+                    }
                     return cmd_build(opts.target, opts.verbose);
                 }
                 Command::Run(target) => {
+                    if !ensure_toolchain_config() {
+                        return 1;
+                    }
                     return cmd_run(target);
                 }
             }

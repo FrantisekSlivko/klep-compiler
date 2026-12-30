@@ -1,0 +1,423 @@
+import std::env::{Platform, platform, var};
+import std::fs::{exists, create_dir_all, write_file};
+import std::io::{*};
+import std::path::{join};
+import std::string::{concat, eq};
+import args::{Target, target_to_name};
+import project::{print_io_error};
+import toml::{
+    TomlDoc,
+    TomlDatum,
+    parse_file,
+    free_doc,
+    ok,
+    errmsg,
+    root,
+    get,
+    free_datum,
+    as_str,
+    arr_len,
+    arr_get,
+    __klep_toml_type,
+};
+
+struct ToolchainConfig {
+    Option<List<Char>> cc_bin;
+    List<List<Char>> cc_args;
+}
+
+Void push_str(MutRef<List<Char>> out, Slice<Char> s) {
+    mut Uint32 i = 0;
+    while i < s.len {
+        out.push(s[i]);
+        i = i + 1;
+    }
+}
+
+List<Char> escape_toml_string(Slice<Char> s) {
+    mut List<Char> out = [];
+    out.reserve(s.len);
+    mut Uint32 i = 0;
+    while i < s.len {
+        Char c = s[i];
+        if c == '\\' {
+            out.push('\\');
+            out.push('\\');
+        } else if c == '"' {
+            out.push('\\');
+            out.push('"');
+        } else if c == '\n' {
+            out.push('\\');
+            out.push('n');
+        } else if c == '\r' {
+            out.push('\\');
+            out.push('r');
+        } else if c == '\t' {
+            out.push('\\');
+            out.push('t');
+        } else {
+            out.push(c);
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+Option<Target> host_target() {
+    Platform p = platform();
+    match p {
+        Platform::LinuxX86_64 => { return new Option::Some(new Target::LinuxX86_64); }
+        Platform::MacosX86_64 => { return new Option::Some(new Target::MacosX86_64); }
+        Platform::WindowsX86_64 => { return new Option::Some(new Target::WindowsX86_64); }
+        Platform::LinuxArm64 => { return new Option::Some(new Target::LinuxArm64); }
+        Platform::MacosArm64 => { return new Option::Some(new Target::MacosArm64); }
+        Platform::LinuxRiscv64 => { return new Option::Some(new Target::LinuxRiscv64); }
+        Platform::Unknown => { return new Option::None; }
+    }
+}
+
+Bool is_same_target(Target a, Target b) {
+    return eq(target_to_name(a), target_to_name(b));
+}
+
+Option<List<Char>> klep_home_dir() {
+    mut Bool is_windows = false;
+    Platform p = platform();
+    match p {
+        Platform::WindowsX86_64 => { is_windows = true; }
+        _ => {}
+    }
+    if is_windows {
+        Option<List<Char>> profile_opt = var("USERPROFILE");
+        match profile_opt {
+            Option::Some(profile) => {
+                if profile.len > 0 {
+                    return new Option::Some(join(profile, ".klep"));
+                }
+            }
+            Option::None => {}
+        }
+        Option<List<Char>> drive_opt = var("HOMEDRIVE");
+        Option<List<Char>> path_opt = var("HOMEPATH");
+        match drive_opt {
+            Option::Some(drive) => {
+                match path_opt {
+                    Option::Some(path) => {
+                        if drive.len > 0 && path.len > 0 {
+                            List<Char> base = concat!(drive, path);
+                            return new Option::Some(join(base, ".klep"));
+                        }
+                    }
+                    Option::None => {}
+                }
+            }
+            Option::None => {}
+        }
+        return new Option::None;
+    }
+
+    Option<List<Char>> home_opt = var("HOME");
+    match home_opt {
+        Option::Some(home) => {
+            if home.len > 0 {
+                return new Option::Some(join(home, ".klep"));
+            }
+            return new Option::None;
+        }
+        Option::None => {
+            return new Option::None;
+        }
+    }
+}
+
+Option<List<Char>> toolchain_config_path() {
+    Option<List<Char>> home_dir_opt = klep_home_dir();
+    match home_dir_opt {
+        Option::Some(home_dir) => {
+            return new Option::Some(join(home_dir, "toolchain.toml"));
+        }
+        Option::None => {
+            return new Option::None;
+        }
+    }
+}
+
+List<Char> default_cc_bin() {
+    Option<List<Char>> cc_opt = var("CC");
+    match cc_opt {
+        Option::Some(cc) => {
+            if cc.len > 0 {
+                return concat!(cc);
+            }
+            return concat!("gcc");
+        }
+        Option::None => {
+            return concat!("gcc");
+        }
+    }
+}
+
+Void append_target_section(MutRef<List<Char>> out, Target target, Bool is_host, Slice<Char> escaped_cc) {
+    Slice<Char> name = target_to_name(target);
+    if is_host {
+        push_str(out, "[targets.");
+        push_str(out, name);
+        push_str(out, "]\ncc_bin = \"");
+        push_str(out, escaped_cc);
+        push_str(out, "\"\ncc_args = []\n\n");
+    } else {
+        push_str(out, "# [targets.");
+        push_str(out, name);
+        push_str(out, "]\n# cc_bin = \"\"\n# cc_args = []\n\n");
+    }
+}
+
+Bool matches_host(Option<Target> host_opt, Target candidate) {
+    match host_opt {
+        Option::Some(host) => {
+            return is_same_target(host, candidate);
+        }
+        Option::None => {
+            return false;
+        }
+    }
+}
+
+List<Char> build_default_toolchain_toml(Option<Target> host_opt) {
+    List<Char> cc = default_cc_bin();
+    List<Char> escaped_cc = escape_toml_string(cc);
+    mut List<Char> out = [];
+    push_str(out, "# Klep global toolchain configuration.\n");
+    push_str(out, "# Configure C compiler binaries and default arguments per target.\n\n");
+
+    append_target_section(out, new Target::LinuxX86_64, matches_host(host_opt, new Target::LinuxX86_64), escaped_cc);
+    append_target_section(out, new Target::MacosX86_64, matches_host(host_opt, new Target::MacosX86_64), escaped_cc);
+    append_target_section(out, new Target::WindowsX86_64, matches_host(host_opt, new Target::WindowsX86_64), escaped_cc);
+    append_target_section(out, new Target::LinuxArm64, matches_host(host_opt, new Target::LinuxArm64), escaped_cc);
+    append_target_section(out, new Target::MacosArm64, matches_host(host_opt, new Target::MacosArm64), escaped_cc);
+    append_target_section(out, new Target::LinuxRiscv64, matches_host(host_opt, new Target::LinuxRiscv64), escaped_cc);
+    return out;
+}
+
+Bool ensure_toolchain_config() {
+    Option<List<Char>> home_opt = klep_home_dir();
+    match home_opt {
+        Option::None => {
+            write!(stderr(), "error: could not determine home directory for Klep configuration\n");
+            return false;
+        }
+        Option::Some(home_dir) => {
+            List<Char> config_path = join(home_dir, "toolchain.toml");
+            if exists(config_path) {
+                return true;
+            }
+            Result<Unit, IoError> dir_res = create_dir_all(home_dir);
+            match dir_res {
+                Result::Err(err) => {
+                    print_io_error("failed to create global Klep directory", err);
+                    return false;
+                }
+                Result::Ok(_) => {}
+            }
+            List<Char> content = build_default_toolchain_toml(host_target());
+            Result<Unit, IoError> write_res = write_file(config_path, content);
+            match write_res {
+                Result::Err(err) => {
+                    print_io_error("failed to write toolchain.toml", err);
+                    return false;
+                }
+                Result::Ok(_) => {
+                    return true;
+                }
+            }
+        }
+    }
+}
+
+Void print_unconfigured_error(Slice<Char> target_name, Slice<Char> config_path) {
+    write!(
+        stderr(),
+        "error: target '", target_name, "' is not configured in '", config_path,
+        "' (set '[targets.", target_name, "].cc_bin')\n"
+    );
+}
+
+Option<ToolchainConfig> load_target_toolchain(Target target, Bool is_cross) {
+    Slice<Char> target_name = target_to_name(target);
+    Option<List<Char>> path_opt = toolchain_config_path();
+    match path_opt {
+        Option::None => {
+            write!(stderr(), "error: could not determine path to toolchain.toml\n");
+            return new Option::None;
+        }
+        Option::Some(config_path) => {
+            if !exists(config_path) {
+                if is_cross {
+                    print_unconfigured_error(target_name, config_path);
+                    return new Option::None;
+                }
+                return new Option::Some(new ToolchainConfig { cc_bin = new Option::None, cc_args = [] });
+            }
+
+            TomlDoc doc = parse_file(config_path);
+            if !ok(doc) {
+                List<Char> msg = errmsg(doc);
+                write!(stderr(), "error: failed to parse '", config_path, "': ", msg, "\n");
+                free_doc(doc);
+                return new Option::None;
+            }
+
+            TomlDatum root_tab = root(doc);
+            TomlDatum targets_tab = get(root_tab, "targets");
+            Int32 targets_type = __klep_toml_type(targets_tab._handle);
+            if targets_type == 0 {
+                free_datum(targets_tab);
+                free_datum(root_tab);
+                free_doc(doc);
+                if is_cross {
+                    print_unconfigured_error(target_name, config_path);
+                    return new Option::None;
+                }
+                return new Option::Some(new ToolchainConfig { cc_bin = new Option::None, cc_args = [] });
+            }
+            if targets_type != 10 {
+                write!(stderr(), "error: invalid 'targets' section in '", config_path, "' (expected table)\n");
+                free_datum(targets_tab);
+                free_datum(root_tab);
+                free_doc(doc);
+                return new Option::None;
+            }
+
+            TomlDatum target_tab = get(targets_tab, target_name);
+            Int32 target_type = __klep_toml_type(target_tab._handle);
+            if target_type == 0 {
+                free_datum(target_tab);
+                free_datum(targets_tab);
+                free_datum(root_tab);
+                free_doc(doc);
+                if is_cross {
+                    print_unconfigured_error(target_name, config_path);
+                    return new Option::None;
+                }
+                return new Option::Some(new ToolchainConfig { cc_bin = new Option::None, cc_args = [] });
+            }
+            if target_type != 10 {
+                write!(
+                    stderr(),
+                    "error: invalid '[targets.", target_name, "]' in '", config_path, "' (expected table)\n"
+                );
+                free_datum(target_tab);
+                free_datum(targets_tab);
+                free_datum(root_tab);
+                free_doc(doc);
+                return new Option::None;
+            }
+
+            TomlDatum cc_bin_datum = get(target_tab, "cc_bin");
+            Int32 cc_bin_type = __klep_toml_type(cc_bin_datum._handle);
+            mut Option<List<Char>> cc_bin_opt = new Option::None;
+            if cc_bin_type == 0 {
+                if is_cross {
+                    print_unconfigured_error(target_name, config_path);
+                    free_datum(cc_bin_datum);
+                    free_datum(target_tab);
+                    free_datum(targets_tab);
+                    free_datum(root_tab);
+                    free_doc(doc);
+                    return new Option::None;
+                }
+            } else if cc_bin_type != 1 {
+                write!(
+                    stderr(),
+                    "error: invalid '[targets.", target_name, "].cc_bin' in '", config_path, "' (expected string)\n"
+                );
+                free_datum(cc_bin_datum);
+                free_datum(target_tab);
+                free_datum(targets_tab);
+                free_datum(root_tab);
+                free_doc(doc);
+                return new Option::None;
+            } else {
+                Option<List<Char>> cc_bin_str_opt = as_str(cc_bin_datum);
+                match cc_bin_str_opt {
+                    Option::Some(val) => {
+                        if val.len > 0 {
+                            cc_bin_opt = new Option::Some(concat!(val));
+                        } else if is_cross {
+                            print_unconfigured_error(target_name, config_path);
+                            free_datum(cc_bin_datum);
+                            free_datum(target_tab);
+                            free_datum(targets_tab);
+                            free_datum(root_tab);
+                            free_doc(doc);
+                            return new Option::None;
+                        }
+                    }
+                    Option::None => {
+                        if is_cross {
+                            print_unconfigured_error(target_name, config_path);
+                            free_datum(cc_bin_datum);
+                            free_datum(target_tab);
+                            free_datum(targets_tab);
+                            free_datum(root_tab);
+                            free_doc(doc);
+                            return new Option::None;
+                        }
+                    }
+                }
+            }
+            free_datum(cc_bin_datum);
+
+            mut List<List<Char>> cc_args = [];
+            TomlDatum cc_args_datum = get(target_tab, "cc_args");
+            Int32 cc_args_type = __klep_toml_type(cc_args_datum._handle);
+            if cc_args_type != 0 {
+                if cc_args_type != 9 {
+                    write!(
+                        stderr(),
+                        "error: invalid '[targets.", target_name, "].cc_args' in '", config_path, "' (expected array of strings)\n"
+                    );
+                    free_datum(cc_args_datum);
+                    free_datum(target_tab);
+                    free_datum(targets_tab);
+                    free_datum(root_tab);
+                    free_doc(doc);
+                    return new Option::None;
+                }
+                Int32 n = arr_len(cc_args_datum);
+                mut Int32 idx = 0;
+                while idx < n {
+                    TomlDatum elem = arr_get(cc_args_datum, idx);
+                    Option<List<Char>> arg_opt = as_str(elem);
+                    match arg_opt {
+                        Option::Some(arg) => {
+                            cc_args.push(concat!(arg));
+                            free_datum(elem);
+                        }
+                        Option::None => {
+                            write!(
+                                stderr(),
+                                "error: invalid '[targets.", target_name, "].cc_args' in '", config_path, "' (expected array of strings)\n"
+                            );
+                            free_datum(elem);
+                            free_datum(cc_args_datum);
+                            free_datum(target_tab);
+                            free_datum(targets_tab);
+                            free_datum(root_tab);
+                            free_doc(doc);
+                            return new Option::None;
+                        }
+                    }
+                    idx = idx + 1;
+                }
+            }
+            free_datum(cc_args_datum);
+
+            free_datum(target_tab);
+            free_datum(targets_tab);
+            free_datum(root_tab);
+            free_doc(doc);
+            return new Option::Some(new ToolchainConfig { cc_bin = cc_bin_opt, cc_args = cc_args });
+        }
+    }
+}

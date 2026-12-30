@@ -4,8 +4,9 @@ import std::fs::{exists, is_file, create_dir_all, modified_time};
 import std::path::{join, parent};
 import std::string::{eq, ends_with, concat};
 import std::process::{run};
-import args::{Target, target_to_name, target_to_qbe_name};
+import args::{Target, print_version, target_to_name, target_to_qbe_name};
 import project::{is_valid_pkg_name, print_io_error};
+import toolchain::{ToolchainConfig, load_target_toolchain};
 import toml::{TomlDoc, TomlDatum, parse_file, ok, errmsg, root, seek, as_str, free_datum, free_doc};
 
 Option<List<Char>> read_project_name() {
@@ -117,6 +118,16 @@ Bool needs_rebuild(Slice<Char> out_path) {
     }
 }
 
+Void print_cmd(Slice<Char> program, bound Slice<Slice<Char>> args) {
+    write!(stderr(), "[CMD] '", program);
+    mut Uint32 i = 0;
+    while i < args.len {
+        write!(stderr(), " ", args[i]);
+        i = i + 1;
+    }
+    write!(stderr(), "'\n");
+}
+
 Int32 finish_build(Result<Int32, IoError> run_res, Slice<Char> pkg_name, Slice<Char> out_path) {
     match run_res {
         Result::Err(err) => {
@@ -153,32 +164,88 @@ Option<Target> resolve_target(Option<Target> target) {
     }
 }
 
-Bool validate_host_target(Option<Target> target) {
+Bool is_cross_target(Target target) {
     Option<Target> host_opt = default_target();
     match host_opt {
         Option::Some(host) => {
-            match target {
-                Option::Some(req) => {
-                    Slice<Char> host_name = target_to_name(host);
-                    Slice<Char> req_name = target_to_name(req);
-                    if !eq(host_name, req_name) {
-                        write!(
-                            stderr(),
-                            "error: cross-compilation from '",
-                            host_name,
-                            "' to '",
-                            req_name,
-                            "' is not supported yet (klepc --qbe-target still invokes the host C compiler and linker)\n"
-                        );
-                        return false;
-                    }
-                }
-                Option::None => {}
-            }
+            return !eq(target_to_name(host), target_to_name(target));
+        }
+        Option::None => {
+            return false;
+        }
+    }
+}
+
+Int32 run_build_with_toolchain(Slice<Char> pkg_name, Option<Target> effective_target, Bool verbose, Ref<ToolchainConfig> tc) {
+    if !exists("src/main.klep") {
+        write!(stderr(), "error: could not find 'src/main.klep'\n");
+        return 1;
+    }
+
+    Result<Unit, IoError> dir_res = create_dir_all("bin");
+    match dir_res {
+        Result::Err(err) => {
+            print_io_error("failed to create bin directory", err);
+            return 1;
+        }
+        Result::Ok(_) => {}
+    }
+
+    List<Char> klepc = find_klepc();
+    List<Char> out_path = output_binary_path(pkg_name, effective_target);
+
+    mut List<Slice<Char>> args = ["src/main.klep", "-o", out_path];
+    match effective_target {
+        Option::Some(t) => {
+            Slice<Char> qbe_target = target_to_qbe_name(t);
+            args.push("--qbe-target");
+            args.push(qbe_target);
         }
         Option::None => {}
     }
-    return true;
+    if verbose {
+        args.push("--verbose");
+    }
+    mut Uint32 i = 0;
+    while i < tc.cc_args.len {
+        Slice<Char> cc_arg = tc.cc_args[i];
+        args.push("--cc-args");
+        args.push(cc_arg);
+        i = i + 1;
+    }
+    match tc.cc_bin {
+        Option::Some(cc_bin) => {
+            Slice<Char> cc_bin_slice = cc_bin;
+            args.push("--cc-bin");
+            args.push(cc_bin_slice);
+            if verbose {
+                print_cmd(klepc, args);
+            }
+            return finish_build(run(klepc, args), pkg_name, out_path);
+        }
+        Option::None => {
+            if verbose {
+                print_cmd(klepc, args);
+            }
+            return finish_build(run(klepc, args), pkg_name, out_path);
+        }
+    }
+}
+
+Int32 cmd_version() {
+    print_version();
+    List<Char> klepc = find_klepc();
+    List<Slice<Char>> version_args = ["--version"];
+    Result<Int32, IoError> run_res = run(klepc, version_args);
+    match run_res {
+        Result::Err(err) => {
+            print_io_error("failed to run klepc", err);
+            return 1;
+        }
+        Result::Ok(status) => {
+            return status;
+        }
+    }
 }
 
 Int32 cmd_build(Option<Target> target, Bool verbose) {
@@ -189,40 +256,24 @@ Int32 cmd_build(Option<Target> target, Bool verbose) {
         }
         Option::Some(pkg_name) => {
             Option<Target> effective_target = resolve_target(target);
-            if !validate_host_target(effective_target) {
-                return 1;
-            }
-
-            if !exists("src/main.klep") {
-                write!(stderr(), "error: could not find 'src/main.klep'\n");
-                return 1;
-            }
-
-            Result<Unit, IoError> dir_res = create_dir_all("bin");
-            match dir_res {
-                Result::Err(err) => {
-                    print_io_error("failed to create bin directory", err);
-                    return 1;
-                }
-                Result::Ok(_) => {}
-            }
-
-            List<Char> klepc = find_klepc();
-            List<Char> out_path = output_binary_path(pkg_name, effective_target);
-
-            mut List<Slice<Char>> args = ["src/main.klep", "-o", out_path];
             match effective_target {
                 Option::Some(t) => {
-                    Slice<Char> qbe_target = target_to_qbe_name(t);
-                    args.push("--qbe-target");
-                    args.push(qbe_target);
+                    Bool is_cross = is_cross_target(t);
+                    Option<ToolchainConfig> loaded = load_target_toolchain(t, is_cross);
+                    match loaded {
+                        Option::None => {
+                            return 1;
+                        }
+                        Option::Some(cfg) => {
+                            return run_build_with_toolchain(pkg_name, effective_target, verbose, cfg);
+                        }
+                    }
                 }
-                Option::None => {}
+                Option::None => {
+                    ToolchainConfig empty = new ToolchainConfig { cc_bin = new Option::None, cc_args = [] };
+                    return run_build_with_toolchain(pkg_name, effective_target, verbose, empty);
+                }
             }
-            if verbose {
-                args.push("--verbose");
-            }
-            return finish_build(run(klepc, args), pkg_name, out_path);
         }
     }
 }
@@ -235,9 +286,6 @@ Int32 cmd_run(Option<Target> target) {
         }
         Option::Some(pkg_name) => {
             Option<Target> effective_target = resolve_target(target);
-            if !validate_host_target(effective_target) {
-                return 1;
-            }
             List<Char> out_path = output_binary_path(pkg_name, effective_target);
             if needs_rebuild(out_path) {
                 Int32 build_status = cmd_build(effective_target, false);

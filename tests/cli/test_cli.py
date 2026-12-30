@@ -64,9 +64,16 @@ class TestKlepCli(unittest.TestCase):
         cls.cli_exe = find_cli_executable()
         cls.compiler_exe = find_compiler_executable()
 
-    def run_cli(self, *args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    def run_cli(
+        self,
+        *args: str,
+        cwd: Path | None = None,
+        env_overrides: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
         env.setdefault("ASAN_OPTIONS", "detect_leaks=0")
+        if env_overrides:
+            env.update(env_overrides)
         res = subprocess.run(
             [str(self.cli_exe), *args],
             cwd=cwd,
@@ -118,12 +125,27 @@ class TestKlepCli(unittest.TestCase):
                     self.assert_help_output(res.stdout)
 
     def test_version_flags(self) -> None:
+        if self.compiler_exe is None:
+            self.skipTest("klepc compiler not found")
+        env = os.environ.copy()
+        env.setdefault("ASAN_OPTIONS", "detect_leaks=0")
+        compiler_res = subprocess.run(
+            [str(self.compiler_exe), "--version"],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        self.assertEqual(compiler_res.returncode, 0, compiler_res.stderr)
+        expected_compiler_version = normalize_newlines(compiler_res.stdout)
+
         for flag in ("-v", "--version"):
             with self.subTest(flag=flag):
                 res = self.run_cli(flag)
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertEqual(res.stderr, "")
-                self.assertEqual(res.stdout, "Klep CLI 0.1.0\n")
+                self.assertEqual(res.stdout, "Klep CLI 0.1.0\n" + expected_compiler_version)
 
     def test_new_creates_project_and_compiles(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -457,6 +479,281 @@ class TestKlepCli(unittest.TestCase):
             res = self.run_cli("init", cwd=tmp)
             self.assertEqual(res.returncode, 1)
             self.assertIn("error: `klep.toml` already exists in the current directory", res.stderr)
+
+    def _detect_host_target(self) -> str | None:
+        import platform
+
+        machine = platform.machine().lower()
+        if sys.platform == "linux" and machine in ("x86_64", "amd64"):
+            return "linux-x86_64"
+        if sys.platform == "darwin" and machine in ("arm64", "aarch64"):
+            return "macos-arm64"
+        if sys.platform == "linux" and machine in ("arm64", "aarch64"):
+            return "linux-arm64"
+        if sys.platform == "darwin" and machine in ("x86_64", "amd64"):
+            return "macos-x86_64"
+        if sys.platform == "win32" and machine in ("x86_64", "amd64"):
+            return "windows-x86_64"
+        if sys.platform == "linux" and machine == "riscv64":
+            return "linux-riscv64"
+        return None
+
+    def _home_env(self, home_dir: Path) -> dict[str, str]:
+        return {
+            "HOME": str(home_dir),
+            "USERPROFILE": str(home_dir),
+        }
+
+    def test_help_and_version_do_not_create_toolchain_toml(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fake_home = Path(tmpdir) / "home"
+            fake_home.mkdir()
+            env = self._home_env(fake_home)
+            toolchain_path = fake_home / ".klep" / "toolchain.toml"
+
+            for argv in (("--help",), ("-h",), ("--version",), ("-v",)):
+                with self.subTest(argv=argv):
+                    res = self.run_cli(*argv, env_overrides=env)
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    self.assertFalse(toolchain_path.exists())
+
+    def test_toolchain_bootstrap_on_commands(self) -> None:
+        host_target = self._detect_host_target()
+        if host_target is None:
+            self.skipTest("unsupported host target for toolchain bootstrap test")
+
+        all_targets = [
+            "linux-x86_64",
+            "macos-x86_64",
+            "windows-x86_64",
+            "linux-arm64",
+            "macos-arm64",
+            "linux-riscv64",
+        ]
+
+        for cmd in ("new", "init", "build", "run"):
+            with self.subTest(cmd=cmd), tempfile.TemporaryDirectory() as tmpdir:
+                tmp = Path(tmpdir)
+                fake_home = tmp / "home"
+                fake_home.mkdir()
+                work = tmp / "work"
+                work.mkdir()
+                env = self._home_env(fake_home)
+                toolchain_path = fake_home / ".klep" / "toolchain.toml"
+
+                if cmd == "new":
+                    res = self.run_cli("new", "boot_app", cwd=work, env_overrides=env)
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                elif cmd == "init":
+                    res = self.run_cli("init", cwd=work, env_overrides=env)
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                elif cmd == "build":
+                    # Even when klep.toml is missing, bootstrap runs first.
+                    res = self.run_cli("build", cwd=work, env_overrides=env)
+                    self.assertEqual(res.returncode, 1)
+                else:
+                    res = self.run_cli("run", cwd=work, env_overrides=env)
+                    self.assertEqual(res.returncode, 1)
+
+                self.assertTrue(toolchain_path.is_file(), f"{cmd} did not create {toolchain_path}")
+                content = normalize_newlines(toolchain_path.read_text(encoding="utf-8"))
+                self.assertIn(f"[targets.{host_target}]\ncc_bin = ", content)
+                self.assertIn("cc_args = []", content)
+                for target in all_targets:
+                    if target == host_target:
+                        self.assertNotIn(f"# [targets.{target}]", content)
+                    else:
+                        self.assertIn(f"# [targets.{target}]\n# cc_bin = \"\"\n# cc_args = []", content)
+
+    def test_toolchain_toml_not_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            fake_home = tmp / "home"
+            klep_dir = fake_home / ".klep"
+            klep_dir.mkdir(parents=True)
+            toolchain_path = klep_dir / "toolchain.toml"
+            custom = '# custom sentinel\n[targets.linux-x86_64]\ncc_bin = "custom-cc"\ncc_args = ["-O2"]\n'
+            toolchain_path.write_text(custom, encoding="utf-8")
+
+            env = self._home_env(fake_home)
+            self.run_cli("new", "keep_app", cwd=tmp, env_overrides=env)
+            self.assertEqual(toolchain_path.read_text(encoding="utf-8"), custom)
+
+            init_dir = tmp / "init_dir"
+            init_dir.mkdir()
+            self.run_cli("init", cwd=init_dir, env_overrides=env)
+            self.assertEqual(toolchain_path.read_text(encoding="utf-8"), custom)
+
+            self.run_cli("build", cwd=init_dir, env_overrides=env)
+            self.assertEqual(toolchain_path.read_text(encoding="utf-8"), custom)
+
+            self.run_cli("run", cwd=init_dir, env_overrides=env)
+            self.assertEqual(toolchain_path.read_text(encoding="utf-8"), custom)
+
+    def test_cross_target_unconfigured_fails_with_path(self) -> None:
+        host_target = self._detect_host_target()
+        if host_target is None:
+            self.skipTest("unsupported host target")
+        cross_target = "macos-x86_64" if host_target != "macos-x86_64" else "linux-arm64"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            fake_home = tmp / "home"
+            fake_home.mkdir()
+            env = self._home_env(fake_home)
+            toolchain_path = fake_home / ".klep" / "toolchain.toml"
+
+            res_new = self.run_cli("new", "cross_app", cwd=tmp, env_overrides=env)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
+            project_dir = tmp / "cross_app"
+
+            # Default generated config leaves cross targets commented out.
+            res = self.run_cli("build", "--target", cross_target, cwd=project_dir, env_overrides=env)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn(cross_target, res.stderr)
+            self.assertIn(str(toolchain_path), res.stderr)
+
+            # Explicit empty cc_bin is also treated as unconfigured.
+            toolchain_path.write_text(
+                f'[targets.{cross_target}]\ncc_bin = ""\ncc_args = []\n',
+                encoding="utf-8",
+            )
+            res_empty = self.run_cli("build", "--target", cross_target, cwd=project_dir, env_overrides=env)
+            self.assertEqual(res_empty.returncode, 1)
+            self.assertIn(cross_target, res_empty.stderr)
+            self.assertIn(str(toolchain_path), res_empty.stderr)
+
+    def test_cross_target_configured_forwards_toolchain_flags(self) -> None:
+        if self.compiler_exe is None:
+            self.skipTest("klepc compiler not found")
+        if sys.platform == "win32":
+            self.skipTest("POSIX fake cc script test")
+        host_target = self._detect_host_target()
+        if host_target is None:
+            self.skipTest("unsupported host target")
+        cross_target = "linux-arm64" if host_target != "linux-arm64" else "macos-x86_64"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            fake_home = tmp / "home"
+            klep_dir = fake_home / ".klep"
+            klep_dir.mkdir(parents=True)
+            env = self._home_env(fake_home)
+
+            cc_log = tmp / "cc_args.log"
+            fake_cc = tmp / "fake_cc.sh"
+            fake_cc.write_text(
+                f'#!/bin/sh\nif [ "$1" = "--version" ]; then\n  exit 0\nfi\nprintf "%s\\n" "$@" >> "{cc_log}"\nexit 1\n',
+                encoding="utf-8",
+            )
+            fake_cc.chmod(0o755)
+
+            toolchain_path = klep_dir / "toolchain.toml"
+            toolchain_path.write_text(
+                f'[targets.{cross_target}]\n'
+                f'cc_bin = "{fake_cc}"\n'
+                f'cc_args = ["-DMY_CROSS_FLAG=1", "-O2"]\n',
+                encoding="utf-8",
+            )
+
+            res_new = self.run_cli("new", "cross_ok_app", cwd=tmp, env_overrides=env)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
+            project_dir = tmp / "cross_ok_app"
+
+            res = self.run_cli("build", "--target", cross_target, "--verbose", cwd=project_dir, env_overrides=env)
+            self.assertNotIn("is not configured", res.stderr)
+            self.assertNotIn("is not supported yet", res.stderr)
+            combined = res.stdout + "\n" + res.stderr
+            self.assertIn(str(fake_cc), combined)
+            self.assertIn("-DMY_CROSS_FLAG=1", combined)
+            self.assertIn("-O2", combined)
+            self.assertTrue(cc_log.is_file(), "fake cross compiler was not invoked by klepc")
+            logged = cc_log.read_text(encoding="utf-8")
+            self.assertIn("-DMY_CROSS_FLAG=1", logged)
+            self.assertIn("-O2", logged)
+
+    def test_malformed_toolchain_toml_and_invalid_cc_args(self) -> None:
+        host_target = self._detect_host_target()
+        if host_target is None:
+            self.skipTest("unsupported host target")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            fake_home = tmp / "home"
+            klep_dir = fake_home / ".klep"
+            klep_dir.mkdir(parents=True)
+            env = self._home_env(fake_home)
+            toolchain_path = klep_dir / "toolchain.toml"
+
+            res_new = self.run_cli("new", "bad_tc_app", cwd=tmp, env_overrides=env)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
+            project_dir = tmp / "bad_tc_app"
+
+            invalid_configs = [
+                ("syntax_error", "[targets.linux-x86_64\ncc_bin = 'x'\n", "parse"),
+                ("cc_args_not_array", f'[targets.{host_target}]\ncc_bin = "gcc"\ncc_args = "-O2"\n', "cc_args"),
+                ("cc_args_non_string", f'[targets.{host_target}]\ncc_bin = "gcc"\ncc_args = ["-O2", 123]\n', "cc_args"),
+            ]
+            for label, content, expected_substr in invalid_configs:
+                with self.subTest(case=label):
+                    toolchain_path.write_text(content, encoding="utf-8")
+                    res = self.run_cli("build", cwd=project_dir, env_overrides=env)
+                    self.assertEqual(res.returncode, 1)
+                    self.assertIn(str(toolchain_path), res.stderr)
+                    self.assertIn(expected_substr, res.stderr)
+
+    def test_native_build_fallback_when_host_cc_bin_empty(self) -> None:
+        if self.compiler_exe is None:
+            self.skipTest("klepc compiler not found")
+        host_target = self._detect_host_target()
+        if host_target is None:
+            self.skipTest("unsupported host target")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            fake_home = tmp / "home"
+            klep_dir = fake_home / ".klep"
+            klep_dir.mkdir(parents=True)
+            env = self._home_env(fake_home)
+            toolchain_path = klep_dir / "toolchain.toml"
+            toolchain_path.write_text(
+                f'[targets.{host_target}]\ncc_bin = ""\ncc_args = []\n',
+                encoding="utf-8",
+            )
+
+            res_new = self.run_cli("new", "fallback_app", cwd=tmp, env_overrides=env)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
+            project_dir = tmp / "fallback_app"
+
+            res_build = self.run_cli("build", cwd=project_dir, env_overrides=env)
+            self.assertEqual(res_build.returncode, 0, res_build.stderr)
+            self.assertTrue((project_dir / "bin" / f"fallback_app{EXE_SUFFIX}").is_file())
+
+    def test_build_verbose_prints_klepc_cmd(self) -> None:
+        if self.compiler_exe is None:
+            self.skipTest("klepc compiler not found")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            fake_home = tmp / "home"
+            fake_home.mkdir(parents=True)
+            env = self._home_env(fake_home)
+
+            res_new = self.run_cli("new", "verbose_app", cwd=tmp, env_overrides=env)
+            self.assertEqual(res_new.returncode, 0, res_new.stderr)
+            project_dir = tmp / "verbose_app"
+
+            res_quiet = self.run_cli("build", cwd=project_dir, env_overrides=env)
+            self.assertEqual(res_quiet.returncode, 0, res_quiet.stderr)
+            self.assertNotIn("[CMD] '", res_quiet.stderr)
+
+            res_verbose = self.run_cli("build", "--verbose", cwd=project_dir, env_overrides=env)
+            self.assertEqual(res_verbose.returncode, 0, res_verbose.stderr)
+            cmd_lines = [line for line in res_verbose.stderr.splitlines() if line.startswith("[CMD] '")]
+            self.assertTrue(
+                any("klepc" in line and "src/main.klep" in line and "--verbose" in line for line in cmd_lines),
+                f"expected klepc [CMD] line in stderr, got: {res_verbose.stderr!r}",
+            )
 
 
 if __name__ == "__main__":
